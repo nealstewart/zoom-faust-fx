@@ -6,7 +6,19 @@ Padé/parabolic approximations) and C expression rewriter (`a / b` -> `sh_fdiv(a
 
 from __future__ import annotations
 
-import re
+from typing import Optional
+
+from tree_sitter import Node
+
+from .c_ast import (
+    CTypeEnv,
+    Edit,
+    apply_edits,
+    find_nodes,
+    node_text,
+    parse_c,
+    unwrap_parens,
+)
 from .models import strip_c_comments
 
 # ============================================================================
@@ -472,6 +484,29 @@ MATH_REDIRECTS = {
 }
 
 
+def _parse_rw_block(code: str) -> tuple[bytes, Node, bool]:
+    """
+    Wrap `code` in a dummy function `void _sh_rw(void) {\n<code>\n}` for tree-sitter-c.
+    If `code` is a bare expression (no `;` or `{`), append a temporary `;` so it
+    parses as a clean `expression_statement`.
+    """
+    added_semi = ";" not in code and "{" not in code
+    inner = f"{code};" if added_semi else code
+    src_bytes, tree = parse_c(f"void _sh_rw(void) {{\n{inner}\n}}")
+    body = tree.root_node.children[0].child_by_field_name("body")
+    assert body is not None
+    return src_bytes, body, added_semi
+
+
+def _unwrap_rw_block(updated: str, added_semi: bool) -> str:
+    first_nl = updated.find("\n")
+    last_nl = updated.rfind("\n}")
+    inner = updated[first_nl + 1 : last_nl]
+    if added_semi and inner.endswith(";"):
+        inner = inner[:-1]
+    return inner
+
+
 def enforce_float32_literals(code: str) -> str:
     """
     Ensures every floating-point literal in C code (e.g. `1.0`, `0.06`, `1e-5`,
@@ -479,163 +514,240 @@ def enforce_float32_literals(code: str) -> str:
     never promotes expressions to 64-bit `double` (`MPYSPDP`/`ADDDP`/`DPSP`)
     and never emits `.const` relocation loads for 64-bit float constants.
     """
-    code = re.sub(r"\bdouble\b", "float", code)
+    if not code.strip():
+        return code
+    src_bytes, body, added_semi = _parse_rw_block(code)
+    edits: list[Edit] = []
 
-    float_re = re.compile(
-        r"(?<![A-Za-z0-9_\.])"
-        r"(?:"
-        r"(?:\d+\.\d*|\.\d+)(?:[eE][+\-]?\d+)?"
-        r"|"
-        r"\d+[eE][+\-]?\d+"
-        r")"
-        r"(?![fFdD0-9A-Za-z_\.])"
-    )
-    return float_re.sub(lambda m: f"{m.group(0)}f", code)
+    for ptype in find_nodes(body, "primitive_type"):
+        if node_text(ptype, src_bytes) == "double":
+            edits.append(Edit(ptype.start_byte, ptype.end_byte, "float"))
+
+    for num in find_nodes(body, "number_literal"):
+        txt = node_text(num, src_bytes)
+        lower = txt.lower()
+        is_hex = lower.startswith("0x")
+        has_float = ("." in lower) or (not is_hex and "e" in lower) or (is_hex and "p" in lower)
+        if not has_float:
+            continue
+        if lower.endswith("f"):
+            continue
+        if lower.endswith(("d", "l")):
+            edits.append(Edit(num.start_byte, num.end_byte, txt[:-1] + "f"))
+        else:
+            edits.append(Edit(num.start_byte, num.end_byte, txt + "f"))
+
+    if not edits:
+        return code
+    return _unwrap_rw_block(apply_edits(src_bytes, edits), added_semi)
 
 
-def rewrite_c_divisions_and_math(code: str) -> str:
+def _has_nested_div(node: Node, src_bytes: bytes) -> bool:
+    for sub in find_nodes(node, ("binary_expression", "assignment_expression")):
+        op = sub.child_by_field_name("operator")
+        if op is not None and node_text(op, src_bytes) in ("/", "/="):
+            return True
+    return False
+
+
+def _is_float_two(node: Node, src_bytes: bytes) -> bool:
+    u = unwrap_parens(node)
+    if u.type != "number_literal":
+        return False
+    txt = node_text(u, src_bytes).rstrip("fF").strip()
+    try:
+        return float(txt) == 2.0
+    except ValueError:
+        return False
+
+
+def _is_inv_ln2(node: Node, src_bytes: bytes) -> bool:
+    u = unwrap_parens(node)
+    if u.type != "number_literal":
+        return False
+    txt = node_text(u, src_bytes).rstrip("fF").strip()
+    return txt.startswith("1.442695")
+
+
+def rewrite_c_divisions_and_math(code: str, type_env: Optional[CTypeEnv] = None) -> str:
     """
     Rewrites all C floating-point division operators `lhs / rhs` into
     `sh_fdiv(lhs, rhs)`, redirects `<math.h>` function identifiers to
     call-free `sh_*` intrinsics, and suffixes all float literals with `f`.
     """
-    for orig, repl in MATH_REDIRECTS.items():
-        code = re.sub(rf"\b{orig}\s*\(", f"{repl}(", code)
+    if not code.strip():
+        return code
 
-    code = re.sub(
-        r"([A-Za-z_][A-Za-z0-9_.\->\[\]]*)\s*/=\s*([^;]+);",
-        r"\1 = sh_fdiv(\1, \2);",
-        code,
-    )
+    cur = code
 
-    def extract_lhs(s: str, slash_idx: int) -> int:
-        i = slash_idx - 1
-        while i >= 0 and s[i].isspace():
-            i -= 1
-        if i < 0:
-            return slash_idx
-        if s[i] in ")]":
-            close_ch = s[i]
-            open_ch = "(" if close_ch == ")" else "["
-            depth = 1
-            i -= 1
-            while i >= 0 and depth > 0:
-                if s[i] == close_ch:
-                    depth += 1
-                elif s[i] == open_ch:
-                    depth -= 1
-                i -= 1
-            while i >= 0 and (s[i].isalnum() or s[i] in "_->."):
-                i -= 1
-                if i >= 0 and s[i] == "]" and open_ch == "(":
-                    break
-            return i + 1
-        else:
-            while i >= 0 and (s[i].isalnum() or s[i] in "_.+-"):
-                if s[i] in "+-" and not (i >= 1 and s[i - 1] in "eE"):
-                    break
-                i -= 1
-            return i + 1
+    # 1. Redirect `<math.h>` calls to call-free `sh_*` intrinsics
+    src_bytes, body, added_semi = _parse_rw_block(cur)
+    math_edits: list[Edit] = []
+    for call in find_nodes(body, "call_expression"):
+        fn_node = call.child_by_field_name("function")
+        if fn_node is not None and fn_node.type == "identifier":
+            fn_name = node_text(fn_node, src_bytes)
+            repl = MATH_REDIRECTS.get(fn_name)
+            if repl is not None:
+                math_edits.append(Edit(fn_node.start_byte, fn_node.end_byte, repl))
+    if math_edits:
+        cur = _unwrap_rw_block(apply_edits(src_bytes, math_edits), added_semi)
 
-    def extract_rhs(s: str, slash_idx: int) -> int:
-        n = len(s)
-        i = slash_idx + 1
-        while i < n and s[i].isspace():
-            i += 1
-        while i < n and s[i] in "+-":
-            i += 1
-            while i < n and s[i].isspace():
-                i += 1
-        if i < n and s[i] == "(":
-            depth = 1
-            i += 1
-            while i < n and depth > 0:
-                if s[i] == "(":
-                    depth += 1
-                elif s[i] == ")":
-                    depth -= 1
-                i += 1
-            after = i
-            while after < n and s[after].isspace():
-                after += 1
-            if after < n and (s[after].isalnum() or s[after] in "_("):
-                inner = s[slash_idx + 1 : i].strip()[1:-1].strip()
-                if inner in ("float", "int", "uint32_t", "double", "FAUSTFLOAT"):
-                    return extract_rhs(s, i - 1)
-            return i
-        else:
-            while i < n and (s[i].isalnum() or s[i] in "_."):
-                if s[i] in "eE" and i + 1 < n and s[i + 1] in "+-":
-                    i += 2
+    # 2. Bottom-up AST rewrite of floating-point `/` and `/=` to `sh_fdiv(lhs, rhs)`
+    #    (leaves integer/integer divisions untouched).
+    if "/" in cur:
+        for _ in range(64):
+            src_bytes, body, added_semi = _parse_rw_block(cur)
+            env = type_env.copy() if type_env is not None else CTypeEnv()
+            for decl in find_nodes(body, "declaration"):
+                env.register_declaration(decl, src_bytes)
+
+            div_edits: list[Edit] = []
+            for assign in find_nodes(body, "assignment_expression"):
+                op = assign.child_by_field_name("operator")
+                if op is None or node_text(op, src_bytes) != "/=":
                     continue
-                i += 1
-            while i < n and s[i] in "([":
-                open_ch = s[i]
-                close_ch = ")" if open_ch == "(" else "]"
-                depth = 1
-                i += 1
-                while i < n and depth > 0:
-                    if s[i] == open_ch:
-                        depth += 1
-                    elif s[i] == close_ch:
-                        depth -= 1
-                    i += 1
-            return i
+                lhs = assign.child_by_field_name("left")
+                rhs = assign.child_by_field_name("right")
+                if lhs is None or rhs is None or _has_nested_div(rhs, src_bytes):
+                    continue
+                lt = env.infer_expr_type(lhs, src_bytes)
+                rt = env.infer_expr_type(rhs, src_bytes)
+                if lt in ("int", "uint32_t") and rt in ("int", "uint32_t"):
+                    continue
+                lhs_txt = node_text(lhs, src_bytes).strip()
+                rhs_txt = node_text(rhs, src_bytes).strip()
+                div_edits.append(
+                    Edit(assign.start_byte, assign.end_byte, f"{lhs_txt} = sh_fdiv({lhs_txt}, {rhs_txt})")
+                )
 
-    guard = 0
-    while "/" in code and guard < 500:
-        guard += 1
-        m = re.search(r"/", code)
-        if not m:
-            break
-        idx = m.start()
-        l_start = extract_lhs(code, idx)
-        r_end = extract_rhs(code, idx)
-        lhs = code[l_start:idx].strip()
-        rhs = code[idx + 1 : r_end].strip()
-        if not lhs or not rhs:
-            break
-        code = code[:l_start] + f"sh_fdiv({lhs}, {rhs})" + code[r_end:]
+            for bin_expr in find_nodes(body, "binary_expression"):
+                op = bin_expr.child_by_field_name("operator")
+                if op is None or node_text(op, src_bytes) != "/":
+                    continue
+                lhs = bin_expr.child_by_field_name("left")
+                rhs = bin_expr.child_by_field_name("right")
+                if lhs is None or rhs is None:
+                    continue
+                if _has_nested_div(lhs, src_bytes) or _has_nested_div(rhs, src_bytes):
+                    continue
+                lt = env.infer_expr_type(lhs, src_bytes)
+                rt = env.infer_expr_type(rhs, src_bytes)
+                if lt in ("int", "uint32_t") and rt in ("int", "uint32_t"):
+                    continue
+                lhs_txt = node_text(lhs, src_bytes).strip()
+                rhs_txt = node_text(rhs, src_bytes).strip()
+                div_edits.append(
+                    Edit(bin_expr.start_byte, bin_expr.end_byte, f"sh_fdiv({lhs_txt}, {rhs_txt})")
+                )
 
-    code = enforce_float32_literals(code)
+            if not div_edits:
+                break
+            cur = _unwrap_rw_block(apply_edits(src_bytes, div_edits), added_semi)
 
-    # IEEE-754 exponent extraction peephole optimizations:
-    # 1. floor(log(x) * 1.44269504f) or floor(log2(x)) -> sh_floor_log2f(x)
-    code = re.sub(
-        r"\bsh_floorf\s*\(\s*sh_logf\s*\(\s*(\([^()]+\)|[A-Za-z0-9_]+)\s*\)\s*\*\s*1\.442695\d*f\s*\)",
-        r"sh_floor_log2f(\1)",
-        code,
-    )
-    code = re.sub(
-        r"\bsh_floorf\s*\(\s*1\.442695\d*f\s*\*\s*sh_logf\s*\(\s*(\([^()]+\)|[A-Za-z0-9_]+)\s*\)\s*\)",
-        r"sh_floor_log2f(\1)",
-        code,
-    )
-    code = re.sub(
-        r"\bsh_floorf\s*\(\s*sh_log2f\s*\(\s*(\([^()]+\)|[A-Za-z0-9_]+)\s*\)\s*\)",
-        r"sh_floor_log2f(\1)",
-        code,
-    )
-    # 2. pow(2.0f, sh_floor_log2f(x) +/- k) -> (2^(+/-k) * sh_exp2_floor_log2f(x))
-    def _replace_pow2_floor_log2(m: re.Match) -> str:
-        arg = m.group(1)
-        op = m.group(2)
-        val_str = m.group(3)
-        if op and val_str:
-            shift = float(val_str) if op == "+" else -float(val_str)
-            scale = 2.0 ** shift
-            return f"({scale:.8g}f * sh_exp2_floor_log2f({arg}))"
-        return f"sh_exp2_floor_log2f({arg})"
+    # 3. Enforce 32-bit float literals and eliminate `double`
+    cur = enforce_float32_literals(cur)
 
-    code = re.sub(
-        r"\bsh_powf\s*\(\s*2\.0+f\s*,\s*sh_floor_log2f\s*\(\s*(\([^()]+\)|[A-Za-z0-9_]+)\s*\)(?:\s*([+\-])\s*(\d+(?:\.\d*)?)f)?\s*\)",
-        _replace_pow2_floor_log2,
-        code,
-    )
-    # 3. Remaining pow(2.0f, y) -> sh_exp2f(y) (avoids runtime sh_logf(2.0f))
-    code = re.sub(
-        r"\bsh_powf\s*\(\s*2\.0+f\s*,",
-        "sh_exp2f(",
-        code,
-    )
-    return code
+    # 4. IEEE-754 exponent extraction peephole optimizations (AST-based):
+    #    a) sh_floorf(sh_logf(x) * 1.442695...f) / sh_floorf(sh_log2f(x)) -> sh_floor_log2f(x)
+    if "sh_floorf" in cur:
+        src_bytes, body, added_semi = _parse_rw_block(cur)
+        peep_edits: list[Edit] = []
+        for call in find_nodes(body, "call_expression"):
+            fn = call.child_by_field_name("function")
+            args = call.child_by_field_name("arguments")
+            if fn is None or args is None or node_text(fn, src_bytes) != "sh_floorf":
+                continue
+            named_args = [c for c in args.children if c.is_named]
+            if len(named_args) != 1:
+                continue
+            inner = unwrap_parens(named_args[0])
+            if inner.type == "call_expression":
+                ifn = inner.child_by_field_name("function")
+                iargs = inner.child_by_field_name("arguments")
+                if ifn is not None and iargs is not None and node_text(ifn, src_bytes) == "sh_log2f":
+                    inamed = [c for c in iargs.children if c.is_named]
+                    if len(inamed) == 1:
+                        peep_edits.append(
+                            Edit(call.start_byte, call.end_byte, f"sh_floor_log2f({node_text(inamed[0], src_bytes).strip()})")
+                        )
+            elif inner.type == "binary_expression":
+                op = inner.child_by_field_name("operator")
+                if op is not None and node_text(op, src_bytes) == "*":
+                    left = unwrap_parens(inner.child_by_field_name("left"))  # type: ignore[arg-type]
+                    right = unwrap_parens(inner.child_by_field_name("right"))  # type: ignore[arg-type]
+                    log_node = None
+                    if left.type == "call_expression" and _is_inv_ln2(right, src_bytes):
+                        log_node = left
+                    elif right.type == "call_expression" and _is_inv_ln2(left, src_bytes):
+                        log_node = right
+                    if log_node is not None:
+                        lfn = log_node.child_by_field_name("function")
+                        largs = log_node.child_by_field_name("arguments")
+                        if lfn is not None and largs is not None and node_text(lfn, src_bytes) == "sh_logf":
+                            lnamed = [c for c in largs.children if c.is_named]
+                            if len(lnamed) == 1:
+                                peep_edits.append(
+                                    Edit(call.start_byte, call.end_byte, f"sh_floor_log2f({node_text(lnamed[0], src_bytes).strip()})")
+                                )
+        if peep_edits:
+            cur = _unwrap_rw_block(apply_edits(src_bytes, peep_edits), added_semi)
+
+    #    b) sh_powf(2.0f, sh_floor_log2f(x) +/- k) -> (2^(+/-k) * sh_exp2_floor_log2f(x))
+    #       and remaining sh_powf(2.0f, y) -> sh_exp2f(y)
+    if "sh_powf" in cur:
+        src_bytes, body, added_semi = _parse_rw_block(cur)
+        pow_edits: list[Edit] = []
+        for call in find_nodes(body, "call_expression"):
+            fn = call.child_by_field_name("function")
+            args = call.child_by_field_name("arguments")
+            if fn is None or args is None or node_text(fn, src_bytes) != "sh_powf":
+                continue
+            named_args = [c for c in args.children if c.is_named]
+            if len(named_args) != 2 or not _is_float_two(named_args[0], src_bytes):
+                continue
+            exp_node = unwrap_parens(named_args[1])
+            replaced = False
+            if exp_node.type == "call_expression":
+                efn = exp_node.child_by_field_name("function")
+                eargs = exp_node.child_by_field_name("arguments")
+                if efn is not None and eargs is not None and node_text(efn, src_bytes) == "sh_floor_log2f":
+                    enamed = [c for c in eargs.children if c.is_named]
+                    if len(enamed) == 1:
+                        pow_edits.append(
+                            Edit(call.start_byte, call.end_byte, f"sh_exp2_floor_log2f({node_text(enamed[0], src_bytes).strip()})")
+                        )
+                        replaced = True
+            elif exp_node.type == "binary_expression":
+                op = exp_node.child_by_field_name("operator")
+                if op is not None and node_text(op, src_bytes) in ("+", "-"):
+                    left = unwrap_parens(exp_node.child_by_field_name("left"))  # type: ignore[arg-type]
+                    right = unwrap_parens(exp_node.child_by_field_name("right"))  # type: ignore[arg-type]
+                    if left.type == "call_expression" and right.type == "number_literal":
+                        efn = left.child_by_field_name("function")
+                        eargs = left.child_by_field_name("arguments")
+                        if efn is not None and eargs is not None and node_text(efn, src_bytes) == "sh_floor_log2f":
+                            enamed = [c for c in eargs.children if c.is_named]
+                            if len(enamed) == 1:
+                                val_txt = node_text(right, src_bytes).rstrip("fF").strip()
+                                try:
+                                    shift = float(val_txt) if node_text(op, src_bytes) == "+" else -float(val_txt)
+                                    scale = 2.0 ** shift
+                                    pow_edits.append(
+                                        Edit(
+                                            call.start_byte,
+                                            call.end_byte,
+                                            f"({scale:.8g}f * sh_exp2_floor_log2f({node_text(enamed[0], src_bytes).strip()}))",
+                                        )
+                                    )
+                                    replaced = True
+                                except ValueError:
+                                    pass
+            if not replaced:
+                pow_edits.append(
+                    Edit(call.start_byte, call.end_byte, f"sh_exp2f({node_text(named_args[1], src_bytes).strip()})")
+                )
+        if pow_edits:
+            cur = _unwrap_rw_block(apply_edits(src_bytes, pow_edits), added_semi)
+
+    return cur

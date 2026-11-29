@@ -8,6 +8,17 @@ import math
 import re
 from typing import List, Optional, Tuple
 
+from .c_ast import (
+    Edit,
+    analyze_slot0_liveness,
+    apply_edits,
+    collect_dsp_accesses,
+    dsp_field_access,
+    find_nodes,
+    node_text,
+    parse_c,
+    unwrap_parens,
+)
 from .models import (
     MAX_DELAY_LINES,
     MAX_SAFE_SDRAM_BYTES,
@@ -143,6 +154,21 @@ def _build_lfo_loop1_c(
     )
 
 
+def _parse_emitter_block(code: str):
+    """Wrap a C statement/expression block in a dummy function for tree-sitter-c."""
+    prefix = "void _sh_em(void) {\n"
+    suffix = "\n}"
+    src_bytes, tree = parse_c(prefix + code + suffix)
+    body = tree.root_node.children[0].child_by_field_name("body")
+    return src_bytes, body
+
+
+def _unwrap_emitter_block(updated: str) -> str:
+    first_nl = updated.find("\n")
+    last_nl = updated.rfind("\n}")
+    return updated[first_nl + 1 : last_nl]
+
+
 def _emit_c674x_kernel_from_parts(
     meta: FaustMeta,
     params: List[FaustParam],
@@ -157,6 +183,8 @@ def _emit_c674x_kernel_from_parts(
     sdram_arrays: Optional[List[Tuple[str, str, int]]] = None,
     init_const_lines: Optional[List[str]] = None,
     bpm_var_name: Optional[str] = None,
+    fsw_active_var_name: Optional[str] = None,
+    is_unlatch_var_name: Optional[str] = None,
     lfo_specs: Optional[List[LfoSpec]] = None,
 ) -> Tuple[str, int, List[FaustParam]]:
     """
@@ -175,9 +203,56 @@ def _emit_c674x_kernel_from_parts(
             lfo_state_vars.append(("uint32_t", f"lfo_rng_{lfo.lfo_id}", 1))
             lfo_state_vars.append(("float", f"lfo_hold_{lfo.lfo_id}", 1))
 
-    all_dsp_state_vars = list(state_vars) + lfo_state_vars
+    # Parse `pre_loop` and `loop_inner` once for AST def-use, liveness, and dead-state checks.
+    pre_bytes, pre_ast = _parse_emitter_block(pre_loop)
+    loop_bytes, loop_ast = _parse_emitter_block(loop_inner)
+    pre_reads, pre_writes = collect_dsp_accesses(pre_ast, pre_bytes)
+    loop_reads, loop_writes = collect_dsp_accesses(loop_ast, loop_bytes)
+    all_compute_reads = pre_reads | loop_reads
+    all_compute_writes = pre_writes | loop_writes
+
+    # Detect Faust compile-time constants (`fConstN` / `iConstN` initialized from SH_SAMPLE_RATE)
+    # that are never written inside `compute` (`pre_loop` / `loop_inner`).
+    # Hoisting them to block-local `const` variables saves 4 B each in `instance[2]` AND lets cl6x
+    # constant-fold them at compile time (0 SRAM, 0 LDW loads).
+    init_const_raw = list(init_const_lines or [])
+    init_const_assigned: set[str] = set()
+    for line in init_const_raw:
+        cb, cast_ast = _parse_emitter_block(line)
+        for assign in find_nodes(cast_ast, "assignment_expression"):
+            lhs = assign.child_by_field_name("left")
+            if lhs is not None:
+                acc = dsp_field_access(unwrap_parens(lhs), cb)
+                if acc is not None and acc[1] is None and re.match(r"^[fi]Const\d+$", acc[0]):
+                    init_const_assigned.add(acc[0])
+
+    inline_const_types: dict[str, str] = {}
+    persisted_state_vars: List[Tuple[str, str, int]] = []
+    for ctype, vname, alen in state_vars:
+        if alen == 1 and vname in init_const_assigned and vname not in all_compute_writes:
+            inline_const_types[vname] = ctype
+        elif vname not in all_compute_reads and vname not in all_compute_writes:
+            # Dead-state pruning: omit dsp->* state fields never read or written in compute
+            continue
+        else:
+            persisted_state_vars.append((ctype, vname, alen))
+
+    # Detect Faust shift-register arrays (`fRecN[alen]`, `fVecN[alen]`, `iRecN[alen]`, `iVecN[alen]`)
+    # where slot [0] is definitely written before any read on every path in the sample loop
+    # (must-def before use). Omitting slot [0] from `faust_zd2_state_t` cuts on-chip state nearly in half.
+    slot0_candidates = [
+        vname
+        for _, vname, alen in persisted_state_vars
+        if alen >= 2 and re.match(r"^[fi](?:Rec|Vec)\d+$", vname)
+    ]
+    ephemeral_slot0: set[str] = analyze_slot0_liveness(loop_ast, slot0_candidates, loop_bytes)
+
+    def _persisted_words(vname: str, alen: int) -> int:
+        return (alen - 1) if vname in ephemeral_slot0 else alen
+
+    all_dsp_state_vars = persisted_state_vars + lfo_state_vars
     all_state_vars = all_dsp_state_vars + [("uint32_t", "init_magic", 1)]
-    total_words = sum(alen for _, _, alen in all_state_vars)
+    total_words = sum(_persisted_words(vname, alen) for _, vname, alen in all_state_vars)
 
     if total_words * 4 > MAX_STATE_BYTES:
         raise FaustMemoryLimitError(
@@ -188,8 +263,11 @@ def _emit_c674x_kernel_from_parts(
     if state_bytes < 16:
         state_bytes = 16
 
-    sample_temp_decls = len(
-        re.findall(r"\b(?:float|int|uint32_t|FAUSTFLOAT)\s+[A-Za-z_][A-Za-z0-9_]*\s*=", loop_inner)
+    sample_temp_decls = sum(
+        1
+        for decl in find_nodes(loop_ast, "declaration")
+        for ch in decl.children
+        if ch.type == "init_declarator"
     )
     if sample_temp_decls > MAX_SAMPLE_TEMPS:
         raise FaustMemoryLimitError(
@@ -198,16 +276,24 @@ def _emit_c674x_kernel_from_parts(
             f"({MAX_SAMPLE_TEMPS * 4}-byte) C674x stack/register spill limit across function invocations."
         )
 
-    loop_inner = re.sub(r"\binput0\s*\[\s*i0\s*\]", "in0", loop_inner)
-    loop_inner = re.sub(r"\binput1\s*\[\s*i0\s*\]", "in1", loop_inner)
-    loop_inner = re.sub(r"\boutput0\s*\[\s*i0\s*\]", "out0", loop_inner)
-    loop_inner = re.sub(r"\boutput1\s*\[\s*i0\s*\]", "out1", loop_inner)
+    # Rewrite `input{0,1}[i0]` -> `in{0,1}` and `output{0,1}[i0]` -> `out{0,1}` via AST
+    io_map = {"input0": "in0", "input1": "in1", "output0": "out0", "output1": "out1"}
+    io_edits: list[Edit] = []
+    for sub in find_nodes(loop_ast, "subscript_expression"):
+        arg = sub.child_by_field_name("argument")
+        idx = sub.child_by_field_name("index")
+        if arg is not None and idx is not None and arg.type == "identifier":
+            aname = node_text(arg, loop_bytes)
+            if aname in io_map and node_text(unwrap_parens(idx), loop_bytes).strip() == "i0":
+                io_edits.append(Edit(sub.start_byte, sub.end_byte, io_map[aname]))
+    if io_edits:
+        loop_inner = _unwrap_emitter_block(apply_edits(loop_bytes, io_edits))
+        loop_bytes, loop_ast = _parse_emitter_block(loop_inner)
 
-    for p in params:
-        pre_loop = re.sub(rf"\bdsp->{re.escape(p.var_name)}\b", p.var_name, pre_loop)
-        loop_inner = re.sub(rf"\bdsp->{re.escape(p.var_name)}\b", p.var_name, loop_inner)
-
-    uses_out1 = bool(re.search(r"\bout1\b", loop_inner))
+    uses_out1 = any(
+        node_text(ident, loop_bytes) == "out1"
+        for ident in find_nodes(loop_ast, "identifier")
+    )
     mono_tail = "\n        out1 = out0;" if not uses_out1 else ""
 
     def _build_state_io_lines(
@@ -225,27 +311,73 @@ def _emit_c674x_kernel_from_parts(
                     )
                 c_lines.append(f"{indent}pstate->{vname} = st_{vname};")
             else:
-                for k in range(alen):
-                    u_lines.append(f"{indent}{ctype} st_{vname}_{k} = pstate->{vname}[{k}];")
-                    if ctype == "float":
-                        s_lines.append(
-                            f"{indent}if (!(st_{vname}_{k} > -1.0e12f && st_{vname}_{k} < 1.0e12f)) st_{vname}_{k} = 0.0f;"
-                        )
-                    c_lines.append(f"{indent}pstate->{vname}[{k}] = st_{vname}_{k};")
+                if vname in ephemeral_slot0:
+                    zero_lit = "0.0f" if ctype == "float" else "0"
+                    u_lines.append(f"{indent}{ctype} st_{vname}_0 = {zero_lit};")
+                    p_len = alen - 1
+                    for k in range(1, alen):
+                        field_ref = f"pstate->{vname}" if p_len == 1 else f"pstate->{vname}[{k - 1}]"
+                        u_lines.append(f"{indent}{ctype} st_{vname}_{k} = {field_ref};")
+                        if ctype == "float":
+                            s_lines.append(
+                                f"{indent}if (!(st_{vname}_{k} > -1.0e12f && st_{vname}_{k} < 1.0e12f)) st_{vname}_{k} = 0.0f;"
+                            )
+                        c_lines.append(f"{indent}{field_ref} = st_{vname}_{k};")
+                else:
+                    for k in range(alen):
+                        u_lines.append(f"{indent}{ctype} st_{vname}_{k} = pstate->{vname}[{k}];")
+                        if ctype == "float":
+                            s_lines.append(
+                                f"{indent}if (!(st_{vname}_{k} > -1.0e12f && st_{vname}_{k} < 1.0e12f)) st_{vname}_{k} = 0.0f;"
+                            )
+                        c_lines.append(f"{indent}pstate->{vname}[{k}] = st_{vname}_{k};")
         return u_lines, s_lines, c_lines
 
     unpack_lines, scrub_lines, commit_lines = _build_state_io_lines(all_dsp_state_vars, "    ")
     sdram_arr_list = list(sdram_arrays or [])
     sdram_arr_names = {vname for _, vname, _ in sdram_arr_list}
+    direct_var_names = {p.var_name for p in params}
+    if bpm_var_name:
+        direct_var_names.add(bpm_var_name)
+    if fsw_active_var_name:
+        direct_var_names.add(fsw_active_var_name)
+    if is_unlatch_var_name:
+        direct_var_names.add(is_unlatch_var_name)
 
     def replace_dsp_refs(code_str: str) -> str:
-        if bpm_var_name:
-            code_str = re.sub(rf"\bdsp->{re.escape(bpm_var_name)}\b", bpm_var_name, code_str)
-        for vname in sdram_arr_names:
-            code_str = re.sub(rf"\bdsp->{re.escape(vname)}\b", f"st_{vname}", code_str)
-        code_str = re.sub(r"\bdsp->(\w+)\[(\d+)\]", r"st_\1_\2", code_str)
-        code_str = re.sub(r"\bdsp->(\w+)\b", r"st_\1", code_str)
-        return code_str
+        if "dsp->" not in code_str:
+            return code_str
+        cb, cast_ast = _parse_emitter_block(code_str)
+        edits: list[Edit] = []
+        # Process subscript_expression (`dsp->arr[N]`) before field_expression (`dsp->var`)
+        # and skip inner `field_expression` when its parent `subscript_expression` was already replaced.
+        handled_ranges: list[tuple[int, int]] = []
+        for sub in find_nodes(cast_ast, "subscript_expression"):
+            acc = dsp_field_access(sub, cb)
+            if acc is None:
+                continue
+            fname, idx_node = acc
+            if fname in sdram_arr_names or idx_node is None:
+                continue
+            idx_txt = node_text(unwrap_parens(idx_node), cb).strip()
+            if idx_txt.isdigit():
+                edits.append(Edit(sub.start_byte, sub.end_byte, f"st_{fname}_{idx_txt}"))
+                handled_ranges.append((sub.start_byte, sub.end_byte))
+        for fld in find_nodes(cast_ast, "field_expression"):
+            if any(s <= fld.start_byte and fld.end_byte <= e for s, e in handled_ranges):
+                continue
+            acc = dsp_field_access(fld, cb)
+            if acc is None:
+                continue
+            fname, _ = acc
+            if fname in direct_var_names:
+                repl = fname
+            else:
+                repl = f"st_{fname}"
+            edits.append(Edit(fld.start_byte, fld.end_byte, repl))
+        if not edits:
+            return code_str
+        return _unwrap_emitter_block(apply_edits(cb, edits))
 
     pre_loop_clean = rewrite_c_divisions_and_math(replace_dsp_refs(pre_loop))
     loop_inner_clean = rewrite_c_divisions_and_math(replace_dsp_refs(loop_inner))
@@ -298,20 +430,40 @@ def _emit_c674x_kernel_from_parts(
         slider_map_lines.append(
             f"    float {bpm_var_name} = sh_fdiv(60000.0f, host_qtr_ms);"
         )
+    if fsw_active_var_name:
+        slider_map_lines.append(
+            f"    float {fsw_active_var_name} = (fade >= 0.05f) ? 1.0f : 0.0f;"
+        )
+    if is_unlatch_var_name:
+        if meta.footswitch is not None:
+            slider_map_lines.append(
+                f"    float {is_unlatch_var_name} = fsw_unlatch;"
+            )
+        else:
+            slider_map_lines.append(
+                f"    float {is_unlatch_var_name} = 0.0f;"
+            )
 
-    init_const_list = [
-        rewrite_c_divisions_and_math(replace_dsp_refs(line))
-        for line in (init_const_lines or [])
-    ]
-    smoo_lines = []
-    if smoo_bindings or init_const_list or sdram_arr_list:
+    inline_const_decls: List[str] = []
+    remaining_init_consts: List[str] = []
+    for raw_line in init_const_raw:
+        clean_line = rewrite_c_divisions_and_math(replace_dsp_refs(raw_line))
+        m_c = re.match(r"^\s*st_([fi]Const\d+)\s*=", clean_line)
+        if m_c and m_c.group(1) in inline_const_types:
+            ctype = inline_const_types[m_c.group(1)]
+            inline_const_decls.append(f"    const {ctype} {clean_line.lstrip()}")
+        else:
+            remaining_init_consts.append(clean_line)
+
+    smoo_lines = list(inline_const_decls)
+    if smoo_bindings or remaining_init_consts or sdram_arr_list:
         smoo_lines.append("    if (pstate->init_magic != 0x46535431u) {")
         for ctype, vname, alen in sdram_arr_list:
             zero_val = "0" if ctype == "int" else "0.0f"
             smoo_lines.append(
                 f"        for (int _k = 0; _k < {alen}; _k++) st_{vname}[_k] = {zero_val};"
             )
-        for line in init_const_list:
+        for line in remaining_init_consts:
             smoo_lines.append(f"        {line}")
         for svar, texpr in smoo_bindings:
             texpr_clean = replace_dsp_refs(rewrite_c_divisions_and_math(texpr))
@@ -526,6 +678,9 @@ def _emit_c674x_kernel_from_parts(
 
 #include <stdint.h>
 #include "sh_params.h"
+#ifndef SH_SAMPLE_RATE
+#define SH_SAMPLE_RATE 44100.0f
+#endif
 
 typedef float FAUSTFLOAT;
 {delay_defines}
@@ -533,7 +688,7 @@ typedef float FAUSTFLOAT;
 
 /* Persistent FAUST DSP state mapped directly onto instance[2] (zero stack copy!) */
 typedef struct {{
-{chr(10).join(f"    {ctype} {vname}" + (f"[{alen}];" if alen > 1 else ";") for ctype, vname, alen in all_state_vars)}
+{chr(10).join(f"    {ctype} {vname}" + (f"[{_persisted_words(vname, alen)}];" if _persisted_words(vname, alen) > 1 else ";") for ctype, vname, alen in all_state_vars)}
 }} faust_zd2_state_t;
 {edit_c_section}
 void SH_AUDIO_FN(void **instance, void **ctx)

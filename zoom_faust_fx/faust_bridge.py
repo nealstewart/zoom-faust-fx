@@ -12,11 +12,9 @@ from pathlib import Path
 from typing import Optional
 
 from .postprocess import (
-    FaustAllowlistError,
     FaustMemoryReport,
     FaustMeta,
     FaustParam,
-    FaustSubsetCompiler,
     build_manifest_dict,
     convert_faust_c_to_zd2_kernel,
     parse_faust_dsp_metadata,
@@ -74,35 +72,6 @@ def _rewrite_wavetable_oscs(dsp_text: str) -> str:
             chunks.append(f"({trig}(2.0 * ma.PI * os.phasor(1.0, ({arg}))))")
             pos = i
         out = "".join(chunks)
-    if re.search(r"\bzm_bpm_ms\b", out):
-        out = re.sub(
-            r"\bzm_bpm_ms\s*\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)",
-            r"(min((\2), (60000.0 / zm_bpm) * (\1)))",
-            out,
-        )
-    if re.search(r"\bzm_bpm\b", out):
-        out = re.sub(r"\bzm_bpm\b", 'hslider("__zm_bpm__", 120.0, 30.0, 300.0, 0.1)', out)
-    # Redirect zoom.lib Q31 LFO primitives to audio-rate ffunction markers for c_backend Loop 1
-    if re.search(
-        r"\bzm_(?:lf_sawpos|lf_sawpos_phase|lf_saw|lf_trianglepos|lf_triangle"
-        r"|lf_squarewavepos|lf_squarewave|osc|osccos|oscp|quadosc|triosc|lf_sh|lfo_sync_hz)\b",
-        out,
-    ):
-        lfo_overrides = """
-zm_lf_sawpos(f)          = ffunction(float __sh_lfo_sawpos(float, int), "", "")(f, ba.time);
-zm_lf_sawpos_phase(f, p) = ffunction(float __sh_lfo_sawpos_phase(float, float, int), "", "")(f, p, ba.time);
-zm_lf_saw(f)             = ffunction(float __sh_lfo_saw(float, int), "", "")(f, ba.time);
-zm_lf_trianglepos(f)     = ffunction(float __sh_lfo_trianglepos(float, int), "", "")(f, ba.time);
-zm_lf_triangle(f)        = ffunction(float __sh_lfo_triangle(float, int), "", "")(f, ba.time);
-zm_lf_squarewavepos(f)   = ffunction(float __sh_lfo_squarewavepos(float, int), "", "")(f, ba.time);
-zm_lf_squarewave(f)      = ffunction(float __sh_lfo_squarewave(float, int), "", "")(f, ba.time);
-zm_osc(f)                = ffunction(float __sh_lfo_osc(float, int), "", "")(f, ba.time);
-zm_osccos(f)             = ffunction(float __sh_lfo_osccos(float, int), "", "")(f, ba.time);
-zm_oscp(f, p)            = ffunction(float __sh_lfo_oscp(float, float, int), "", "")(f, p, ba.time);
-zm_lf_sh(f)              = ffunction(float __sh_lfo_sh(float, int), "", "")(f, ba.time);
-zm_lfo_sync_hz(c, a, b, s, bpm) = c;
-"""
-        out = out + "\n" + lfo_overrides
     return out
 
 
@@ -126,6 +95,12 @@ def compile_dsp_to_kernel(
         inc_dirs.insert(0, dsp_path.parent)
     if dsp_path.parent.parent not in inc_dirs:
         inc_dirs.append(dsp_path.parent.parent)
+    # Append C674x shadow zoom.lib directory last: Faust searches `-I` paths in LIFO order
+    # so the last `-I` flag has highest priority and shadows `effects/zoom.lib`.
+    c674x_lib_dir = Path(__file__).resolve().parent / "lib_c674x"
+    if c674x_lib_dir.is_dir():
+        inc_dirs = [d for d in inc_dirs if d != c674x_lib_dir]
+        inc_dirs.append(c674x_lib_dir)
 
     mem_report: Optional[FaustMemoryReport] = None
     kernel_c: Optional[str] = None
@@ -140,55 +115,40 @@ def compile_dsp_to_kernel(
     else:
         exe_name = faust_bin or os.environ.get("FAUST_BIN", "faust")
         faust_exe = shutil.which(exe_name)
-        require_cli = os.environ.get("FAUST_REQUIRE_CLI") == "1"
-        if faust_exe:
-            inc_args: list[str] = []
-            for d in inc_dirs:
-                if d.is_dir():
-                    inc_args.extend(["-I", str(d)])
-            rewritten_dsp = _rewrite_wavetable_oscs(dsp_text)
-            try:
-                with tempfile.NamedTemporaryFile(
-                    suffix=".dsp", mode="w", encoding="utf-8", delete=False
-                ) as src_tf, tempfile.NamedTemporaryFile(suffix=".dsp", delete=False) as exp_tf:
-                    cli_dsp_path = Path(src_tf.name)
-                    src_tf.write(rewritten_dsp)
-                    exp_path = Path(exp_tf.name)
-                try:
-                    exp_cmd = [faust_exe, "-e", "-o", str(exp_path), *inc_args, str(cli_dsp_path)]
-                    subprocess.run(exp_cmd, capture_output=True, text=True, check=True)
-                    validate_expanded_faust(exp_path.read_text(encoding="utf-8"))
-                    cmd = [faust_exe, "-lang", "c", "-cn", "mydsp", *inc_args, str(cli_dsp_path)]
-                    res = subprocess.run(cmd, capture_output=True, text=True, check=True)
-                finally:
-                    cli_dsp_path.unlink(missing_ok=True)
-                    exp_path.unlink(missing_ok=True)
-                faust_c_code = res.stdout
-                kernel_c, state_bytes, params = convert_faust_c_to_zd2_kernel(
-                    faust_c_code, meta, params
-                )
-                mode_used = f"external faust CLI ({faust_exe})"
-            except FaustAllowlistError:
-                raise
-            except Exception:
-                if require_cli:
-                    raise
-                kernel_c = None
-        elif require_cli:
+        if not faust_exe and exe_name == "faust":
+            win_default = Path(r"C:\Program Files\Faust\bin\faust.exe")
+            if win_default.is_file():
+                faust_exe = str(win_default)
+        if not faust_exe:
             raise FileNotFoundError(
-                f"Required Faust CLI '{exe_name}' was not found on PATH (FAUST_REQUIRE_CLI=1)."
+                f"Faust CLI '{exe_name}' was not found on PATH. Install Faust or set FAUST_BIN."
             )
 
-    if kernel_c is None:
-        mode_used = "built-in clean-room FAUST subset compiler"
-        compiler = FaustSubsetCompiler(
-            dsp_text,
-            meta,
-            params,
-            search_dirs=inc_dirs,
+        inc_args: list[str] = []
+        for d in inc_dirs:
+            if d.is_dir():
+                inc_args.extend(["-I", str(d)])
+        rewritten_dsp = _rewrite_wavetable_oscs(dsp_text)
+        with tempfile.NamedTemporaryFile(
+            suffix=".dsp", mode="w", encoding="utf-8", delete=False
+        ) as src_tf, tempfile.NamedTemporaryFile(suffix=".dsp", delete=False) as exp_tf:
+            cli_dsp_path = Path(src_tf.name)
+            src_tf.write(rewritten_dsp)
+            exp_path = Path(exp_tf.name)
+        try:
+            exp_cmd = [faust_exe, "-e", "-o", str(exp_path), *inc_args, str(cli_dsp_path)]
+            subprocess.run(exp_cmd, capture_output=True, text=True, check=True)
+            validate_expanded_faust(exp_path.read_text(encoding="utf-8"))
+            cmd = [faust_exe, "-lang", "c", "-cn", "mydsp", *inc_args, str(cli_dsp_path)]
+            res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        finally:
+            cli_dsp_path.unlink(missing_ok=True)
+            exp_path.unlink(missing_ok=True)
+        faust_c_code = res.stdout
+        kernel_c, state_bytes, params = convert_faust_c_to_zd2_kernel(
+            faust_c_code, meta, params
         )
-        kernel_c, state_bytes, params = compiler.compile()
-        mem_report = compiler.memory_report
+        mode_used = f"external faust CLI ({faust_exe})"
 
     kernel_filename = f"{dsp_path.stem}.c"
     manifest_dict = build_manifest_dict(meta, params, kernel_filename, state_bytes)

@@ -1,0 +1,96 @@
+// zoom_faust_fx/lib_c674x/zoom.lib
+//
+// C674x-target compiler-shadowed `zoom.lib` prepended via `-I` ahead of
+// `effects/zoom.lib` when compiling `.dsp` files with `faust` in `faust_bridge.py`.
+// Provides all standard `effects/zoom.lib` helpers while defining the C674x
+// runtime `hslider("__zm_*__", ...)` and `ffunction(__sh_lfo_*, ...)` hooks
+// natively in Faust without text-level `.dsp` regex rewriting.
+
+// ---- 1. Fast 1-Pole Filters & Smoothers (`fi.*` / `si.*`) ----
+zm_ema(a, x) = si.smooth(1.0 - a, x);
+zm_allpass1(g, x) = fi.tf1(g, 1.0, g, x);
+
+// ---- 2. Saturators & Quantizers (Calibrated for Zoom -18 dBFS / 0.25 RMS Bus) ----
+zm_soft_clip(x) = xc - 0.14814815 * xc * xc * xc
+    with {
+        xc = aa.clip(-1.5, 1.5, x);
+    };
+
+zm_quant12(s) = int(s * 2048.0) * 0.00048828125;
+zm_sat16(x) = int(zm_soft_clip(x) * 16384.0) * 0.00006103515625;
+
+// ---- 3. Grain Windowing & Phase Accumulators ----
+zm_tukey20(p) = u * u * (3.0 - 2.0 * u)
+    with {
+        u = aa.clip(0.0, 1.0, (0.35 - abs(p - 0.35)) * 5.0);
+    };
+
+// ---- 4. Zoom MS Plus SDRAM Delay Line Helpers (4096-Sample Ring Buffer) ----
+zm_delay(d, x)   = de.delay(4096, d, x);
+zm_fdelay(d, x)  = de.fdelay(4096, d, x);
+zm_fdelay1(d, x) = de.fdelay1(4096, d, x);
+zm_fdelay2(d, x) = de.fdelay2(4096, d, x);
+zm_fdelay3(d, x) = de.fdelay3(4096, d, x);
+
+// ---- 5. Pedal Footswitch / Bypass / BPM Runtime Hooks ----
+zm_fsw_active = hslider("__zm_fsw_active__", 1.0, 0.0, 1.0, 1.0);
+zm_is_unlatch = hslider("__zm_is_unlatch__", 0.0, 0.0, 1.0, 1.0);
+zm_bpm        = hslider("__zm_bpm__", 120.0, 30.0, 300.0, 0.1);
+
+zm_bpm_ms(beats, max_ms) = min(max_ms, (60000.0 / zm_bpm) * beats);
+
+zm_time_sync_ms(raw_click, min_ms, max_ms, bpm) =
+    select2(raw_click > ms_max_click + 0.5, free_ms, note_ms)
+    with {
+        ms_max_click = max_ms - min_ms;
+        free_ms      = min_ms + raw_click;
+        note_idx     = int(min(6.0, max(0.0, floor(raw_click - ms_max_click - 0.5))));
+        beats        = ba.selectn(7, note_idx, 0.25, 0.33333333, 0.5, 0.66666667, 0.75, 1.0, 1.5);
+        note_ms      = min(max_ms, (60000.0 / bpm) * beats);
+    };
+
+zm_time_sync32_ms(raw_click, min_ms, max_ms, bpm) =
+    select2(raw_click > ms_max_click + 0.5, free_ms, note_ms)
+    with {
+        ms_max_click = max_ms - min_ms;
+        free_ms      = min_ms + raw_click;
+        note_idx     = int(min(7.0, max(0.0, floor(raw_click - ms_max_click - 0.5))));
+        beats        = ba.selectn(8, note_idx, 0.125, 0.25, 0.33333333, 0.5, 0.66666667, 0.75, 1.0, 1.5);
+        note_ms      = min(max_ms, (60000.0 / bpm) * beats);
+    };
+
+// ---- 6. Standard-Faust Compatibility & Q31 LFO Hooks ----
+zm_ms2samp(ms) = ms * 0.001 * ma.SR;
+
+zm_svf_lp(fc, q, x)   = fi.svf.lp(fc, q, x);
+zm_svf_hp(fc, q, x)   = fi.svf.hp(fc, q, x);
+zm_svf_peak(fc, q, x) = fi.svf.peak(fc, q, x);
+
+zm_lf_sawpos(f)          = ffunction(float __sh_lfo_sawpos(float, int), "", "")(f, ba.time);
+zm_lf_sawpos_phase(f, p) = ffunction(float __sh_lfo_sawpos_phase(float, float, int), "", "")(f, p, ba.time);
+zm_lf_saw(f)             = ffunction(float __sh_lfo_saw(float, int), "", "")(f, ba.time);
+zm_lf_trianglepos(f)     = ffunction(float __sh_lfo_trianglepos(float, int), "", "")(f, ba.time);
+zm_lf_triangle(f)        = ffunction(float __sh_lfo_triangle(float, int), "", "")(f, ba.time);
+zm_lf_squarewavepos(f)   = ffunction(float __sh_lfo_squarewavepos(float, int), "", "")(f, ba.time);
+zm_lf_squarewave(f)      = ffunction(float __sh_lfo_squarewave(float, int), "", "")(f, ba.time);
+zm_osc(f)                = ffunction(float __sh_lfo_osc(float, int), "", "")(f, ba.time);
+zm_osccos(f)             = ffunction(float __sh_lfo_osccos(float, int), "", "")(f, ba.time);
+zm_oscp(f, p)            = ffunction(float __sh_lfo_oscp(float, float, int), "", "")(f, p, ba.time);
+zm_quadosc(f)            = zm_osc(f), zm_osccos(f);
+zm_triosc(f)             = zm_oscp(f, 0.0), zm_oscp(f, 2.0943951), zm_oscp(f, 4.1887902);
+zm_osc_spread(f, spread) = zm_osc(f), zm_oscp(f, spread * ma.PI);
+zm_quad4(f)              = s, c, 0.0 - s, 0.0 - c with { s = zm_osc(f); c = zm_osccos(f); };
+zm_lf_sh(f)              = ffunction(float __sh_lfo_sh(float, int), "", "")(f, ba.time);
+zm_lfo_sync_hz(c, a, b, s, bpm) = c;
+
+zm_freeverb(room, damp, width, l, r) = tankL(l), tankR(r)
+    with {
+        g = min(0.92, 0.55 + room * 0.35);
+        d = aa.clip(0.05, 0.90, damp);
+        comb(n, x) = (+(x) : de.delay(2048, n) : *(1.0 - d) + (*(d) ~ _)) ~ *(g);
+        apf(n, x)  = fi.allpass_comb(1024, n, 0.5, x);
+        tankL(x) = (comb(1116, x) + comb(1188, x) + comb(1277, x) + comb(1356, x)) * 0.25
+                 : apf(225, _) : apf(556, _);
+        tankR(x) = (comb(1139, x) + comb(1211, x) + comb(1300, x) + comb(1379, x)) * 0.25
+                 : apf(248, _) : apf(579, _);
+    };
