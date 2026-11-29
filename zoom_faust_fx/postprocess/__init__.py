@@ -40,7 +40,6 @@ from .rewriter import (
     rewrite_c_divisions_and_math,
     strip_c_comments,
 )
-from .subset_compiler import FaustSubsetCompiler, analyze_faust_memory
 from .c_backend import convert_faust_c_to_zd2_kernel
 from .emitter import _emit_c674x_kernel_from_parts, build_manifest_dict
 
@@ -69,8 +68,6 @@ __all__ = [
     "enforce_float32_literals",
     "rewrite_c_divisions_and_math",
     "strip_c_comments",
-    "FaustSubsetCompiler",
-    "analyze_faust_memory",
     "convert_faust_c_to_zd2_kernel",
     "_emit_c674x_kernel_from_parts",
     "build_manifest_dict",

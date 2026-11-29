@@ -252,12 +252,22 @@ def parse_faust_dsp_metadata(dsp_text: str) -> Tuple[FaustMeta, List[FaustParam]
                 elif tkl == "values":
                     values = [x.strip()[:7] for x in tv.split("|") if x.strip()]
                 elif tkl == "time_sync":
-                    parts = tv.split("..")
+                    rng_part = tv
+                    include_32 = False
+                    if ":" in tv:
+                        rng_part, extra = tv.split(":", 1)
+                        include_32 = "1/32" in extra
+                    parts = rng_part.split("..")
                     if len(parts) == 2:
+                        notes = (
+                            ["1/32", "1/16", "1/8T", "1/8", "1/4T", "1/8.", "1/4", "1/4."]
+                            if include_32
+                            else ["1/16", "1/8T", "1/8", "1/4T", "1/8.", "1/4", "1/4."]
+                        )
                         time_sync = {
                             "min_ms": int(float(parts[0])),
                             "max_ms": int(float(parts[1])),
-                            "notes": ["1/16", "1/8T", "1/8", "1/4T", "1/8.", "1/4", "1/4."],
+                            "notes": notes,
                         }
                 elif tkl == "lfo_sync" or (tkl == "zoom" and tv.lower() == "lfo_sync"):
                     if tkl == "zoom":
