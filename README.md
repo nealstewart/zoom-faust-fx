@@ -176,9 +176,9 @@ pip install "git+https://github.com/nealstewart/zoom-faust-fx.git"
 
 Hardware verification on a Zoom MS-70CDR+ (firmware `1.20`) is in progress. See the full per-effect log in [docs/hardware-testing-checklist.md](docs/hardware-testing-checklist.md).
 
-- **Verified working on hardware (`10`):** `anlgdrv`, `cdskip`, `firecho`, `luxhall`, `octring`, `rackptch`, `rf5ccrsh`, `rf5cdly`, `rf5cfx`, `scsprvb`
-- **Known issues (`2`):** `brrdsp` (silent when enabled on hardware), `deskdrv` (build error: `svf_peak` undefined)
-- **Pending (`14`):** `slewdrv` (currently on pedal), `sophwg`, `stutrtch`, `svfflt`, `swedsaw`, `tapesat_hi`, `tzflng`, `vocalfe`, `wtdelay`, `xachr`, `xadly`, `xarvb`, `xaspu`, `ym2612`
+- **Verified working on hardware (`20`):** `anlgdrv`, `cdskip`, `deskdrv`, `firecho`, `luxhall`, `octring`, `rackptch`, `rf5ccrsh`, `rf5cdly`, `rf5cfx`, `scsprvb`, `slewdrv`, `sophwg`, `stutrtch`, `svfflt`, `tapesat_hi`, `tzflng`, `xadly`, `xaspu`, `ym2612`
+- **Known issues (`1`):** `brrdsp` (silent when enabled on hardware)
+- **Pending (`5`):** `swedsaw` (currently on pedal), `vocalfe`, `wtdelay`, `xachr`, `xarvb`
 
 ---
 
