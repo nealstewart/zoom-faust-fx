@@ -174,7 +174,7 @@ pip install "git+https://github.com/nealstewart/zoom-faust-fx.git"
 
 ## Tested Effects
 
-Hardware verification on a Zoom MS-70CDR+ (firmware `1.20`) across all `26` effects in `zoom-faust-fx`. See the full per-effect log in [docs/hardware-testing-checklist.md](docs/hardware-testing-checklist.md).
+Hardware verification on a Zoom MS-70CDR+ (firmware `1.20`) across all `26` effects in `zoom-faust-fx`. See [effects.md](effects.md) for the full categorized catalog and [docs/hardware-testing-checklist.md](docs/hardware-testing-checklist.md) for the per-effect test log.
 
 - **Verified working on hardware (`26/26`):** `anlgdrv`, `brrdsp`, `cdskip`, `deskdrv`, `firecho`, `luxhall`, `octring`, `rackptch`, `rf5ccrsh`, `rf5cdly`, `rf5cfx`, `scsprvb`, `slewdrv`, `sophwg`, `stutrtch`, `svfflt`, `swedsaw`, `tapesat_hi`, `tzflng`, `vocalfe`, `wtdelay`, `xachr` (`VBLNK` removed), `xadly`, `xarvb`, `xaspu`, `ym2612`
 
