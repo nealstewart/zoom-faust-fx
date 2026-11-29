@@ -32,7 +32,7 @@ RUN if [ -f "/tmp/build-ctx/${TI_CGT_INSTALLER}" ]; then \
 # If vendor/stomphacks is present in the build context, seed /opt/stomphacks from it;
 # otherwise clone stomphacks and zoom-zt2 (with PR #112 fix for 12-char filenames).
 ARG STOMPHACKS_REPO=https://github.com/nealstewart/stomphacks.git
-ARG STOMPHACKS_REF=main
+ARG STOMPHACKS_REF=minimal-fixes
 RUN if [ -d "/tmp/build-ctx/vendor/stomphacks/tools" ]; then \
         mkdir -p /opt/stomphacks && \
         cp -a /tmp/build-ctx/vendor/stomphacks/. /opt/stomphacks/; \

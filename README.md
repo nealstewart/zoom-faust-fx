@@ -149,7 +149,7 @@ pixi run web
 ### Dependencies
 
 - **Python 3.12+** (`pip install -e ".[server]"` to include FastAPI & Uvicorn for **Zoom Faust FX Studio**)
-- **[Faust](https://faust.grame.fr/) (`faust` CLI)** — required for full `stdfaust.lib` compilation (`FAUST_REQUIRE_CLI=1` in Podman):
+- **[Faust](https://faust.grame.fr/) (`faust` CLI)** — required for `.dsp` → C compilation:
   - **Linux (Debian/Ubuntu):** `sudo apt-get install faust`
   - **macOS (Homebrew):** `brew install faust`
   - **Windows (PowerShell — downloads & runs the latest official `grame-cncm/faust` `win64.exe` installer):**
