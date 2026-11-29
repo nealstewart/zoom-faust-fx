@@ -2077,3 +2077,97 @@ button, input, select {
     padding: 24px 16px;
   }
 }
+
+/* ---- 808 / 909 Drum Machine Trigger Pads ---- */
+.drum-pads {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.drum-pad-btn {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border, #2b3446);
+  background: linear-gradient(180deg, #252c3a 0%, #171c26 100%);
+  color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease;
+}
+
+.drum-pad-btn:hover {
+  border-color: #38bdf8;
+  color: #f8fafc;
+}
+
+.drum-pad-btn:active,
+.drum-pad-btn.hit {
+  transform: translateY(1px);
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  border-color: #fbbf24;
+  color: #111827;
+}
+
+.audio-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.layer-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.layer-pill.running {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+/* ---- Prominent Master Pause / Resume All Button ---- */
+.btn-master-pause {
+  min-width: 126px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  border-radius: 7px;
+  border: 1px solid #f59e0b;
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  color: #111827;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.28);
+  cursor: pointer;
+  transition: transform 0.06s ease, filter 0.12s ease, background 0.12s ease;
+}
+
+.btn-master-pause:hover {
+  filter: brightness(1.08);
+}
+
+.btn-master-pause:active {
+  transform: translateY(1px);
+}
+
+.btn-master-pause.is-playing {
+  border-color: #ef4444;
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 12px rgba(239, 68, 68, 0.38);
+}
+
+.btn-master-pause.is-paused {
+  border-color: #10b981;
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  color: #06281e;
+  box-shadow: 0 2px 12px rgba(16, 185, 129, 0.34);
+}

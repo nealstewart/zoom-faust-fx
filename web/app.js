@@ -85,6 +85,10 @@ const state = {
   autoRiffTimer: null,
   autoRiffStep: 0,
 
+  // 808 / 909 Drum Machine
+  drumTimer: null,
+  drumStep: 0,
+
   // Mic
   micStream: null,
   micNode: null,
@@ -102,7 +106,17 @@ const state = {
 
 const NOTE_LABELS = ["1/16", "1/8T", "1/8", "1/4T", "1/8.", "1/4", "1/4."];
 const NOTE_BEATS = [0.25, 1 / 3, 0.5, 2 / 3, 0.75, 1.0, 1.5];
-const BEAT_SYNC_SLUGS = new Set(["xadly", "firecho", "wtdelay", "rf5cdly"]);
+const NOTE_BEATS_BY_LABEL = {
+  "1/32": 0.125,
+  "1/16": 0.25,
+  "1/8T": 1 / 3,
+  "1/8": 0.5,
+  "1/4T": 2 / 3,
+  "1/8.": 0.75,
+  "1/4": 1.0,
+  "1/4.": 1.5,
+};
+const BEAT_SYNC_SLUGS = new Set(["xadly", "firecho", "wtdelay", "rf5cdly", "rf5ccrsh", "cdskip"]);
 
 function formatKnobValue(slotObj, param, val) {
   if (param.timeSync) {
@@ -112,8 +126,10 @@ function formatKnobValue(slotObj, param, val) {
     const msMaxClick = maxMs - minMs;
     if (val > msMaxClick) {
       const noteIdx = Math.min(notes.length - 1, Math.max(0, val - msMaxClick - 1));
-      const ms = Math.min(maxMs, Math.round((60000 / state.bpm) * NOTE_BEATS[noteIdx]));
-      return `${notes[noteIdx]} (${ms}ms)`;
+      const label = notes[noteIdx];
+      const beats = NOTE_BEATS_BY_LABEL[label] ?? NOTE_BEATS[noteIdx] ?? 0.5;
+      const ms = Math.min(maxMs, Math.round((60000 / state.bpm) * beats));
+      return `${label} (${ms}ms)`;
     }
     return `${minMs + val} ms`;
   }
@@ -596,11 +612,13 @@ async function playSample() {
       state.samplePlaying = false;
       state.sampleOffset = 0;
       $("playSampleBtn").textContent = "▶ Play";
+      updateMasterPauseButton();
     }
   };
 
   src.start(0, offset);
   $("playSampleBtn").textContent = "⏸ Pause";
+  updateMasterPauseButton();
 }
 
 function pauseSample() {
@@ -609,6 +627,7 @@ function pauseSample() {
   state.samplePlaying = false;
   stopSampleNodeOnly();
   $("playSampleBtn").textContent = "▶ Play";
+  updateMasterPauseButton();
 }
 
 let lastTimeText = "";
@@ -693,6 +712,42 @@ let currentPadChords = DREAMY_PAD_CHORDS.map((c) => [...c]);
 let acidVoice = null; // persistent mono 303 voice { osc, f1, f2, shaper, vca, lastFreq }
 let acidNextStepTime = 0;
 const activePadEnvs = new Set(); // active pad gain envelopes for smooth stop fade-out
+let synthMasterGain = null;
+
+function getSynthDrumBalanceGains() {
+  const bal = Number($("synthDrumBalSlider")?.value ?? 50) / 100;
+  // Center (50%) = full 1.0/1.0; left attenuates drums, right attenuates synth
+  const synthGain = bal <= 0.5 ? 1.0 : Math.max(0.0, (1.0 - bal) * 2.0);
+  const drumGain = bal >= 0.5 ? 1.0 : Math.max(0.0, bal * 2.0);
+  return { synthGain, drumGain };
+}
+
+function ensureSynthMasterGain() {
+  const ctx = state.ctx;
+  if (!ctx || !state.inputBus) return null;
+  if (!synthMasterGain || synthMasterGain.context !== ctx) {
+    synthMasterGain = ctx.createGain();
+    synthMasterGain.connect(state.inputBus);
+  }
+  const { synthGain } = getSynthDrumBalanceGains();
+  synthMasterGain.gain.setTargetAtTime(synthGain, ctx.currentTime, 0.015);
+  return synthMasterGain;
+}
+
+function updateSynthDrumBalance() {
+  const slider = $("synthDrumBalSlider");
+  const valEl = $("synthDrumBalVal");
+  if (slider && valEl) {
+    const v = Number(slider.value);
+    if (v <= 0) valEl.textContent = "SYN";
+    else if (v >= 100) valEl.textContent = "DRM";
+    else valEl.textContent = `${100 - v}/${v}`;
+  }
+  if (state.ctx) {
+    ensureSynthMasterGain();
+    ensureDrumMasterGain();
+  }
+}
 
 function makeSoftClipCurve(amount = 2.2) {
   const n = 256;
@@ -734,7 +789,7 @@ function ensureAcidVoice() {
   f1.connect(f2);
   f2.connect(shaper);
   shaper.connect(vca);
-  vca.connect(state.inputBus);
+  vca.connect(ensureSynthMasterGain());
   osc.start();
 
   acidVoice = { osc, f1, f2, shaper, vca, lastFreq: 65.41 };
@@ -906,13 +961,15 @@ function schedulePadNote(freq, when, holdDur = 2.4, peakAmp = 0.14, pan = 0) {
   f1.connect(f2);
   f2.connect(env);
 
+  const synthBus = ensureSynthMasterGain();
+  if (!synthBus) return;
   if (typeof ctx.createStereoPanner === "function") {
     const panner = ctx.createStereoPanner();
     panner.pan.setValueAtTime(pan, when);
     env.connect(panner);
-    panner.connect(state.inputBus);
+    panner.connect(synthBus);
   } else {
-    env.connect(state.inputBus);
+    env.connect(synthBus);
   }
 
   activePadEnvs.add(env);
@@ -968,7 +1025,7 @@ async function triggerSynthNote(freq, duration = 0.45) {
   }
 
   const env = ctx.createGain();
-  env.connect(state.inputBus);
+  env.connect(ensureSynthMasterGain());
   const osc1 = ctx.createOscillator();
   const osc2 = ctx.createOscillator();
   const filt = ctx.createBiquadFilter();
@@ -1031,13 +1088,21 @@ function randomizeAcidPattern() {
 
 function updateSeqButtonLabel() {
   const btn = $("autoRiffBtn");
-  if (!btn) return;
   const isPadSeq = $("acidPatternSelect")?.value === "dreamy_pad";
-  if (state.autoRiffTimer) {
-    btn.textContent = isPadSeq ? "■ Stop Pad" : "■ Stop 303";
-  } else {
-    btn.textContent = isPadSeq ? "▶ Pad Loop" : "▶ 303 Loop";
+  const running = Boolean(state.autoRiffTimer);
+  if (btn) {
+    btn.textContent = running
+      ? (isPadSeq ? "■ Stop Pad" : "■ Stop 303")
+      : (isPadSeq ? "▶ Pad Loop" : "▶ 303 Loop");
   }
+  const pill = $("quickSynthToggle");
+  if (pill) {
+    pill.textContent = running
+      ? (isPadSeq ? "■ Pad" : "■ 303")
+      : (isPadSeq ? "▶ Pad" : "▶ 303");
+    pill.classList.toggle("running", running);
+  }
+  updateMasterPauseButton();
 }
 
 async function toggleAutoRiff() {
@@ -1056,8 +1121,20 @@ async function toggleAutoRiff() {
   }
 
   await ensureAudio();
-  state.autoRiffStep = 0;
-  acidNextStepTime = state.ctx.currentTime + 0.04;
+  // Phase-lock tightly to the 808/909 drum grid if drums are already running
+  const isPadSeq = $("acidPatternSelect")?.value === "dreamy_pad";
+  if (state.drumTimer && drumNextStepTime > state.ctx.currentTime - 0.05) {
+    if (isPadSeq) {
+      state.autoRiffStep = 0;
+      acidNextStepTime = drumNextStepTime;
+    } else {
+      state.autoRiffStep = state.drumStep % 16;
+      acidNextStepTime = drumNextStepTime;
+    }
+  } else {
+    state.autoRiffStep = 0;
+    acidNextStepTime = state.ctx.currentTime + 0.04;
+  }
   btn.classList.remove("btn-primary");
   btn.classList.add("btn-toggle", "active");
 
@@ -1109,6 +1186,423 @@ async function toggleAutoRiff() {
   }, 25);
 
   updateSeqButtonLabel();
+}
+
+// ---- 808 / 909 Techno & Electro Drum Machine (Web Audio Synthesizer) ----
+const DRUM_PATTERNS = {
+  // 16-step bitmasks/arrays: 0 = rest, 1 = normal hit, 2 = accented hit
+  techno909: {
+    bd: [2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 1],
+    sd: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+    cp: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
+    ch: [1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 2],
+    oh: [0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0],
+    cb: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0],
+  },
+  electro808: {
+    bd: [2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0],
+    sd: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 1],
+    cp: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
+    ch: [2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 0, 1],
+    oh: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
+    cb: [1, 0, 0, 1, 0, 0, 2, 0, 0, 1, 0, 0, 1, 0, 1, 0],
+  },
+  detroit: {
+    bd: [2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 1, 2, 0, 0, 0],
+    sd: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0],
+    cp: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
+    ch: [0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1],
+    oh: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1],
+    cb: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+  },
+  hardgroove: {
+    bd: [2, 0, 0, 1, 2, 0, 0, 0, 2, 0, 1, 0, 2, 0, 0, 1],
+    sd: [0, 0, 1, 0, 2, 0, 0, 1, 0, 1, 0, 0, 2, 0, 1, 0],
+    cp: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0],
+    ch: [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2],
+    oh: [0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0],
+    cb: [0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0],
+  },
+};
+
+function cloneDrumPattern(pat) {
+  return {
+    bd: [...pat.bd],
+    sd: [...pat.sd],
+    cp: [...pat.cp],
+    ch: [...pat.ch],
+    oh: [...pat.oh],
+    cb: [...pat.cb],
+  };
+}
+
+let currentDrumPattern = cloneDrumPattern(DRUM_PATTERNS.techno909);
+let drumNextStepTime = 0;
+let drumNoiseBuffer = null;
+let drumMasterGain = null;
+
+function ensureDrumMasterGain() {
+  const ctx = state.ctx;
+  if (!ctx || !state.inputBus) return null;
+  if (!drumMasterGain || drumMasterGain.context !== ctx) {
+    drumMasterGain = ctx.createGain();
+    drumMasterGain.connect(state.inputBus);
+  }
+  const { drumGain } = getSynthDrumBalanceGains();
+  const lvl = (Number($("drumLevelSlider")?.value ?? 80) / 100) * 1.15 * drumGain;
+  drumMasterGain.gain.setTargetAtTime(lvl, ctx.currentTime, 0.015);
+  return drumMasterGain;
+}
+
+function ensureDrumNoiseBuffer(ctx) {
+  if (drumNoiseBuffer && drumNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return drumNoiseBuffer;
+  }
+  const len = Math.floor(ctx.sampleRate * 1.0);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  drumNoiseBuffer = buf;
+  return buf;
+}
+
+function flashDrumPad(voice) {
+  const pad = document.querySelector(`.drum-pad-btn[data-voice="${voice}"]`);
+  if (!pad) return;
+  pad.classList.add("hit");
+  setTimeout(() => pad.classList.remove("hit"), 85);
+}
+
+function scheduleDrumVoice(voice, when, accent = false) {
+  const ctx = state.ctx;
+  const drumBus = ensureDrumMasterGain();
+  if (!ctx || !drumBus) return;
+
+  const kit = $("drumKitSelect")?.value || "909";
+  const is808 = kit === "808";
+  const decayNorm = Number($("drumDecaySlider")?.value ?? 50) / 100;
+  const toneNorm = Number($("drumToneSlider")?.value ?? 60) / 100;
+  const vel = accent ? 1.0 : 0.72;
+
+  if (voice === "bd") {
+    // 808 long sub-sine kick vs 909 punchy click-sweep kick
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    const gain = ctx.createGain();
+    const startHz = is808 ? 148 : 185;
+    const endHz = is808 ? 44 : 49;
+    const sweepSec = is808 ? 0.032 : 0.038;
+    const tailSec = is808 ? 0.24 + decayNorm * 0.62 : 0.14 + decayNorm * 0.24;
+
+    osc.frequency.setValueAtTime(startHz, when);
+    osc.frequency.exponentialRampToValueAtTime(endHz, when + sweepSec);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(32, endHz * 0.88), when + tailSec);
+
+    const peak = (is808 ? 0.56 : 0.54) * vel;
+    gain.gain.setValueAtTime(0.001, when);
+    gain.gain.linearRampToValueAtTime(peak, when + 0.0025);
+    gain.gain.exponentialRampToValueAtTime(0.0008, when + tailSec);
+
+    if (!is808) {
+      // 909 subtle drive & beater click transient
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = makeSoftClipCurve(1.9);
+      osc.connect(shaper);
+      shaper.connect(gain);
+
+      const clickSrc = ctx.createBufferSource();
+      clickSrc.buffer = ensureDrumNoiseBuffer(ctx);
+      const clickHp = ctx.createBiquadFilter();
+      clickHp.type = "bandpass";
+      clickHp.frequency.setValueAtTime(1600 + toneNorm * 2000, when);
+      clickHp.Q.value = 1.4;
+      const clickGain = ctx.createGain();
+      clickGain.gain.setValueAtTime(0.24 * vel * (0.4 + 0.6 * toneNorm), when);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, when + 0.006);
+      clickSrc.connect(clickHp);
+      clickHp.connect(clickGain);
+      clickGain.connect(drumBus);
+      clickSrc.start(when);
+      clickSrc.stop(when + 0.012);
+    } else {
+      osc.connect(gain);
+    }
+
+    gain.connect(drumBus);
+    osc.start(when);
+    osc.stop(when + tailSec + 0.03);
+    return;
+  }
+
+  if (voice === "sd") {
+    // Dual-body pitched oscillators + filtered noise snare wires
+    const bodyDur = is808 ? 0.11 : 0.13;
+    const freqs = is808 ? [185, 330] : [195, 345];
+    freqs.forEach((f0, idx) => {
+      const o = ctx.createOscillator();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f0 * 1.12, when);
+      o.frequency.exponentialRampToValueAtTime(f0, when + 0.025);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime((idx === 0 ? 0.24 : 0.14) * vel, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + bodyDur);
+      o.connect(g);
+      g.connect(drumBus);
+      o.start(when);
+      o.stop(when + bodyDur + 0.02);
+    });
+
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = ensureDrumNoiseBuffer(ctx);
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime((is808 ? 1400 : 1100) + toneNorm * 1800, when);
+    const ng = ctx.createGain();
+    const snappyDur = (is808 ? 0.12 : 0.17) + decayNorm * 0.10;
+    ng.gain.setValueAtTime((0.26 + 0.14 * toneNorm) * vel, when);
+    ng.gain.exponentialRampToValueAtTime(0.001, when + snappyDur);
+    noiseSrc.connect(hp);
+    hp.connect(ng);
+    ng.connect(drumBus);
+    noiseSrc.start(when);
+    noiseSrc.stop(when + snappyDur + 0.02);
+    return;
+  }
+
+  if (voice === "cp") {
+    // Classic 3-tap staggered Roland clap + reverberant tail
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = ensureDrumNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime((is808 ? 1050 : 1250) + toneNorm * 700, when);
+    bp.Q.value = is808 ? 2.0 : 1.5;
+
+    const g = ctx.createGain();
+    const peak = 0.34 * vel;
+    g.gain.setValueAtTime(0.001, when);
+    [0.0, 0.010, 0.020].forEach((off) => {
+      g.gain.setValueAtTime(peak, when + off);
+      g.gain.exponentialRampToValueAtTime(peak * 0.22, when + off + 0.0085);
+    });
+    const tailDur = 0.11 + decayNorm * 0.14;
+    g.gain.setValueAtTime(peak * 0.85, when + 0.030);
+    g.gain.exponentialRampToValueAtTime(0.001, when + 0.030 + tailDur);
+
+    noiseSrc.connect(bp);
+    bp.connect(g);
+    g.connect(drumBus);
+    noiseSrc.start(when);
+    noiseSrc.stop(when + 0.05 + tailDur);
+    return;
+  }
+
+  if (voice === "ch" || voice === "oh") {
+    // Classic 6-oscillator Roland metallic square cluster -> HPF + BPF
+    const isOpen = voice === "oh";
+    const dur = isOpen ? 0.14 + decayNorm * 0.36 : 0.032 + decayNorm * 0.035;
+    const ratios = is808
+      ? [205.3, 304.4, 369.6, 522.7, 540.0, 800.0]
+      : [232.0, 344.0, 417.0, 588.0, 610.0, 895.0];
+
+    const sum = ctx.createGain();
+    sum.gain.value = 0.22;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(7500 + toneNorm * 3500, when);
+    bp.Q.value = 0.9;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(5200 + toneNorm * 2600, when);
+
+    const env = ctx.createGain();
+    const peak = (isOpen ? 0.24 : 0.21) * vel;
+    env.gain.setValueAtTime(0.001, when);
+    env.gain.linearRampToValueAtTime(peak, when + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0008, when + dur);
+
+    sum.connect(bp);
+    bp.connect(hp);
+    hp.connect(env);
+    env.connect(drumBus);
+
+    ratios.forEach((f) => {
+      const o = ctx.createOscillator();
+      o.type = "square";
+      o.frequency.setValueAtTime(f, when);
+      o.connect(sum);
+      o.start(when);
+      o.stop(when + dur + 0.015);
+    });
+    return;
+  }
+
+  if (voice === "cb") {
+    // 808 dual-square cowbell / 909 woody rimshot
+    const dur = is808 ? 0.16 + decayNorm * 0.18 : 0.045;
+    const freqs = is808 ? [540, 800] : [460, 1680];
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(is808 ? 720 + toneNorm * 320 : 1200 + toneNorm * 900, when);
+    bp.Q.value = is808 ? 2.4 : 3.2;
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.001, when);
+    env.gain.linearRampToValueAtTime(0.24 * vel, when + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0008, when + dur);
+
+    bp.connect(env);
+    env.connect(drumBus);
+
+    freqs.forEach((f) => {
+      const o = ctx.createOscillator();
+      o.type = is808 ? "square" : "triangle";
+      o.frequency.setValueAtTime(f, when);
+      o.connect(bp);
+      o.start(when);
+      o.stop(when + dur + 0.015);
+    });
+  }
+}
+
+function randomizeDrumPattern() {
+  const is808 = ($("drumKitSelect")?.value || "909") === "808";
+  const steps = Array.from({ length: 16 }, (_, i) => i);
+  currentDrumPattern = {
+    bd: steps.map((i) => {
+      if (is808) {
+        if (i === 0) return 2;
+        if (i === 6 || i === 10) return Math.random() < 0.78 ? 2 : 0;
+        return Math.random() < 0.14 ? 1 : 0;
+      }
+      if (i % 4 === 0) return 2;
+      return i === 15 && Math.random() < 0.5 ? 1 : Math.random() < 0.1 ? 1 : 0;
+    }),
+    sd: steps.map((i) => (i === 4 || i === 12 ? 2 : Math.random() < 0.14 ? 1 : 0)),
+    cp: steps.map((i) => (i === 4 || i === 12 ? (Math.random() < 0.85 ? 2 : 0) : Math.random() < 0.08 ? 1 : 0)),
+    ch: steps.map((i) => (i % 2 === 0 ? (Math.random() < 0.75 ? 1 : 0) : Math.random() < 0.65 ? (Math.random() < 0.35 ? 2 : 1) : 0)),
+    oh: steps.map((i) => (i % 4 === 2 && Math.random() < 0.7 ? 2 : 0)),
+    cb: steps.map((i) => (Math.random() < (is808 ? 0.28 : 0.16) ? (Math.random() < 0.4 ? 2 : 1) : 0)),
+  };
+}
+
+function updateDrumButtonLabel() {
+  const kit = $("drumKitSelect")?.value || "909";
+  const running = Boolean(state.drumTimer);
+  const btn = $("drumPlayBtn");
+  if (btn) {
+    btn.textContent = running ? `■ Stop ${kit}` : `▶ ${kit} Beat`;
+  }
+  const pill = $("quickDrumToggle");
+  if (pill) {
+    pill.textContent = running ? `■ ${kit}` : `▶ ${kit}`;
+    pill.classList.toggle("running", running);
+  }
+  updateMasterPauseButton();
+}
+
+// ---- Master Pause / Resume All Audio Sources ----
+let lastPausedSources = null; // { synth: bool, drums: bool, sample: bool }
+
+function isAnySourcePlaying() {
+  return Boolean(state.autoRiffTimer || state.drumTimer || state.samplePlaying);
+}
+
+function updateMasterPauseButton() {
+  const btn = $("masterPauseBtn");
+  if (!btn) return;
+  const playing = isAnySourcePlaying();
+  if (playing) {
+    btn.textContent = "⏸ PAUSE ALL";
+    btn.classList.add("is-playing");
+    btn.classList.remove("is-paused");
+  } else if (lastPausedSources) {
+    btn.textContent = "▶ RESUME ALL";
+    btn.classList.remove("is-playing");
+    btn.classList.add("is-paused");
+  } else {
+    btn.textContent = "▶ PLAY ALL";
+    btn.classList.remove("is-playing", "is-paused");
+  }
+}
+
+async function toggleMasterPauseAll() {
+  if (isAnySourcePlaying()) {
+    lastPausedSources = {
+      synth: Boolean(state.autoRiffTimer),
+      drums: Boolean(state.drumTimer),
+      sample: Boolean(state.samplePlaying),
+    };
+    if (state.autoRiffTimer) await toggleAutoRiff();
+    if (state.drumTimer) await toggleDrumMachine();
+    if (state.samplePlaying) pauseSample();
+    updateMasterPauseButton();
+    return;
+  }
+
+  // Resume whatever was playing before pause, or start Synth + Drums (or Sample) if fresh
+  const toStart = lastPausedSources || (
+    state.activeSourceTab === "sample"
+      ? { synth: false, drums: false, sample: true }
+      : { synth: true, drums: true, sample: false }
+  );
+  lastPausedSources = null;
+  if (toStart.drums && !state.drumTimer) await toggleDrumMachine();
+  if (toStart.synth && !state.autoRiffTimer) await toggleAutoRiff();
+  if (toStart.sample && !state.samplePlaying) await playSample();
+  updateMasterPauseButton();
+}
+
+async function toggleDrumMachine() {
+  const btn = $("drumPlayBtn");
+  if (state.drumTimer) {
+    clearInterval(state.drumTimer);
+    state.drumTimer = null;
+    btn.classList.remove("btn-toggle", "active");
+    btn.classList.add("btn-primary");
+    updateDrumButtonLabel();
+    return;
+  }
+
+  await ensureAudio();
+  // Phase-lock tightly to the 303 synth grid if the 16th-note synth is already running
+  const isPadSeq = $("acidPatternSelect")?.value === "dreamy_pad";
+  if (state.autoRiffTimer && !isPadSeq && acidNextStepTime > state.ctx.currentTime - 0.05) {
+    state.drumStep = state.autoRiffStep % 16;
+    drumNextStepTime = acidNextStepTime;
+  } else {
+    state.drumStep = 0;
+    drumNextStepTime = state.ctx.currentTime + 0.04;
+  }
+  btn.classList.remove("btn-primary");
+  btn.classList.add("btn-toggle", "active");
+
+  // 16th-note lookahead scheduler synced to toolbar state.bpm with groove swing
+  state.drumTimer = setInterval(() => {
+    if (!state.ctx) return;
+    const stepDur = 60.0 / state.bpm / 4.0;
+    const swingFrac = (Number($("drumSwingSlider")?.value ?? 14) / 100) * 0.34;
+    while (drumNextStepTime < state.ctx.currentTime + 0.12) {
+      const idx = state.drumStep % 16;
+      const swingOffset = idx % 2 === 1 ? stepDur * swingFrac : 0;
+      const when = drumNextStepTime + swingOffset;
+
+      for (const voice of ["bd", "sd", "cp", "ch", "oh", "cb"]) {
+        const hit = currentDrumPattern[voice]?.[idx] || 0;
+        if (hit > 0) {
+          scheduleDrumVoice(voice, when, hit === 2);
+          const delayMs = Math.max(0, (when - state.ctx.currentTime) * 1000);
+          setTimeout(() => flashDrumPad(voice), delayMs);
+        }
+      }
+      drumNextStepTime += stepDur;
+      state.drumStep++;
+    }
+  }, 25);
+
+  updateDrumButtonLabel();
 }
 
 // ---- Live Mic / Guitar ----
@@ -1361,9 +1855,15 @@ function createKnobControl(slotObj, param) {
 
   function valToNorm(val) {
     if (param.timeSync) {
+      const minMs = Math.max(1, param.timeSync.min_ms);
+      const maxMs = Math.max(minMs + 1, param.timeSync.max_ms);
       const msMax = param.timeSync.max_ms - param.timeSync.min_ms;
       const nNotes = Math.max(1, param.max - msMax);
-      if (val <= msMax) return (val / Math.max(1, msMax)) * 0.72;
+      if (val <= msMax) {
+        const ms = Math.max(minMs, param.timeSync.min_ms + val);
+        const frac = Math.log(ms / minMs) / Math.log(maxMs / minMs);
+        return Math.max(0, Math.min(1, frac)) * 0.72;
+      }
       return 0.72 + ((val - msMax) / nNotes) * 0.28;
     }
     return param.max > 0 ? val / param.max : 0;
@@ -1372,9 +1872,15 @@ function createKnobControl(slotObj, param) {
   function normToVal(norm) {
     const n = Math.max(0, Math.min(1, norm));
     if (param.timeSync) {
+      const minMs = Math.max(1, param.timeSync.min_ms);
+      const maxMs = Math.max(minMs + 1, param.timeSync.max_ms);
       const msMax = param.timeSync.max_ms - param.timeSync.min_ms;
       const nNotes = Math.max(1, param.max - msMax);
-      if (n <= 0.72) return Math.round((n / 0.72) * msMax);
+      if (n <= 0.72) {
+        const frac = n / 0.72;
+        const ms = minMs * Math.pow(maxMs / minMs, frac);
+        return Math.max(0, Math.min(msMax, Math.round(ms - param.timeSync.min_ms)));
+      }
       const noteStep = Math.max(1, Math.min(nNotes, Math.ceil(((n - 0.72) / 0.28) * nNotes)));
       return msMax + noteStep;
     }
@@ -1456,7 +1962,12 @@ function createKnobControl(slotObj, param) {
       let step = Math.max(1, Math.round((param.max - param.min) / 40));
       if (param.timeSync) {
         const msMax = param.timeSync.max_ms - param.timeSync.min_ms;
-        step = (cur > msMax || (cur === msMax && e.deltaY < 0)) ? 1 : 15;
+        if (cur > msMax || (cur === msMax && e.deltaY < 0)) {
+          step = 1;
+        } else {
+          const curMs = param.timeSync.min_ms + cur;
+          step = Math.max(1, Math.round(curMs * 0.08));
+        }
       }
       const next = cur + (e.deltaY < 0 ? step : -step);
       const clamped = Math.max(param.min, Math.min(param.max, next));
@@ -2028,6 +2539,53 @@ async function init() {
 
   // Synth (TB-303 Acid & Dreamy Pad Sequencer)
   $("autoRiffBtn").addEventListener("click", toggleAutoRiff);
+  $("quickSynthToggle")?.addEventListener("click", toggleAutoRiff);
+
+  // 808 / 909 Drum Machine
+  $("drumPlayBtn")?.addEventListener("click", toggleDrumMachine);
+  $("quickDrumToggle")?.addEventListener("click", toggleDrumMachine);
+  $("drumLevelSlider")?.addEventListener("input", () => {
+    if (state.ctx) ensureDrumMasterGain();
+  });
+  $("drumRandBtn")?.addEventListener("click", randomizeDrumPattern);
+  $("drumKitSelect")?.addEventListener("change", (e) => {
+    const kit = e.target.value;
+    const patSel = $("drumPatternSelect");
+    if (patSel) {
+      if (kit === "808" && patSel.value === "techno909") {
+        patSel.value = "electro808";
+        currentDrumPattern = cloneDrumPattern(DRUM_PATTERNS.electro808);
+      } else if (kit === "909" && patSel.value === "electro808") {
+        patSel.value = "techno909";
+        currentDrumPattern = cloneDrumPattern(DRUM_PATTERNS.techno909);
+      }
+    }
+    updateDrumButtonLabel();
+  });
+  $("drumPatternSelect")?.addEventListener("change", (e) => {
+    const pat = DRUM_PATTERNS[e.target.value];
+    if (pat) currentDrumPattern = cloneDrumPattern(pat);
+    if (e.target.value === "electro808" && $("drumKitSelect")) {
+      $("drumKitSelect").value = "808";
+      updateDrumButtonLabel();
+    } else if (e.target.value === "techno909" && $("drumKitSelect")) {
+      $("drumKitSelect").value = "909";
+      updateDrumButtonLabel();
+    }
+    if (state.drumTimer && state.ctx) {
+      state.drumStep = 0;
+      drumNextStepTime = state.ctx.currentTime + 0.04;
+    }
+  });
+  document.querySelectorAll(".drum-pad-btn").forEach((pad) => {
+    pad.addEventListener("pointerdown", async (e) => {
+      e.preventDefault();
+      await ensureAudio();
+      const voice = pad.dataset.voice;
+      scheduleDrumVoice(voice, state.ctx.currentTime + 0.005, true);
+      flashDrumPad(voice);
+    });
+  });
   $("acidPatternSelect").addEventListener("change", (e) => {
     const val = e.target.value;
     if (val === "dreamy_pad") {
@@ -2163,11 +2721,20 @@ async function init() {
   $("micEnableBtn").addEventListener("click", toggleMicInput);
 
   // Master controls
+  $("masterPauseBtn")?.addEventListener("click", toggleMasterPauseAll);
+  updateMasterPauseButton();
+
   $("inGainSlider").addEventListener("input", (e) => {
     const v = Number(e.target.value);
     state.inputGain = v / 100;
     $("inGainVal").textContent = `${v}%`;
     syncMasterToWorklet();
+  });
+
+  $("synthDrumBalSlider")?.addEventListener("input", updateSynthDrumBalance);
+  $("synthDrumBalSlider")?.addEventListener("dblclick", (e) => {
+    e.target.value = "50";
+    updateSynthDrumBalance();
   });
 
   $("masterMixSlider").addEventListener("input", (e) => {

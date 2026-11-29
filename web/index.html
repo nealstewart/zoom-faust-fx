@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>FAUST FX — WebAssembly Pedalboard Auditioner</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <!-- Shared SVG definitions for rotary knobs -->
@@ -62,6 +62,12 @@
           <span id="inGainVal" class="mono">100%</span>
         </label>
 
+        <label class="mini-slider" title="Balance between Test Synth (left) and 808/909 Drums (right); double-click to center">
+          <span>SYN/DRM</span>
+          <input id="synthDrumBalSlider" type="range" min="0" max="100" value="50" />
+          <span id="synthDrumBalVal" class="mono">50/50</span>
+        </label>
+
         <label class="mini-slider" title="Master Wet/Dry Mix">
           <span>WET</span>
           <input id="masterMixSlider" type="range" min="0" max="100" value="100" />
@@ -82,6 +88,9 @@
           </div>
         </div>
 
+        <button id="masterPauseBtn" type="button" class="btn btn-master-pause" title="Pause or resume all active audio sources (Synth, 808/909 Drums, Sample)">
+          ⏸ PAUSE ALL
+        </button>
         <button id="globalBypassBtn" class="btn btn-bypass" title="Global Bypass (Space)">
           <span class="led"></span> ACTIVE
         </button>
@@ -94,10 +103,13 @@
       <div class="source-bar-top">
         <div class="source-tabs" role="tablist">
           <button class="tab-btn active" data-source="synth">Test Synth</button>
+          <button class="tab-btn" data-source="drums">808 / 909 Beat</button>
           <button class="tab-btn" data-source="sample">Dry Samples / File</button>
           <button class="tab-btn" data-source="mic">Live Mic / Guitar</button>
         </div>
         <div class="audio-status">
+          <button id="quickSynthToggle" type="button" class="status-pill status-pill-btn layer-pill" title="Toggle Test Synth (can run together with 808/909 Beat)">▶ 303</button>
+          <button id="quickDrumToggle" type="button" class="status-pill status-pill-btn layer-pill" title="Toggle 808/909 Beat (phase-locked to Test Synth)">▶ 909</button>
           <button id="audioCtxState" type="button" class="status-pill status-pill-btn" title="Tap to start or resume audio">Audio: Tap to Start</button>
         </div>
       </div>
@@ -157,6 +169,50 @@
             </span>
           </div>
           <div id="miniKeyboard" class="mini-keyboard" title="Click keys or use Renoise keys (Z-M = C3-B3, Q-I = C4-C5)"></div>
+        </div>
+      </div>
+
+      <!-- 808 / 909 Techno & Electro Drum Machine -->
+      <div id="panel-drums" class="source-panel">
+        <div class="synth-primary">
+          <button id="drumPlayBtn" class="btn btn-primary">▶ 909 Beat</button>
+          <button id="drumRandBtn" class="btn btn-ghost btn-sm" title="Generate a new random 16-step techno/electro beat">🎲</button>
+        </div>
+        <div class="synth-extras open">
+          <div class="synth-selects">
+            <select id="drumKitSelect" class="select-input" title="Drum machine kit">
+              <option value="909">TR-909 Techno</option>
+              <option value="808">TR-808 Electro</option>
+            </select>
+            <select id="drumPatternSelect" class="select-input" title="16-step drum pattern (synced to toolbar BPM)">
+              <option value="techno909">909 Techno (4/4)</option>
+              <option value="electro808">808 Electro Break</option>
+              <option value="detroit">Detroit Minimal</option>
+              <option value="hardgroove">Hardgroove 16ths</option>
+            </select>
+          </div>
+          <div class="synth-knobs-group">
+            <div class="mini-knob-slot" data-label="SWING" data-input="drumSwingSlider" data-default="14" title="16th-note groove swing">
+              <input id="drumSwingSlider" type="hidden" value="14" />
+            </div>
+            <div class="mini-knob-slot" data-label="DECAY" data-input="drumDecaySlider" data-default="50" title="Kick tail &amp; open hi-hat decay">
+              <input id="drumDecaySlider" type="hidden" value="50" />
+            </div>
+            <div class="mini-knob-slot" data-label="TONE" data-input="drumToneSlider" data-default="60" title="Snare snap &amp; cymbal brightness">
+              <input id="drumToneSlider" type="hidden" value="60" />
+            </div>
+            <div class="mini-knob-slot" data-label="LVL" data-input="drumLevelSlider" data-default="80" title="Drum mix level (balance against Test Synth)">
+              <input id="drumLevelSlider" type="hidden" value="80" />
+            </div>
+          </div>
+          <div id="drumPads" class="drum-pads" title="Click pads to audition single drum hits">
+            <button type="button" class="drum-pad-btn" data-voice="bd">BD</button>
+            <button type="button" class="drum-pad-btn" data-voice="sd">SD</button>
+            <button type="button" class="drum-pad-btn" data-voice="cp">CP</button>
+            <button type="button" class="drum-pad-btn" data-voice="ch">CH</button>
+            <button type="button" class="drum-pad-btn" data-voice="oh">OH</button>
+            <button type="button" class="drum-pad-btn" data-voice="cb">CB</button>
+          </div>
         </div>
       </div>
 
@@ -228,6 +284,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=9"></script>
 </body>
 </html>
