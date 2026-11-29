@@ -21,7 +21,7 @@ In-progress hardware verification log on a Zoom MS-70CDR+ (firmware `1.20`), fol
 | # | Slug | Name | ZD2 File | ID | Display | Built? | Checked? | Installed & Readback? | Auditioned? | Uninstalled? |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | `anlgdrv` | Anlg Drive | `XXANLGDR` | `07001170` | `ANLG DRV` | Yes | [x] | [x] | [x] PASS | [x] |
-| 2 | `brrdsp` | BRR DSP | `XXBRRDSP` | `07001260` | `BRR DSP` | Yes | [x] | [x] | [!] FAIL (silent) | [x] |
+| 2 | `brrdsp` | BRR DSP | `XXBRRDSP` | `07001260` | `BRR DSP` | Yes | [x] | [x] | [!] FAIL (unchanged audio) | [x] |
 | 3 | `cdskip` | CD Skip | `XXCDSKIP` | `070011e0` | `CD SKIP` | Yes | [x] | [x] | [x] PASS | [x] |
 | 4 | `deskdrv` | Desk Drive | `XXDESKDR` | `07001130` | `DESK DRV` | Yes | [x] | [x] | [x] PASS | [x] |
 | 5 | `firecho` | FIR Echo | `XXFIRECH` | `07001250` | `FIR ECHO` | Yes | [x] | [x] | [x] PASS | [x] |
