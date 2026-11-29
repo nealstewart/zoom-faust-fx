@@ -478,6 +478,7 @@ def _emit_c674x_kernel_from_parts(
                 )
         smoo_lines.append("    }")
 
+    sdram_limit = getattr(meta, "sdram_limit", MAX_SAFE_SDRAM_BYTES)
     sdram_guard_lines = []
     sdram_ptr_lines = []
     wpos_step_tail = ""
@@ -498,11 +499,10 @@ def _emit_c674x_kernel_from_parts(
         # and never thrash the C6745's 2-way set-associative L1D cache.
         line_stride_floats = p2_len + 16
         need_bytes = delay_line_count * line_stride_floats * 4
-        if need_bytes > MAX_SAFE_SDRAM_BYTES:
+        if need_bytes > sdram_limit:
             raise FaustMemoryLimitError(
                 f"FAUST DSP requires {need_bytes} bytes ({delay_line_count} x {line_stride_floats}-float lines) of "
-                f"instance[3] SDRAM delay memory, which exceeds the 529,200-byte "
-                f"(3.0 s @ 44.1 kHz) safety cap (1.0 s guard margin below the 705,600-byte slot limit)."
+                f"instance[3] SDRAM delay memory, which exceeds the {sdram_limit}-byte limit."
             )
         sdram_guard_lines = [
             "    const uint32_t * restrict dd = (const uint32_t * restrict)instance[3];",
@@ -535,10 +535,10 @@ def _emit_c674x_kernel_from_parts(
             arr_offsets.append((ctype, vname, alen, offset_words))
             offset_words += alen + 16  # +64 B L1D cache-set skew
         need_bytes = offset_words * 4
-        if need_bytes > MAX_SAFE_SDRAM_BYTES:
+        if need_bytes > sdram_limit:
             raise FaustMemoryLimitError(
                 f"FAUST DSP requires {need_bytes} bytes of instance[3] SDRAM array memory, "
-                f"exceeding the {MAX_SAFE_SDRAM_BYTES}-byte safety cap."
+                f"exceeding the {sdram_limit}-byte limit."
             )
         sdram_guard_lines = [
             "    const uint32_t * restrict dd = (const uint32_t * restrict)instance[3];",

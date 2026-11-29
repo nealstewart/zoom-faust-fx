@@ -6,12 +6,12 @@
   "display": "DESK DRV",
   "badge": "DK",
   "description": "Overdriven compact analog console channel strip preamp with soft clipping and 3-band EQ.",
-  "dspload": 23.66,
+  "dspload": 29.57,
   "kernel": "deskdrv.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 120,
+  "state_bytes": 168,
   "scaffold": "cleanroom",
   "params": [
     {

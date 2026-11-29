@@ -6,12 +6,12 @@
   "display": "WT DELAY",
   "badge": "WT",
   "description": "Live wavetable-capture stereo delay with gated 64-frame FIFO, ZOH playback, BPM-synced delayed echo trails, and dry/wet mix.",
-  "dspload": 28,
+  "dspload": 19.71,
   "kernel": "wtdelay.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 184,
+  "state_bytes": 104,
   "scaffold": "cleanroom",
   "params": [
     {

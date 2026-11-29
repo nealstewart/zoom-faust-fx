@@ -6,12 +6,12 @@
   "display": "XA CHR",
   "badge": "XA",
   "description": "22.05 kHz 3-voice stereo modulation chorus with 16-bit saturation and warm low-pass rolloff.",
-  "dspload": 26,
+  "dspload": 13.82,
   "kernel": "xachr.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 56,
+  "state_bytes": 72,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -19,11 +19,10 @@
       "values": [
         "DUAL",
         "TRIO",
-        "NEGV",
-        "VBLNK"
+        "NEGV"
       ],
       "default": 1,
-      "explanation": "PS1 chorus voicing (DUAL = 2-voice stereo, TRIO = 3-voice ensemble, NEGV = SPU negative-volume wide stereo, VBLNK = 60Hz stepped pitch LFO)."
+      "explanation": "PS1 chorus voicing (DUAL = 2-voice stereo, TRIO = 3-voice ensemble, NEGV = SPU negative-volume wide stereo)."
     },
     {
       "name": "Rate",

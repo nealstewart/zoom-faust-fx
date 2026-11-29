@@ -19,6 +19,8 @@ MAX_STATE_WORDS = MAX_STATE_BYTES // 4  # 47 words total (46 DSP state words + 1
 # External SDRAM delay buffer safety cap in `instance[3]` (3.0 s @ 44.1 kHz = 132,300 floats,
 # leaving a 1.0 s / 176,400 B safety margin inside the 705,600 B per-slot firmware grant)
 MAX_SAFE_SDRAM_BYTES = 529200
+# Full per-slot firmware grant in `instance[3]` (4.0 s @ 44.1 kHz = 176,400 floats)
+MAX_SLOT_SDRAM_BYTES = 705600
 
 # Maximum distinct parallel SDRAM delay lines before 2-way L1D / 4-way L2 cache-set thrashing
 MAX_DELAY_LINES = 32
@@ -167,6 +169,7 @@ class FaustMeta:
     footswitch: Optional[dict] = None
     footswitch_default: int = 0
     reads_bpm: bool = False
+    sdram_limit: int = MAX_SAFE_SDRAM_BYTES
 
 
 def strip_c_comments(code: str) -> str:
@@ -205,6 +208,16 @@ def parse_faust_dsp_metadata(dsp_text: str) -> Tuple[FaustMeta, List[FaustParam]
             vlow = val.strip().lower()
             meta.footswitch = {} if vlow in ("true", "1", "{}", "unlatch", "latch") else {"sub_word": 256, "slot": 0}
             meta.footswitch_default = 1 if vlow == "unlatch" else 0
+        elif key == "zd2_sdram_full":
+            if val.strip().lower() in ("true", "1", "yes"):
+                meta.sdram_limit = MAX_SLOT_SDRAM_BYTES
+        elif key == "zd2_sdram_limit":
+            req_limit = int(val.strip())
+            if req_limit > MAX_SLOT_SDRAM_BYTES:
+                raise FaustMemoryLimitError(
+                    f"zd2_sdram_limit {req_limit} exceeds the {MAX_SLOT_SDRAM_BYTES}-byte per-slot hardware grant."
+                )
+            meta.sdram_limit = max(MAX_SAFE_SDRAM_BYTES, req_limit)
 
     params: List[FaustParam] = []
     ui_re = re.compile(
@@ -254,9 +267,11 @@ def parse_faust_dsp_metadata(dsp_text: str) -> Tuple[FaustMeta, List[FaustParam]
                 elif tkl == "time_sync":
                     rng_part = tv
                     include_32 = False
+                    include_whole = False
                     if ":" in tv:
                         rng_part, extra = tv.split(":", 1)
                         include_32 = "1/32" in extra
+                        include_whole = "1/1" in extra
                     parts = rng_part.split("..")
                     if len(parts) == 2:
                         notes = (
@@ -264,6 +279,8 @@ def parse_faust_dsp_metadata(dsp_text: str) -> Tuple[FaustMeta, List[FaustParam]
                             if include_32
                             else ["1/16", "1/8T", "1/8", "1/4T", "1/8.", "1/4", "1/4."]
                         )
+                        if include_whole:
+                            notes = notes + ["1/2", "1/2.", "1/1"]
                         time_sync = {
                             "min_ms": int(float(parts[0])),
                             "max_ms": int(float(parts[1])),
