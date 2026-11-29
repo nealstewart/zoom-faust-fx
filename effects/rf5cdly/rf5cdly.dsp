@@ -1,8 +1,6 @@
 // effects/segacddly/segacddly.dsp
 //
 // Sega CD / Mega-CD Ricoh RF5C164 8-Bit Sign-Magnitude PCM Ping-Pong Delay
-// compiled to a Zoom MS-70CDR+ (.ZD2) package via:
-//   python tools/faust2zd2.py effects/segacddly/segacddly.dsp --build
 //
 // Hardware Architecture Modeled:
 //   1. Ricoh RF5C164 8-bit sign-magnitude PCM encoding (1 sign bit + 7 magnitude

@@ -1,8 +1,6 @@
 // effects/faustvfe/faustvfe.dsp
 //
-// All-in-One Vocal Front-End implemented in FAUST and compiled to a
-// Zoom MS-70CDR+ (.ZD2 + .ZIC) package via:
-//   python tools/faust2zd2.py effects/faustvfe/faustvfe.dsp --build
+// All-in-One Vocal Front-End implemented in FAUST.
 //
 // Signal Chain (Strictly in Order):
 //   1. 2-Pole Butterworth HPF (80..150 Hz, Q = 1/sqrt(2) = 0.7071):
@@ -70,7 +68,7 @@ clip_ceil  = 0.8912509 / (1.0 + 0.25 * (clip_drive - 1.0));
 // ============================================================================
 // STAGE 1: 2-Pole Butterworth HPF (80..150 Hz, Q = 1/sqrt(2) = 0.70710678)
 // ============================================================================
-stage1_hpf(x) = fi.svf_hp(hpf_hz, 0.70710678, x);
+stage1_hpf(x) = fi.svf.hp(hpf_hz, 0.70710678, x);
 
 // ============================================================================
 // STAGE 2: Sidechain-Filtered Smart Vocal Gate (300 Hz..3 kHz SC, Hold + Hysteresis)

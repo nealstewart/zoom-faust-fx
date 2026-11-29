@@ -1,8 +1,6 @@
 // effects/wtdelay/wtdelay.dsp
 //
 // Live Wavetable-Capture Delay ("WT DELAY") — written in standard FAUST
-// and compiled to a Zoom MS-70CDR+ (.ZD2 + .ZIC) package via:
-//   zoom-faust-fx build effects/wtdelay --out effects/wtdelay/gen
 //
 // DSP Architecture (Stereo-In -> Stereo-Out, Mix=100% for pure stereo send):
 //   1. Live Wavetable Capture (64-Frame Circular FIFO in SDRAM):
@@ -203,10 +201,11 @@ process(xL, xR) = (xL * dry_gain + wetL * wet_gain) * level_knob,
         gate_open = in_env > gate_thresh;
         onset     = (in_env - env_slow) > 0.018;
 
-        // One-shot brief percussive burst (~55 ms solid, then sharply gated off to 0.0)
+        // Smooth ~4 ms attack + brief percussive burst
         pluck_step(trig, prev) = ba.if((trig > 0.5) & (prev < 0.15), 1.0, prev * 0.9993);
         brief_env  = pluck_step(onset) ~ _;
-        burst_gate = aa.clip(0.0, 1.0, (brief_env - 0.35) * 10.0);
+        burst_raw  = aa.clip(0.0, 1.0, (brief_env - 0.35) * 10.0);
+        burst_gate = zm_ema(0.006, burst_raw);
 
         // Run gated 64-frame FIFO capture engine
         fifo_out       = (cap_fifo_step(gate_open) ~ (_, _)) : !, !, _, _, _, _;
@@ -250,6 +249,6 @@ process(xL, xR) = (xL * dry_gain + wetL * wet_gain) * level_knob,
         // so echoes stay tight, staccato, and rhythmic
         wet_env  = zm_ema(0.008, max(abs(dly_l), abs(dly_r)));
         out_gate = aa.clip(0.0, 1.0, (wet_env - 0.025) * 40.0);
-        wetL     = dly_l * out_gate;
-        wetR     = dly_r * out_gate;
+        wetL     = dly_l * out_gate * 0.14;
+        wetR     = dly_r * out_gate * 0.14;
     };

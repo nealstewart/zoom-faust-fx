@@ -1,9 +1,7 @@
 // effects/se50pitch/se50pitch.dsp
 //
 // Boss SE-50 Alg.12 Inspired 3-Voice Dual-Tap Pitch Shifter with 32 kHz / 12-Bit
-// Rack DAC, Stereo Spread/Detune, and Feedback implemented in FAUST and compiled
-// to a Zoom MS-70CDR+ (.ZD2 + .ZIC) package via:
-//   python tools/faust2zd2.py effects/se50pitch/se50pitch.dsp --build
+// Rack DAC, Stereo Spread/Detune, and Feedback implemented in FAUST.
 //
 // DSP Architecture (Stereo In/Out — Pair After FaustVFE Vocal Front-End):
 //   1. Feedback Injection + ~135 Hz Feedback Anti-Mud HPF (`fi.highpass(1, 135)`),

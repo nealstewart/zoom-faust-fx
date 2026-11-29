@@ -1,8 +1,7 @@
 // effects/ps1rvb/ps1rvb.dsp
 //
 // Sony PlayStation 1 CXD2922Q SPU 22.05 kHz Half-Rate Hardware Reverb Engine
-// implemented in FAUST and compiled to a Zoom MS-70CDR+ (.ZD2) package via:
-//   python tools/faust2zd2.py effects/ps1rvb/ps1rvb.dsp --build
+// implemented in FAUST
 //
 // Features:
 //   1. True half-rate (22,050 Hz) decimation & reconstruction (~8.5 kHz 2-pole LPF).
@@ -64,7 +63,7 @@ vWallX   = vWall * xfb;
 vIir     = max(0.18, 0.88 - damp_knob * 0.66);
 vApf1    = 0.20 + 0.52 * early_knob;
 vApf2    = 0.16 + 0.48 * early_knob;
-pre_samp = ba.ms2samp(pred_ms);
+pre_samp = zm_ms2samp(pred_ms);
 rvb_dry  = sqrt(max(0.0, 1.0 - mix_knob));
 rvb_wet  = sqrt(max(0.0, mix_knob));
 

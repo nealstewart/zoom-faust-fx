@@ -1,8 +1,7 @@
 // effects/cdskip/cdskip.dsp
 //
 // Authentic Scratched-CD / Failing Discman / Oval-Style Read-Error & Tracking-Skip
-// Effect — written in standard FAUST and compiled to Zoom MS-70CDR+ (.ZD2 + .ZIC) via:
-//   python tools/faust2zd2.py effects/cdskip/cdskip.dsp --build
+// Effect — written in standard FAUST
 //
 // DSP Architecture (Mono-In -> Stereo-Out, 44.1 kHz, single 131,072-float SDRAM ring):
 //   1. Footswitch-Linked Capture Mode (via trailing `ON/OFF` LATCH / UNLATCH):
@@ -42,7 +41,7 @@ import("stdfaust.lib");
 import("zoom.lib");
 
 // ---- 9 Pedal Knobs (+ trailing ON/OFF LATCH/UNLATCH defaulting to UNLATCH) ----
-slice_click = hslider("Slice[1][time_sync:4..1000:1/32][tooltip:CD slice length: 4..1000 ms (clicks 0..996), then 1/32..1/4. synced to pedal BPM.]", 180, 0, 1004, 1);
+slice_click = hslider("Slice[1][time_sync:4..1000:1/32..1/1][tooltip:CD slice length: 4..1000 ms (clicks 0..996), then 1/32..1/1 synced to pedal BPM.]", 180, 0, 1007, 1);
 skip_knob  = hslider("Skip[2][tooltip:Tracking jump & laser-hunt depth (0 = locked sector, 100 = random 1x..1/8x subdivisions & read-head slip).]", 55, 0, 100, 1) * 0.01;
 error_knob = hslider("Error[3][tooltip:CIRC / Reed-Solomon error concealment burst rate (C2 mute dropouts, ZOH sample-freeze chirps, PCM bit-error crackle).]", 50, 0, 100, 1) * 0.01;
 rndmd_knob = hslider("RndMd[4][values:STOMP|SLICE|BOTH][tooltip:When tracking jumps, laser slip, and error bursts re-roll: on STOMP, every SLICE wrap, or BOTH.]", 2, 0, 2, 1);
@@ -53,12 +52,12 @@ level_knob = hslider("Level[8][curve:stock_vol][tooltip:Wet output level (80 is 
 mix_knob   = hslider("Mix[9][tooltip:Dry vs. wet crossfade when active (0..100%).]", 100, 0, 100, 1) * 0.01;
 
 // ---- Block-Rate Parameter Scaling ----
-// Beat-syncable Slice: 4..1,000 ms (clicks 0..996), then 1/32..1/4. synced to zm_bpm
+// Beat-syncable Slice: 4..1,000 ms (clicks 0..996), then 1/32..1/1 synced to zm_bpm (up to 1,450 ms / 64k ring)
 // Uses a balanced binary tree (`ba.selectn`) so Faust compiles in ~0.14 s instead of 50+ s.
-note_idx      = int(aa.clip(0.0, 7.0, floor(slice_click - 996.5)));
-note_beats    = ba.selectn(8, note_idx, 0.125, 0.25, 0.33333333, 0.5, 0.66666667, 0.75, 1.0, 1.5);
-slice_ms      = select2(slice_click > 996.5, 4.0 + slice_click, min(1000.0, (60000.0 / zm_bpm) * note_beats));
-base_win_smps = aa.clip(176.4, 44100.0, slice_ms * 44.1);
+note_idx      = int(aa.clip(0.0, 10.0, floor(slice_click - 996.5)));
+note_beats    = ba.selectn(11, note_idx, 0.125, 0.25, 0.33333333, 0.5, 0.66666667, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0);
+slice_ms      = select2(slice_click > 996.5, 4.0 + slice_click, min(1450.0, (60000.0 / zm_bpm) * note_beats));
+base_win_smps = aa.clip(176.4, 63945.0, slice_ms * 44.1);
 
 // Exponential Clean Butterworth LPF cutoff: 500 Hz .. 16,000 Hz (bypassed when LPF = 100)
 lpf_hz = aa.clip(500.0, 16000.0, 500.0 * (1.0 + 3.0 * lpf_knob + 10.0 * lpf_knob * lpf_knob + 18.0 * lpf_knob * lpf_knob * lpf_knob));
@@ -105,7 +104,7 @@ cdskip_core_step(mono_in, is_frozen, stomp_edge, r1, r2, prev_ph, prev_win, prev
                            1.0);
         rolled_w = select2(skip_knob > 0.01,
                            base_win_smps,
-                           aa.clip(73.5, 44100.0, base_win_smps / subdiv_s));
+                           aa.clip(73.5, 63945.0, base_win_smps / subdiv_s));
         next_win = select2(is_frozen < 0.5,
                            select2(do_roll, cur_w, rolled_w),
                            base_win_smps);

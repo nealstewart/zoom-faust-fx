@@ -123,7 +123,10 @@ def load(
     c_file: Path | None = None
     if dir_manifest is not None:
         m_data = json.loads(dir_manifest.read_text(encoding="utf-8-sig"))
-        if not override_dict:
+        # Only auto-apply a directory manifest as an override when building a
+        # pure-C effect (no .dsp); .dsp builds regenerate manifest.json fresh
+        # unless the caller explicitly passed --manifest.
+        if not override_dict and dsp_file is None:
             override_dict = m_data
         kernel_name = m_data.get("kernel")
         if kernel_name:
@@ -158,7 +161,7 @@ def load(
         output_dir=resolved_out,
         dsp_path=dsp_file,
         c_path=c_file,
-        manifest_path=dir_manifest,
+        manifest_path=explicit_manifest if dsp_file is not None else dir_manifest,
         manifest_override=override_dict,
         icon_path=icon,
         effect_dir=tpath,

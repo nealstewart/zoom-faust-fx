@@ -2,8 +2,7 @@
 //
 // Momentary/Auto 3s SDRAM Stutter & Randomized Ratchet Looper with Independent
 // Random SRR, BRR, Driven Analog 2-Pole LPF, and Clean 2-Pole HPF — written in
-// standard FAUST and compiled to Zoom MS-70CDR+ (.ZD2 + .ZIC) via:
-//   python tools/faust2zd2.py effects/stutrtch/stutrtch.dsp --build
+// standard FAUST
 //
 // DSP Architecture (Mono-In -> Stereo-Out, 44.1 kHz, 131,072-float SDRAM ring):
 //   1. Footswitch-Linked Capture Mode (via trailing `ON/OFF` LATCH / UNLATCH):
@@ -131,10 +130,10 @@ stut_engine_step(mono_in, is_frozen, stomp_edge, n1, n2, n3, prev_ph, prev_win, 
         // Driven Emulated Analog 2-Pole Resonant LPF (Q = 0.87) with pedal-level
         // (-18 dBFS / 0.25 RMS) unity-calibrated OTA soft saturation
         s_ota = zm_soft_clip(s_brr * 2.5) * 0.40;
-        s_lpf = fi.svf_lp(lpf_hz, 0.87, s_ota);
+        s_lpf = fi.svf.lp(lpf_hz, 0.87, s_ota);
 
         // Clean, Undriven 2-Pole Butterworth HPF (Q = 0.7071, bypassed when HPF = 0)
-        s_hpf  = fi.svf_hp(hpf_hz, 0.70710678, s_lpf);
+        s_hpf  = fi.svf.hp(hpf_hz, 0.70710678, s_lpf);
         s_filt = ba.if(hpf_knob > 0.005, s_hpf, s_lpf);
 
         // Anti-click 24-sample (~0.54 ms) attack & tail fade (full legato sustain)

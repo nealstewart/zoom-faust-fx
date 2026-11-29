@@ -1,8 +1,6 @@
 // effects/snesdsp/snesdsp.dsp
 //
 // Super Nintendo (SNES) Sony CXD1222Q S-DSP / SPC700 Audio Chip Emulator
-// compiled to a Zoom MS-70CDR+ (.ZD2) package via:
-//   python tools/faust2zd2.py effects/snesdsp/snesdsp.dsp --build
 //
 // Hardware Architecture Modeled:
 //   1. Real-time 4-bit BRR (Bit Rate Reduction) ADPCM codec with all 4 authentic
@@ -97,7 +95,7 @@ snes_voice_step(x_in, ph, p1, p2, env, h0, h1, h2, h3) =
 
         // Exact zero-input silence path (zero idle buzz!)
         x_c     = aa.clip(-1.15, 1.15, x_in);
-        is_sil  = ba.if(abs(x_c) < 1.0e-6 & abs(p1) < 1.0e-6 & abs(p2) < 1.0e-6, 1.0, 0.0);
+        is_sil  = ba.if((abs(x_c) < 1.0e-6) & (abs(p1) < 1.0e-6) & (abs(p2) < 1.0e-6), 1.0, 0.0);
 
         // BRR 4-bit ADPCM encode -> decode
         pred    = aa.clip(-1.25, 1.25, brr_k0 * p1 + brr_k1 * p2);

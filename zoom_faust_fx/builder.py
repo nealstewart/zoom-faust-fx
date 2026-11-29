@@ -105,6 +105,10 @@ def build_steps(
     # 1. faust_codegen & 2. postprocess
     manifest_data: dict[str, Any] = {}
     if spec.dsp_path is not None:
+        # Remove any stale generated manifest.json before recompiling from .dsp
+        for stale_manifest in {work_dir / "manifest.json", out_dir / "manifest.json"}:
+            if stale_manifest.is_file() and stale_manifest != spec.manifest_path:
+                stale_manifest.unlink()
         yield BuildEvent("faust_codegen", "running", f"Compiling Faust DSP: {spec.dsp_path.name}")
         try:
             faust_out = faust_bridge.compile_dsp_to_kernel(

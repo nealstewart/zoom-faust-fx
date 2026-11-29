@@ -1,9 +1,7 @@
 // effects/ratdrive/ratdrive.dsp
 //
 // Full Analog-Physics ProCo RAT Distortion implemented in FAUST (`~` recursive
-// state feedback + `'` 1-sample delays) and compiled to a Zoom MS Plus (.ZD2)
-// package via:
-//   python tools/faust2zd2.py effects/ratdrive/ratdrive.dsp --build
+// state feedback + `'` 1-sample delays)
 //
 // Includes ALL FOUR stateful analog-circuit dynamics:
 //   1. Semiconductor Junction Thermal State (`junction_temp(pwr)` via `~` feedback)

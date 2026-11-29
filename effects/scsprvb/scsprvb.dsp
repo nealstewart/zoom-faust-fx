@@ -1,8 +1,6 @@
 // effects/scsprvb/scsprvb.dsp
 //
 // Sega Saturn Yamaha YMF292 (SCSP) Programmable 128-Step DSP Reverb
-// compiled to a Zoom MS-70CDR+ (.ZD2) package via:
-//   python tools/faust2zd2.py effects/scsprvb/scsprvb.dsp --build
 //
 // Hardware Architecture Modeled:
 //   1. Full 44.1 kHz Yamaha SCSP DSP rate (crisp, airy mid-90s rack ambience —

@@ -2,8 +2,6 @@
 //
 // SOPHIE-Style 4-Material Vocal-Triggered Pitch-Envelope + Karplus-Strong + Comb Synthesizer
 // (0.00 Rubber -> 0.33 Bubble -> 0.67 Plastic -> 1.00 Metal)
-// compiled to a Zoom MS-70CDR+ (.ZD2 + .ZIC) package via:
-//   python tools/faust2zd2.py effects/sophwg/sophwg.dsp --build
 //
 // 4-Split Material Morphing Architecture (Mono-In -> Stereo-Out):
 //   1. 0.00 RUBBER (Thudding, Short Bouncy):

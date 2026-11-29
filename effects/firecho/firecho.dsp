@@ -1,8 +1,6 @@
 // effects/snesfir/snesfir.dsp
 //
 // Super Nintendo (SNES) Sony S-DSP 32 kHz 8-Tap FIR Echo
-// compiled to a Zoom MS-70CDR+ (.ZD2) package via:
-//   python tools/faust2zd2.py effects/snesfir/snesfir.dsp --build
 //
 // Hardware Architecture Modeled:
 //   1. True 32 kHz Sony S-DSP echo sample rate (fractional phase-accumulator

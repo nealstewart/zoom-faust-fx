@@ -2,7 +2,7 @@
 //
 // Tier 1: High-Fidelity Stereo Tape Saturation (~50% MS-70CDR+ CPU Budget)
 //
-// Physical-modeling tape machine emulation for TI TMS320C6745 (48 kHz) via zoom-faust-fx:
+// Physical-modeling tape machine emulation for TI TMS320C6745 (48 kHz):
 //   1. Fixed NAB/IEC record pre-emphasis (50 us high-shelf boost, zero per-sample trig)
 //      paired with post-hysteresis NAB de-emphasis for authentic Chowdhury-style dynamic
 //      HF self-erasure (boosted loud highs compress harder in hysteresis than lows).

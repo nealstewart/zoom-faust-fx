@@ -1,8 +1,7 @@
 // effects/ps1dly/ps1dly.dsp
 //
 // Sony PlayStation 1 SPU / BBD Hybrid Delay & Echo ("PS1DLY")
-// implemented in FAUST and compiled to a Zoom MS-70CDR+ (.ZD2 + .ZIC) package via:
-//   python tools/faust2zd2.py effects/ps1dly/ps1dly.dsp --build
+// implemented in FAUST
 //
 // DSP Architecture (Stereo-In -> Stereo-Out, 2 x 32,768-float SDRAM Ring Buffers):
 //   1. 22.05 kHz SPU Half-Rate Input Conditioning (~8.5 kHz 2-pole anti-alias LPF

@@ -1,9 +1,7 @@
 // effects/ps1spu/ps1spu.dsp
 //
 // Sony PlayStation 1 CXD2922Q SPU 4-Bit XA ADPCM Voice Codec & 4-Point
-// Gaussian DAC implemented in FAUST and compiled to a Zoom MS-70CDR+ (.ZD2)
-// package via:
-//   python tools/faust2zd2.py effects/ps1spu/ps1spu.dsp --build
+// Gaussian DAC implemented in FAUST
 
 declare name "XA SPU";
 declare zd2_filename "XXXASPU";

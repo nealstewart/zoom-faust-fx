@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 from typing import Optional, Tuple
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 sys.modules.setdefault("pixel_icons", sys.modules[__name__])
 
@@ -52,41 +52,31 @@ _s = scale
 
 
 def draw_chassis(d: ImageDraw.ImageDraw, w: int, h: int) -> Tuple[int, int, int, int]:
-    """Draw a stompbox enclosure with corner screws, top LCD/art window, and footswitch."""
+    """Draw a Zoom MS-70CDR+-style stompbox chassis:
+    - Rounded outer enclosure
+    - Top region: intentionally left blank inside the chassis border because the
+      MS-70CDR+ OS draws its own 4 system knobs (and LED) over the upper area
+      at runtime
+    - Middle band: reserved for the effect title/name below the OS knob zone
+    - Bottom region: clean artwork `box` returned as `(x0, y0, x1, y1)`
+    """
     sc = w / 72.0
-    pad = scale(2, sc)
+    sc_y = h / 97.0
+    pad = max(1, scale(2, sc))
     x0, y0, x1, y1 = pad, pad, w - 1 - pad, h - 1 - pad
 
-    # Outer beveled pedal border
-    d.rectangle([x0 + 1, y0, x1 - 1, y1], fill=BG, outline=INK, width=1)
-    d.rectangle([x0, y0 + 1, x1, y1 - 1], outline=INK, width=1)
-    # Inner crisp frame
-    d.rectangle([x0 + 2, y0 + 2, x1 - 2, y1 - 2], outline=INK, width=1)
+    # Outer rounded stompbox border (matching stock MS-70CDR+ icons)
+    radius = max(3, scale(4, sc))
+    border_w = max(1, scale(1.5, sc))
+    d.rounded_rectangle([x0, y0, x1, y1], radius=radius, fill=BG, outline=INK, width=border_w)
 
-    # 4 corner screw pixels
-    for sx in (x0 + 5, x1 - 5):
-        for sy in (y0 + 5, y1 - 5):
-            d.rectangle([sx - 1, sy - 1, sx + 1, sy + 1], fill=INK)
-
-    # Main artwork box (upper ~58% of pedal)
-    ax0 = x0 + scale(6, sc)
-    ay0 = y0 + scale(7, sc)
-    ax1 = x1 - scale(6, sc)
-    ay1 = y0 + scale(56, sc)
-    d.rectangle([ax0, ay0, ax1, ay1], fill=BG, outline=INK, width=1)
-
-    # Small footswitch circle near bottom
-    fw_r = scale(5, sc)
-    cx = w // 2
-    cy = y1 - scale(10, sc)
-    d.ellipse([cx - fw_r, cy - fw_r, cx + fw_r, cy + fw_r], fill=BG, outline=INK, width=1)
-    d.ellipse([cx - fw_r + 2, cy - fw_r + 2, cx + fw_r - 2, cy + fw_r - 2], fill=INK)
-
-    # Tiny LED indicator to the left of footswitch
-    led_x = cx - scale(16, sc)
-    d.rectangle([led_x - 1, cy - 1, led_x + 1, cy + 1], fill=INK)
-
-    return ax0 + 2, ay0 + 2, ax1 - 2, ay1 - 2
+    # Top region (~y0..y0+33 on 72x97) is left blank for the OS-rendered knobs.
+    # Bottom artwork box sits below the middle title band.
+    ax0 = x0 + scale(5, sc)
+    ay0 = y0 + scale(49, sc_y)
+    ax1 = x1 - scale(5, sc)
+    ay1 = y1 - scale(4, sc_y)
+    return ax0, ay0, ax1, ay1
 
 
 def draw_knob(d: ImageDraw.ImageDraw, cx: int, cy: int, r: int, angle_deg: float = -45.0) -> None:
@@ -239,8 +229,10 @@ def render_pixel_icon(
 
     w, h = size
     sc = w / 72.0
+    sc_y = h / 97.0
     img = Image.new("L", (w, h), BG)
     d = ImageDraw.Draw(img)
+    d.fontmode = "1"
 
     art_box = draw_chassis(d, w, h)
     if mod is not None and callable(getattr(mod, "draw_art", None)):
@@ -248,14 +240,28 @@ def render_pixel_icon(
     else:
         _draw_default_art(d, art_box, sc, m)
 
-    # Crisp centered display label between artwork window and footswitch
+    # Crisp centered display label in the middle band (below OS-rendered knobs, above artwork box)
     label = str(m.get("display", m.get("name", "")))[:9]
-    bb = d.textbbox((0, 0), label)
+    max_tw = w - scale(10, sc)
+    pad = max(1, scale(2, sc))
+    band_top = pad + scale(33, sc_y)
+    band_bot = art_box[1] - max(2, scale(2, sc_y))
+    max_th = max(8, band_bot - band_top)
+    font_size = max(9, scale(12, sc_y))
+    font = ImageFont.load_default(size=font_size)
+    while font_size > 8:
+        bb = d.textbbox((0, 0), label, font=font)
+        if (bb[2] - bb[0]) <= max_tw and (bb[3] - bb[1]) <= max_th:
+            break
+        font_size -= 1
+        font = ImageFont.load_default(size=font_size)
+    bb = d.textbbox((0, 0), label, font=font)
     tw = bb[2] - bb[0]
-    label_y = art_box[3] + scale(6, sc)
-    d.text(((w - tw) // 2, label_y), label, fill=INK)
+    th = bb[3] - bb[1]
+    label_y = band_top + max(0, (band_bot - band_top - th) // 2) - bb[1]
+    d.text(((w - tw) // 2 - bb[0], label_y), label, fill=INK, font=font)
 
-    return img.convert("1")
+    return img.convert("1", dither=Image.Dither.NONE)
 
 
 if __name__ == "__main__":

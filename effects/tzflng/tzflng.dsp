@@ -1,8 +1,7 @@
 // effects/faustflg/faustflg.dsp
 //
 // Eventide-Style Vocal Flanger & Post-Punk / Industrial Comb-Filter (Killing Joke
-// style) written in FAUST and compiled to a Zoom MS-70CDR+ (.ZD2 + .ZIC) package:
-//   python tools/faust2zd2.py effects/faustflg/faustflg.dsp --build
+// style) written in standard FAUST.
 //
 // DSP Architecture (Mono-In -> Wide Stereo-Out, Designed to Sit After RAT Drive):
 //   1. Dry Alignment Delay (Through-Zero Support):

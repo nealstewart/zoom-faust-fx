@@ -1,8 +1,7 @@
 // effects/mackdrv/mackdrv.dsp
 //
 // 1990s Mackie 1202 / CR-1604 Console Channel-Strip Overdrive implemented in
-// FAUST and compiled to a Zoom MS-70CDR+ (.ZD2 + .ZIC) package via:
-//   python tools/faust2zd2.py effects/mackdrv/mackdrv.dsp --build
+// FAUST
 //
 // DSP Architecture:
 //   1. Gentle console input ~40 Hz sub-rumble HPF (`fi.highpass1(40)`).
@@ -77,7 +76,7 @@ coupled_mack(x_scaled, asym_k, pos_lim, neg_lim) =
 
 // ---- 4. 3-Band Mackie Channel-Strip EQ ----
 mack_low_shelf(y)  = y + g_low  * fi.lowpass(1, 110.0, y);
-mack_mid_bell(y)   = fi.svf_peak(2500.0, 1.11, g_mid, y);
+mack_mid_bell(y)   = fi.svf.bell(2500.0, 1.11, g_mid, y);
 mack_high_shelf(y) = y + g_high * fi.highpass(1, 6500.0, y);
 
 // ---- Complete Mackie 1202 Channel (shared stereo PSU sag & dual op-amp thermal state) ----

@@ -67,9 +67,10 @@ _SLOW_SLIDER_VAR_RE = re.compile(r"^f(Hslider|Vslider|Entry)\d+$")
 _IO_PTR_RE = re.compile(r"^(?:input|output)\d+$")
 
 
-def _parse_c_float(expr: str) -> float:
-    cleaned = re.sub(r"^\(\s*(?:FAUSTFLOAT|float|double)\s*\)\s*", "", expr.strip())
-    cleaned = cleaned.rstrip("fF").strip()
+def _parse_c_float(node: Node, src_bytes: bytes) -> float:
+    inner = strip_leading_cast(node)
+    cleaned = node_text(inner, src_bytes).rstrip("fF").strip()
+    cleaned = re.sub(r"^\(\s*FAUSTFLOAT\s*\)\s*", "", cleaned)
     return float(cleaned)
 
 
@@ -420,10 +421,10 @@ def convert_faust_c_to_zd2_kernel(
                 is_unlatch_var_name = vname
                 continue
 
-            init_v = _parse_c_float(node_text(named_args[3], src_bytes))
-            min_v = _parse_c_float(node_text(named_args[4], src_bytes))
-            max_v = _parse_c_float(node_text(named_args[5], src_bytes))
-            step_v = _parse_c_float(node_text(named_args[6], src_bytes))
+            init_v = _parse_c_float(named_args[3], src_bytes)
+            min_v = _parse_c_float(named_args[4], src_bytes)
+            max_v = _parse_c_float(named_args[5], src_bytes)
+            step_v = _parse_c_float(named_args[6], src_bytes)
             matched = next((p for p in dsp_params if p.label == label[:12]), None)
             c_params_with_pos.append(
                 (

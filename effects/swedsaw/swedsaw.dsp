@@ -1,8 +1,6 @@
 // effects/hm2saw/hm2saw.dsp
 //
 // Boss HM-2 Heavy Metal ("Chainsaw") Distortion implemented in FAUST and
-// compiled to a Zoom MS-70CDR+ (.ZD2 + .ZIC) package via:
-//   python tools/faust2zd2.py effects/hm2saw/hm2saw.dsp --build
 //
 // DSP Architecture:
 //   1. Pre-clip ~160 Hz bass-tightening HPF (`fi.highpass1(160)`).
@@ -42,11 +40,11 @@ drift     = no.lfnoise(0.0072);
 base_gain = 1.8 + 6.2 * dist_knob + 50.0 * dist_knob * dist_knob * dist_knob;
 n_bias    = 0.067 * drift * dist_knob;
 
-g_lo      = (coll_knob - 0.5) * ba.if(coll_knob >= 0.5, 3.8, 1.3);
-g_h1      = (colh_knob - 0.5) * ba.if(colh_knob >= 0.5, 4.2, 1.4);
-g_h2      = (colh_knob - 0.5) * ba.if(colh_knob >= 0.5, 2.4, 1.2);
+g_lo      = (coll_knob - 0.5) * ba.if(coll_knob >= 0.5, 15.2, 5.2);
+g_h1      = (colh_knob - 0.5) * ba.if(colh_knob >= 0.5, 16.8, 5.6);
+g_h2      = (colh_knob - 0.5) * ba.if(colh_knob >= 0.5, 9.6, 4.8);
 eq_comp   = 1.0 - 0.30 * colh_knob;
-makeup    = (0.26 + 0.04 * dist_knob) * eq_comp * level_knob;
+makeup    = (1.05 + 0.10 * dist_knob) * eq_comp * level_knob;
 
 // ---- 2. Semiconductor Junction Temperature Follower (`~` state) ----
 temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
@@ -83,9 +81,9 @@ dyn_fizz_lpf(x_eq, fk) = (fizz_step(x_eq, fk) ~ _);
 // ---- Complete HM-2 Chainsaw Channel ----
 hm2_channel(x_hp) =
     dyn_fizz_lpf(
-        fi.svf_peak(3000.0, 1.05, g_h2,
-            fi.svf_peak(1150.0, 1.39, g_h1,
-                fi.svf_peak(90.0, 1.18, g_lo,
+        fi.svf.bell(3000.0, 1.05, g_h2,
+            fi.svf.bell(1150.0, 1.39, g_h1,
+                fi.svf.bell(90.0, 1.18, g_lo,
                     fi.dcblocker(
                         coupled_hm2(x_hp * gain_t, asym_t, pos_lim_t, neg_lim_t)
                     )

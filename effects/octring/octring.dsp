@@ -1,8 +1,6 @@
 // effects/octring/octring.dsp
 //
 // Hellektro Octave / Ring-Mod Gated Velcro Fuzz implemented in FAUST and
-// compiled to a Zoom MS-70CDR+ (.ZD2 + .ZIC) package via:
-//   python tools/faust2zd2.py effects/octring/octring.dsp --build
 //
 // DSP Architecture:
 //   1. Pre-clip ~120 Hz HPF (`fi.highpass1(120)`) + starved-BJT thermal

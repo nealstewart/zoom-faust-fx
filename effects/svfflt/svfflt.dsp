@@ -1,7 +1,6 @@
 // effects/faustflt/faustflt.dsp
 //
-// Example FAUST DSP effect compiled to a Zoom MS Plus (.ZD2) package via
-// `python tools/faust2zd2.py effects/faustflt/faustflt.dsp --build`
+// Example FAUST DSP effect.
 //
 // Signal chain (calibrated for the Zoom MS Plus ~0.25 RMS / -18 dBFS bus):
 //   1. Pre-drive high-pass filter (`fi.highpass(1, 95)`) to keep bass tight
@@ -40,6 +39,6 @@ saturate(x) = ma.tanh(x * drive_gain) * makeup;
 process(x) = x
     : fi.highpass(1, 95.0)
     : saturate
-    : fi.svf_lp(freq_knob, res_knob)
+    : fi.svf.lp(freq_knob, res_knob)
     : fi.dcblocker
     : *(level_knob);

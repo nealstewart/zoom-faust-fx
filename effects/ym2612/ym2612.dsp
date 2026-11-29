@@ -1,8 +1,7 @@
 // effects/ym2612/ym2612.dsp
 //
 // Sega Genesis / Mega Drive YM2612 & Z80 PCM Hardware Artifact Emulator ("YM2612")
-// implemented in FAUST and compiled to a Zoom MS-70CDR+ (.ZD2 + .ZIC) package via:
-//   python tools/faust2zd2.py effects/ym2612/ym2612.dsp --build
+// implemented in FAUST
 //
 // DSP Architecture (Stereo-In -> Stereo-Out, Zero SDRAM, Pure C674x L1D):
 //   1. 4 Authentic Sega Genesis / Mega Drive Hardware Revision Models:
