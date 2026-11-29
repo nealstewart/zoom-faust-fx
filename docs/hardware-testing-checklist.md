@@ -36,13 +36,13 @@ In-progress hardware verification log on a Zoom MS-70CDR+ (firmware `1.20`), fol
 | 14 | `sophwg` | Soph WG | `XXSOPHWG` | `070011c0` | `SOPH WG` | Yes | [x] | [x] | [x] PASS | [x] |
 | 15 | `stutrtch` | Stut Rtch | `XXSTUTRT` | `070011d0` | `STUT RTCH` | Yes | [x] | [x] | [x] PASS | [x] |
 | 16 | `svfflt` | SVF Filter | `XXSVFFLT` | `07001160` | `SVF FLT` | Yes | [x] | [x] | [x] PASS | [x] |
-| 17 | `swedsaw` | Swed Saw | `XXSWDSAW` | `07001140` | `SWED SAW` | Yes (`-5.7 dB`) | [x] | [x] | [ ] | [ ] |
+| 17 | `swedsaw` | Swed Saw | `XXSWDSAW` | `07001140` | `SWED SAW` | Yes | [x] | [x] | [x] PASS | [x] |
 | 18 | `tapesat_hi` | TapeSatHi | `XXTAPEHI` | `07001280` | `TAPE HI` | Yes | [x] | [x] | [x] PASS | [x] |
 | 19 | `tzflng` | TZ Flanger | `XXTZFLNG` | `07001190` | `TZ FLNG` | Yes | [x] | [x] | [x] PASS | [x] |
-| 20 | `vocalfe` | Vocal FE | `XXVOCLFE` | `07001180` | `VOCAL FE` | Yes | [x] | [ ] | [ ] | [ ] |
-| 21 | `wtdelay` | WT Delay | `XXWTDLY` | `07001270` | `WT DELAY` | Yes | [x] | [ ] | [ ] | [ ] |
-| 22 | `xachr` | XA Chorus | `XXXACHR` | `07001200` | `XA CHR` | Yes | [x] | [ ] | [ ] | [ ] |
+| 20 | `vocalfe` | Vocal FE | `XXVOCLFE` | `07001180` | `VOCAL FE` | Yes | [x] | [x] | [x] PASS | [x] |
+| 21 | `wtdelay` | WT Delay | `XXWTDLY` | `07001270` | `WT DELAY` | Yes | [x] | [x] | [x] PASS | [x] |
+| 22 | `xachr` | XA Chorus | `XXXACHR` | `07001200` | `XA CHR` | Yes | [x] | [x] | [x] PASS (VBLNK removed) | [x] |
 | 23 | `xadly` | XA Delay | `XXXADLY` | `070011f0` | `XA DLY` | Yes | [x] | [x] | [x] PASS | [x] |
-| 24 | `xarvb` | XA Reverb | `XXXARVB` | `070011b0` | `XA RVB` | Yes | [x] | [ ] | [ ] | [ ] |
+| 24 | `xarvb` | XA Reverb | `XXXARVB` | `070011b0` | `XA RVB` | Yes | [x] | [x] | [x] PASS | [x] |
 | 25 | `xaspu` | XA SPU | `XXXASPU` | `070011a0` | `XA SPU` | Yes | [x] | [x] | [x] PASS | [x] |
 | 26 | `ym2612` | YM2612 | `XXYM2612` | `07001210` | `YM2612` | Yes | [x] | [x] | [x] PASS | [x] |
