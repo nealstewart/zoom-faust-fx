@@ -94,5 +94,6 @@
       "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
     }
   ],
-  "footswitch": {}
+  "footswitch": {},
+  "source_sha256": "30c709dda72621b6c54fb3a7dc8e77eab4baa62f0ad756f5234bf17a2f6a1b08"
 }

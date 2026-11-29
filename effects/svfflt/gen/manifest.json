@@ -39,5 +39,6 @@
       "explanation": "Output level (80 is unity gain).",
       "curve": "stock_vol"
     }
-  ]
+  ],
+  "source_sha256": "68b41a96787c6cb4f4be17dc1ef4066a59482cb928b6d98e57fdeeaee21e4888"
 }

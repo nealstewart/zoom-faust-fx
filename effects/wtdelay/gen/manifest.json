@@ -88,5 +88,6 @@
       "explanation": "Master stereo output level (80 is unity).",
       "curve": "stock_vol"
     }
-  ]
+  ],
+  "source_sha256": "139c41097d900301112d71b3743ec3ae694e7b78f56d64761931e7b4adcbeccd"
 }

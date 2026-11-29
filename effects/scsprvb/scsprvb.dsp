@@ -62,7 +62,7 @@ fb_gain  = min(fb_ceil, 0.42 + (fb_ceil - 0.42) * (1.0 - d_inv * d_inv));
 h_fb     = fb_gain * 0.70710678;
 // 1-pole LP damping coefficient inside the FDN loop
 damp_a   = max(damp_min, 0.92 - damp_knob * (0.92 - damp_min));
-pre_samp = ba.ms2samp(pred_ms);
+pre_samp = zm_ms2samp(pred_ms);
 dry_g    = sqrt(max(0.0, 1.0 - mix_knob));
 wet_g    = sqrt(max(0.0, mix_knob));
 

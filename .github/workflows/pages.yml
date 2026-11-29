@@ -28,6 +28,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Verify generated kernels are fresh
+        run: python tools/check_gen_fresh.py
+
       - name: Set up Zig
         uses: mlugg/setup-zig@v2
         with:

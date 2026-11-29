@@ -51,5 +51,6 @@
       "explanation": "Channel fader output level (80 is unity at nominal MS-70CDR+ bus level).",
       "curve": "stock_vol"
     }
-  ]
+  ],
+  "source_sha256": "f08fafc80b3d4acf43ce8f8430b4ac3e194705a10e1fd57f5b425c9d3491929b"
 }

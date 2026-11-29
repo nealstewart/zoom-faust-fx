@@ -1,0 +1,83 @@
+{
+  "name": "Lux Hall",
+  "filename": "XXLUXRVB",
+  "id": "070012a0",
+  "version": "1.00",
+  "display": "LUX HALL",
+  "badge": "LX",
+  "description": "Full-SDRAM 8x8 modulated Hadamard FDN hall reverb with 8-stage diffusion, 370 ms pre-delay, and infinite freeze.",
+  "dspload": 31.93,
+  "kernel": "luxhall.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 168,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Decay",
+      "max": 100,
+      "default": 72,
+      "explanation": "FDN reverb tail decay time (0..100)."
+    },
+    {
+      "name": "PreD",
+      "max": 100,
+      "default": 6,
+      "explanation": "Stereo pre-delay before the diffusion network (0..370 ms)."
+    },
+    {
+      "name": "Damp",
+      "max": 100,
+      "default": 38,
+      "explanation": "High-frequency air absorption inside the FDN tank (0 = bright, 100 = dark velvet)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 48,
+      "explanation": "Equal-power Dry/Wet blend (0 = dry, 50 = balanced, 100 = 100% wet)."
+    },
+    {
+      "name": "Size",
+      "max": 100,
+      "default": 75,
+      "explanation": "Scales all 8 FDN delay lines from tight chamber to vast cathedral (0..100)."
+    },
+    {
+      "name": "Mod",
+      "max": 100,
+      "default": 45,
+      "explanation": "Quadrature LFO tank modulation depth for lush, ring-free cloud shimmer (0..100)."
+    },
+    {
+      "name": "Freeze",
+      "values": [
+        "OFF",
+        "HOLD"
+      ],
+      "default": 0,
+      "explanation": "Infinite cloud hold (OFF = normal decay, HOLD = locks tank and mutes new input)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "source_sha256": "fa3e591dea0e35155003c89e2c3fbc6c3327b304ce868157d0cb6b0e9ca16323"
+}

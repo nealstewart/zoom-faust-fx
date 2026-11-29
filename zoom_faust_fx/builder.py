@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import benchmark, faust_bridge, safety
+from . import benchmark, c_format, faust_bridge, safety
+from .source_hash import compute_source_hash
 from .input_loader import BuildSpec, _deep_merge_manifest
 
 
@@ -131,10 +132,16 @@ def build_steps(
         if spec.no_strip:
             manifest_data["strip"] = False
 
+        # Fingerprint of the Faust sources; checked in CI by tools/check_gen_fresh.py
+        manifest_data["source_sha256"] = compute_source_hash(spec.dsp_path)
+
         c_name = manifest_data.get("kernel", f"{spec.dsp_path.stem}.c")
         manifest_data["kernel"] = c_name
         c_path = work_dir / c_name
-        c_path.write_text(faust_out.kernel_c, encoding="utf-8")
+        kernel_c, fmt_warning = c_format.format_kernel_c(faust_out.kernel_c)
+        if fmt_warning:
+            yield BuildEvent("postprocess", "warning", fmt_warning)
+        c_path.write_text(kernel_c, encoding="utf-8")
         manifest_path = work_dir / "manifest.json"
         manifest_path.write_text(json.dumps(manifest_data, indent=2) + "\n", encoding="utf-8")
         yield BuildEvent(

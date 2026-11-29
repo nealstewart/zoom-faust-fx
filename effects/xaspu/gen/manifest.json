@@ -57,5 +57,6 @@
       "explanation": "Master output level (80 is unity at nominal MS-70CDR+ bus level).",
       "curve": "stock_vol"
     }
-  ]
+  ],
+  "source_sha256": "224c6f971e166e04a67b388d3b5c446130f91e9cbe898ab400cf9180deb58e93"
 }

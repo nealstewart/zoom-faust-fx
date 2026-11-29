@@ -82,5 +82,6 @@
       "explanation": "Output makeup trim (80 is unity at nominal MS-70CDR+ bus).",
       "curve": "stock_vol"
     }
-  ]
+  ],
+  "source_sha256": "b4392beb23e9be7841a9a4ba8666e3c3fe9bfa0f238085f4506368807c34f78d"
 }

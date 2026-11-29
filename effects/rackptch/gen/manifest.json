@@ -218,5 +218,6 @@
       "default": 75,
       "explanation": "SE-50 stereo pan spread, +-8 cent micro-detune, and 0/7/14 ms pre-delay."
     }
-  ]
+  ],
+  "source_sha256": "f9f382ab5ef09db1bdfe84376b0b9b694e8e40d91e7c9468a5ee89b4fac0e443"
 }

@@ -62,5 +62,6 @@
       "explanation": "Master output level (80 is unity gain).",
       "curve": "stock_vol"
     }
-  ]
+  ],
+  "source_sha256": "d42034c5ead0c6e6e4000754918aace8855b489b02ab1a2e523d8b44d054d3ae"
 }

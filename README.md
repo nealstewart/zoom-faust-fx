@@ -142,6 +142,17 @@ pixi run web-build
 pixi run web
 ```
 
+### 5. Commit Regenerated Kernels
+
+The live auditioner and CI compile the **committed** `effects/<slug>/gen/<slug>.c`, not the `.dsp`. After editing a `.dsp` (or `zoom.lib`), rebuild the effect and commit `gen/` too. Each build stamps a `source_sha256` fingerprint of the `.dsp` + `zoom.lib` inputs into `gen/manifest.json`, and CI (`.github/workflows/check-gen.yml`, also gating the Pages deploy) fails when it no longer matches:
+
+```bash
+pixi run check-gen                                # same check CI runs
+python tools/check_gen_fresh.py --stamp <slug>    # comment-only .dsp edit: re-stamp without rebuilding
+```
+
+Generated kernels are normalized with `clang-format` (pinned in the `dev` extras; override the binary with `CLANG_FORMAT`). Without it, builds still succeed but print a warning.
+
 ---
 
 ## Setup

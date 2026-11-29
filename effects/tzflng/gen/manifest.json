@@ -53,5 +53,6 @@
       "default": 1,
       "explanation": "Stereo mode (MONO = dual T_mod, WIDE = Eventide T_mod Left / inverted 0.5*T_mod Right)."
     }
-  ]
+  ],
+  "source_sha256": "365ba3805431e206b7384be1585f48b3a81a9ab9dd92f1fc24b46e53d196c9ac"
 }
