@@ -92,7 +92,7 @@ lfo2 = zm_osc(0.61) * 5.5;
 
 // ---- 3. Stereo Orthogonal Hadamard FDN Tanks in External SDRAM ----
 // 4 x 4096-sample SDRAM ring buffers (~65 KB) + pre-delay + all-pass diffusers
-scsp_fdn_l_step(w0, w1, inL, inR) = nw0, nw1, outL
+scsp_fdn_l_step(inL, inR, w0, w1) = nw0, nw1, outL
     with {
         t0 = de.fdelay1(4096, dF0 + lfo1, w0);
         t1 = de.fdelay1(4096, dF2 - lfo1, w1);
@@ -107,7 +107,7 @@ scsp_fdn_l_step(w0, w1, inL, inR) = nw0, nw1, outL
         outL = rawL - zm_ema(0.005, rawL);
     };
 
-scsp_fdn_r_step(w2, w3, inR, inL) = nw2, nw3, outR
+scsp_fdn_r_step(inR, inL, w2, w3) = nw2, nw3, outR
     with {
         t2 = de.fdelay1(4096, dF1 + lfo2, w2);
         t3 = de.fdelay1(4096, dF3 - lfo2, w3);

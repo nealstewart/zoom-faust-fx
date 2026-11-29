@@ -93,7 +93,7 @@ wrap_thr = max(0.32, 0.98 - wrap_knob * 0.62);
 wrap_inv = 1.0 / (2.0 * wrap_thr);
 
 // ---- 3. 32 kHz S-DSP ZOH Clock & 16-Bit Saturation / Wraparound ----
-snes_32k_step(ph, hold, x_in) = next_ph, next_hold, next_hold
+snes_32k_step(x_in, ph, hold) = next_ph, next_hold, next_hold
     with {
         ph_sum    = ph + 0.72562358;  // 32,000 / 44,100 Hz
         tk        = ba.if(ph_sum >= 1.0, 1.0, 0.0);
@@ -114,7 +114,7 @@ snes_sat_wrap(x) = ba.if(abs(x) < 1.0e-6, 0.0,
 
 // ---- 4. Per-Channel 8-Tap Signed 1.7 FIR Echo Loop in External SDRAM ----
 // All 8 taps share ONE 32,768-sample SDRAM ring buffer per channel (256 KB total).
-snes_echo_step(w, d_smps, xin) = nw, wet_out
+snes_echo_step(d_smps, xin, w) = nw, wet_out
     with {
         // 8 consecutive 32 kHz-spaced taps, oldest (s0 -> c0) to newest (s7 -> c7)
         s0 = de.fdelay1(32768, d_smps + 7.0 * t32, w);

@@ -48,7 +48,7 @@ g_high    = (high_knob - 0.5) * ba.if(high_knob >= 0.5, 2.4, 1.4);
 makeup    = (0.46 - 0.06 * gain_knob) * level_knob;
 
 // ---- 2. Op-Amp Die Temperature Follower (`~` state) ----
-temp_step(prev_temp, pwr) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
+temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
 junction_temp(pwr) = (temp_step(pwr) ~ _);
 
 // ---- 3. 4x Oversampled Coupling-Cap + Dual-Stage Mackie Clipper (`~` state) ----
@@ -59,7 +59,7 @@ mack_clip(x, asym, pos_lim, neg_lim) =
         xc = aa.clip(-1.5, 1.5, xw);
     };
 
-mack_cap_step(cap, p_in, t_in, asym_k, pos_lim, neg_lim) = next_cap, wet4
+mack_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) = next_cap, wet4
     with {
         stp      = 0.25 * (t_in - p_in);
         b        = bias_base - cap;

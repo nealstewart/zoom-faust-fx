@@ -6,19 +6,34 @@
   "display": "CD SKIP",
   "badge": "CD",
   "description": "Scratched-CD / failing Discman tracking-skip & CIRC read-error burst looper (UNLATCH=retro grab, LATCH=auto transient) with laser-hunt, stereo desync, and clean Butterworth LPF.",
-  "dspload": 18.42,
+  "dspload": 33.39,
   "kernel": "cdskip.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 104,
+  "state_bytes": 160,
   "scaffold": "cleanroom",
   "params": [
     {
       "name": "Slice",
-      "max": 100,
-      "default": 40,
-      "explanation": "Base CD sector slice length on an exponential curve (13.3 ms = 1 CD frame to 2,000 ms)."
+      "max": 1004,
+      "default": 180,
+      "explanation": "CD slice length: 4..1000 ms (clicks 0..996), then 1/32..1/4. synced to pedal BPM.",
+      "bpm_sync": true,
+      "time_sync": {
+        "min_ms": 4,
+        "max_ms": 1000,
+        "notes": [
+          "1/32",
+          "1/16",
+          "1/8T",
+          "1/8",
+          "1/4T",
+          "1/8.",
+          "1/4",
+          "1/4."
+        ]
+      }
     },
     {
       "name": "Skip",

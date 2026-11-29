@@ -49,7 +49,7 @@ eq_comp   = 1.0 - 0.30 * colh_knob;
 makeup    = (0.26 + 0.04 * dist_knob) * eq_comp * level_knob;
 
 // ---- 2. Semiconductor Junction Temperature Follower (`~` state) ----
-temp_step(prev_temp, pwr) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
+temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
 junction_temp(pwr) = (temp_step(pwr) ~ _);
 
 // ---- 3. 4x Oversampled Coupling-Cap + Dual-Stage HM-2 Clipper (`~` state) ----
@@ -60,7 +60,7 @@ hm2_clip(x, asym, pos_lim, neg_lim) =
         xc = aa.clip(-1.0, 1.0, xw);
     };
 
-hm2_cap_step(cap, p_in, t_in, asym_k, pos_lim, neg_lim) = next_cap, wet4
+hm2_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) = next_cap, wet4
     with {
         stp      = 0.25 * (t_in - p_in);
         b        = n_bias - cap;
@@ -77,7 +77,7 @@ coupled_hm2(x_scaled, asym_k, pos_lim, neg_lim) =
     (hm2_cap_step(x_scaled', x_scaled, asym_k, pos_lim, neg_lim) ~ _) : !, _;
 
 // ---- 4. Dynamic Diode-Conductance ~6 kHz Fizz Tamer (`~` state) ----
-fizz_step(prev_y, x_eq, fk) = prev_y + fk * (x_eq - prev_y);
+fizz_step(x_eq, fk, prev_y) = prev_y + fk * (x_eq - prev_y);
 dyn_fizz_lpf(x_eq, fk) = (fizz_step(x_eq, fk) ~ _);
 
 // ---- Complete HM-2 Chainsaw Channel ----

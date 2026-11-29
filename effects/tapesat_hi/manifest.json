@@ -1,0 +1,55 @@
+{
+  "name": "TapeSatHi",
+  "filename": "XXTAPEHI",
+  "id": "07001280",
+  "version": "1.00",
+  "display": "TAPE HI",
+  "badge": "TH",
+  "description": "High-fidelity RK2 Jiles-Atherton hysteresis, exact ADAA, linear-phase playhead FIR loss, and cubic stereo wow/flutter.",
+  "dspload": 28,
+  "kernel": "tapesat_hi.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 176,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Drive",
+      "max": 100,
+      "default": 50,
+      "explanation": "Input gain / magnetic flux saturation intensity (0..100)."
+    },
+    {
+      "name": "Bias",
+      "max": 100,
+      "default": 45,
+      "explanation": "Hysteresis loop width / even-harmonic asymmetry (0..100)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 55,
+      "explanation": "High-frequency loss / playhead gap-spacing FIR / NAB contour (0..100)."
+    },
+    {
+      "name": "Bump",
+      "max": 100,
+      "default": 40,
+      "explanation": "Low-frequency head bump at 60..120 Hz (0..100)."
+    },
+    {
+      "name": "Flutter",
+      "max": 100,
+      "default": 25,
+      "explanation": "Wow and flutter pitch modulation depth (0..100)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output makeup trim (80 is unity at nominal MS-70CDR+ bus).",
+      "curve": "stock_vol"
+    }
+  ]
+}

@@ -83,7 +83,8 @@ d_r = aa.clip(44.0, 32600.0,
     ba.if(mode_sel > 0.5 & mode_sel < 1.5, d_base * 0.75, d_base) - tap_jit);
 
 // Fractional-clock ZOH sample-and-hold driven by jittered RF5C164 phase increment
-rf5c_sh_step(ph, hold, x_in) = next_ph, next_hold, next_hold
+// Feedback state (ph, hold) is LAST so `(rf5c_sh_step(x) ~ (_, _))` binds `~ (_, _)` to (ph, hold).
+rf5c_sh_step(x_in, ph, hold) = next_ph, next_hold, next_hold
     with {
         ph_sum    = ph + clk_step;
         tk        = ba.if(ph_sum >= 1.0, 1.0, 0.0);
@@ -104,7 +105,9 @@ is_ping = (mode_sel < 0.5);
 is_mono = (mode_sel > 1.5) & (mode_sel < 2.5);
 is_wide = (mode_sel > 2.5);
 
-segacd_l_step(wL, wR, inL, inR) = nwL, nwR, wetL
+// Single unified stereo tank: feedback state (wL, wR) is LAST so `(segacd_step(xL, xR) ~ (_, _))`
+// routes `nwL, nwR` back into `wL, wR` (feeding the 32,768-sample delay lines!).
+segacd_step(inL, inR, wL, wR) = nwL, nwR, wetL, wetR
     with {
         tapL = de.fdelay1(32768, d_l, wL);
         tapR = de.fdelay1(32768, d_r, wR);
@@ -129,39 +132,11 @@ segacd_l_step(wL, wR, inL, inR) = nwL, nwR, wetL
         nwR = zm_sat16(injR + fb * fbR);
 
         wetL = fltL;
-    };
-
-segacd_r_step(wL, wR, inL, inR) = nwL, nwR, wetR
-    with {
-        tapL = de.fdelay1(32768, d_l, wL);
-        tapR = de.fdelay1(32768, d_r, wR);
-
-        pcmL = zm_ema(lpf_a, rf5c_sh(rf5c_quant(tapL)));
-        pcmR = zm_ema(lpf_a, rf5c_sh(rf5c_quant(tapR)));
-
-        fltL = pcmL - zm_ema(0.004, pcmL);
-        fltR = pcmR - zm_ema(0.004, pcmR);
-
-        mono_in = 0.5 * (inL + inR);
-        injL = ba.if(is_ping, mono_in, ba.if(is_mono, mono_in, inL));
-        injR = ba.if(is_ping, 0.0,     ba.if(is_mono, mono_in, inR));
-
-        fbL = ba.if(is_ping, fltR, ba.if(is_wide, 0.0 - fltR, fltL));
-        fbR = ba.if(is_ping, fltL, ba.if(is_wide, fltL,       fltR));
-
-        nwL = zm_sat16(injL + fb * fbL);
-        nwR = zm_sat16(injR + fb * fbR);
-
         wetR = ba.if(is_wide, 0.0 - fltR, fltR);
     };
 
-segacd_tank_l(inL, inR) = (segacd_l_step(inL, inR) ~ (_, _)) : !, !, _;
-segacd_tank_r(inL, inR) = (segacd_r_step(inL, inR) ~ (_, _)) : !, !, _;
-
-process(xL, xR) =
-    xL * dry_g + wetL * wet_g,
-    xR * dry_g + wetR * wet_g
+process(xL, xR) = (segacd_step(xL, xR) ~ (_, _)) : !, !, mixL, mixR
     with {
-        wetL = segacd_tank_l(xL, xR);
-        wetR = segacd_tank_r(xL, xR);
+        mixL(wL) = xL * dry_g + wL * wet_g;
+        mixR(wR) = xR * dry_g + wR * wet_g;
     };

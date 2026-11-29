@@ -11,7 +11,7 @@
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 56,
+  "state_bytes": 104,
   "scaffold": "cleanroom",
   "params": [
     {

@@ -74,7 +74,7 @@ sh_rand  = zm_lf_sh(200.0);
 clk_step = aa.clip(0.068, 0.73814, clk_step_base * (1.0 + jit_depth * sh_rand));
 
 // ---- 4. Ricoh RF5C164 ZOH Sample-and-Hold + Sign-Magnitude Quantizer ----
-rf5c_sh_step(ph, hold, x_in) = next_ph, next_hold, next_hold
+rf5c_sh_step(x_in, ph, hold) = next_ph, next_hold, next_hold
     with {
         ph_sum    = ph + clk_step;
         tk        = ba.if(ph_sum >= 1.0, 1.0, 0.0);

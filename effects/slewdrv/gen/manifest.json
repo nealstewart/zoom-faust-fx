@@ -6,12 +6,12 @@
   "display": "SLEW DRV",
   "badge": "SL",
   "description": "4x oversampled op-amp slew-rate limiter, hard diode clipper, thermal sag, and tone filter.",
-  "dspload": 18.4,
+  "dspload": 21,
   "kernel": "slewdrv.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 96,
+  "state_bytes": 104,
   "scaffold": "cleanroom",
   "params": [
     {

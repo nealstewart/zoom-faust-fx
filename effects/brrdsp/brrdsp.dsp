@@ -88,7 +88,7 @@ snes_gauss_interp(h0, h1, h2, h3, t) =
     };
 
 // ---- 4. Real-Time SNES 4-Bit BRR ADPCM + 4-Point Gaussian Voice (`~` 8-wire state) ----
-snes_voice_step(ph, p1, p2, env, h0, h1, h2, h3, x_in) =
+snes_voice_step(x_in, ph, p1, p2, env, h0, h1, h2, h3) =
     next_ph, next_p1, next_p2, next_env, next_h0, next_h1, next_h2, next_h3, interp_out
     with {
         ph_sum  = ph + rate_step;

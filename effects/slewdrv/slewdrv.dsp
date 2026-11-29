@@ -41,12 +41,12 @@ f_curve    = fltr_knob * (1.5 - 0.5 * fltr_knob);
 makeup     = (0.56 - 0.10 * dist_knob) * level_knob;
 
 // ---- 2. Semiconductor Junction Temperature Follower (`~` recursive state) ----
-temp_step(prev_temp, pwr) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
+temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
 junction_temp(pwr) = (temp_step(pwr) ~ _);
 
 // ---- 3. 4x Oversampled (176.4 kHz) Sub-Stepped LM308 Slew Limiter (`~` state) ----
 slew1(s, target, ms) = s + aa.clip(-ms, ms, target - s);
-slew4_step(s_prev, p, t, ms) = s3, (0.125 * (s0 + 3.0 * (s1 + s2) + s3))
+slew4_step(p, t, ms, s_prev) = s3, (0.125 * (s0 + 3.0 * (s1 + s2) + s3))
     with {
         stp = 0.25 * (t - p);
         s0  = slew1(s_prev, p + stp, ms);
@@ -66,7 +66,7 @@ rat_clip(x, pos_sc, neg_sc, asym_k) =
         s  = ba.if(a > 0.45, 0.45 + 0.40 * q * (2.0 - q), a);
     };
 
-cap_step(cap, s_in, pos_sc, neg_sc, asym_k) = next_cap, c
+cap_step(s_in, pos_sc, neg_sc, asym_k, cap) = next_cap, c
     with {
         u        = s_in + n_bias - cap;
         c        = rat_clip(u, pos_sc, neg_sc, asym_k);
@@ -76,7 +76,7 @@ cap_step(cap, s_in, pos_sc, neg_sc, asym_k) = next_cap, c
 coupled_diode(s_in, pos_sc, neg_sc, asym_k) = (cap_step(s_in, pos_sc, neg_sc, asym_k) ~ _) : !, _;
 
 // ---- 5. Dynamic Diode-Conductance RAT Post-Filter (`~` state) ----
-rat_lpf_step(prev_y, ac, lp_k) = prev_y + lp_k * (ac - prev_y);
+rat_lpf_step(ac, lp_k, prev_y) = prev_y + lp_k * (ac - prev_y);
 dyn_rat_lpf(ac, lp_k) = (rat_lpf_step(ac, lp_k) ~ _);
 
 // ---- Complete Thermally Coupled RAT Chain ----

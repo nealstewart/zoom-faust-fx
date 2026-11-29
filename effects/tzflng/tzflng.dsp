@@ -96,7 +96,7 @@ wet_bandpass(x) = fi.lowpass(1, 4500.0, fi.highpass(1, 250.0, x));
 //     `de.fdelay(1024, t_mod * r_tap_mul, tank_in)` (Right midpoint tap).
 //     Because both `de.fdelay` calls read from the same signal `tank_in`, they
 //     automatically share a single 1024-sample SDRAM ring buffer (`dline_1`)!
-flanger_tank_step(prev_tank_in, wet_in, t_mod) = wet_in + fb_sig
+flanger_tank_step(wet_in, t_mod, prev_tank_in) = wet_in + fb_sig
     with {
         fb_prev   = de.fdelay3(1024, t_mod, prev_tank_in);
         fb_damped = fi.lowpass(1, 4000.0, fb_prev);

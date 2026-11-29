@@ -67,7 +67,7 @@ roll_on_stomp = ba.if(rndmd_knob < 0.5, 1.0, ba.if(rndmd_knob > 1.5, 1.0, 0.0));
 roll_on_slice = ba.if(rndmd_knob > 0.5, 1.0, 0.0);
 
 // ---- 1. Footswitch-Linked Capture State Machine (UNLATCH=RETRO, LATCH=AUTO) ----
-cap_state_step(prev_cnt, fsw, is_unlatch, trans_trig) = next_cnt
+cap_state_step(fsw, is_unlatch, trans_trig, prev_cnt) = next_cnt
     with {
         auto_end   = base_win_smps * 5.0;
         // UNLATCH -> RETRO: freeze immediately while footswitch is held
@@ -81,11 +81,11 @@ cap_state_step(prev_cnt, fsw, is_unlatch, trans_trig) = next_cnt
     };
 
 // ---- 2. ZOH Sample-Rate Reduction Phase Accumulator ----
-zoh_phase_step(prev_z, step_inc) =
+zoh_phase_step(step_inc, prev_z) =
     ba.if(prev_z + step_inc >= 1.0, prev_z + step_inc - 1.0, prev_z + step_inc);
 
 // ---- 3. Unified 3-Wire Recursive Stutter + Random SRR/BRR + Driven LPF + Clean HPF ----
-stut_engine_step(prev_ph, prev_win, prev_loop, mono_in, is_frozen, stomp_edge, n1, n2, n3) =
+stut_engine_step(mono_in, is_frozen, stomp_edge, n1, n2, n3, prev_ph, prev_win, prev_loop) =
     next_ph, next_win, next_loop, stut_sig
     with {
         cur_w    = ba.if(prev_win < 441.0, base_win_smps, prev_win);

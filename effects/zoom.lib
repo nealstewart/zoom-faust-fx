@@ -102,18 +102,27 @@ zm_bpm_ms(beats, max_ms) = min(max_ms, (60000.0 / zm_bpm) * beats);
 //   - clicks `0 .. (max_ms - min_ms)`: direct milliseconds (`min_ms .. max_ms`)
 //   - clicks `(max_ms - min_ms + 1) .. (+7)`: note subdivisions synced to `bpm` (`zm_bpm`)
 //     (1/16, 1/8T, 1/8, 1/4T, 1/8., 1/4, 1/4.)
+// Uses balanced `ba.selectn` + `select2` so Faust's symbolic interval pass stays O(log N).
 zm_time_sync_ms(raw_click, min_ms, max_ms, bpm) =
-    ba.if(raw_click <= ms_max_click + 0.5, free_ms, note_ms)
+    select2(raw_click > ms_max_click + 0.5, free_ms, note_ms)
     with {
         ms_max_click = max_ms - min_ms;
         free_ms      = min_ms + raw_click;
         note_idx     = int(min(6.0, max(0.0, floor(raw_click - ms_max_click - 0.5))));
-        beats        = ba.if(note_idx < 0.5, 0.25,
-                       ba.if(note_idx < 1.5, 0.3333333,
-                       ba.if(note_idx < 2.5, 0.5,
-                       ba.if(note_idx < 3.5, 0.6666667,
-                       ba.if(note_idx < 4.5, 0.75,
-                       ba.if(note_idx < 5.5, 1.0, 1.5))))));
+        beats        = ba.selectn(7, note_idx, 0.25, 0.33333333, 0.5, 0.66666667, 0.75, 1.0, 1.5);
+        note_ms      = min(max_ms, (60000.0 / bpm) * beats);
+    };
+
+// Extended Time parameter (`[time_sync:min_ms..max_ms:1/32]`):
+//   - clicks `0 .. (max_ms - min_ms)`: direct milliseconds (`min_ms .. max_ms`)
+//   - clicks `(+1) .. (+8)`: 1/32, 1/16, 1/8T, 1/8, 1/4T, 1/8., 1/4, 1/4.
+zm_time_sync32_ms(raw_click, min_ms, max_ms, bpm) =
+    select2(raw_click > ms_max_click + 0.5, free_ms, note_ms)
+    with {
+        ms_max_click = max_ms - min_ms;
+        free_ms      = min_ms + raw_click;
+        note_idx     = int(min(7.0, max(0.0, floor(raw_click - ms_max_click - 0.5))));
+        beats        = ba.selectn(8, note_idx, 0.125, 0.25, 0.33333333, 0.5, 0.66666667, 0.75, 1.0, 1.5);
         note_ms      = min(max_ms, (60000.0 / bpm) * beats);
     };
 

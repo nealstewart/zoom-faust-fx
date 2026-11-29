@@ -78,7 +78,7 @@ spu_apf(d_half, g, x) = fi.allpass_comb(4096, d_half * 2.0, 0.0 - g, zm_sat16(x)
 // Standard Faust 2-wire recursive comb tanks (`~ (_, _)`):
 // Multiple `de.delay(4096, d, w_k)` taps reading from the same feedback wire `w_k`
 // automatically share a single 4096-sample SDRAM delay buffer per comb branch.
-spu_comb_l_step(w0, w1, lin, rin) = nw0, nw1, sumL
+spu_comb_l_step(lin, rin, w0, w1) = nw0, nw1, sumL
     with {
         c1FbL = de.delay(4096, dC1L   * 2.0, w0);
         c1T2L = de.delay(4096, dC1T2L * 2.0, w0);
@@ -95,7 +95,7 @@ spu_comb_l_step(w0, w1, lin, rin) = nw0, nw1, sumL
         sumL  = rawL - zm_ema(0.007, rawL);
     };
 
-spu_comb_r_step(w2, w3, rin, lin) = nw2, nw3, sumR
+spu_comb_r_step(rin, lin, w2, w3) = nw2, nw3, sumR
     with {
         c1FbR = de.delay(4096, dC1R   * 2.0, w2);
         c1T2R = de.delay(4096, dC1T2R * 2.0, w2);

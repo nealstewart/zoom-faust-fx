@@ -1,0 +1,86 @@
+{
+  "name": "RF5C Crush",
+  "filename": "XXRF5CRS",
+  "id": "07001290",
+  "version": "1.00",
+  "display": "RF5C CSH",
+  "badge": "RC",
+  "description": "Delayed Ricoh RF5C164 sign-magnitude phase-wrap bit-crusher for variable bit-crushed rhythmic accenting.",
+  "dspload": 14,
+  "kernel": "rf5ccrsh.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 112,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Mode",
+      "values": [
+        "DUAL",
+        "SYNC",
+        "MONO",
+        "WIDE"
+      ],
+      "default": 0,
+      "explanation": "Stereo delay-accent routing (Dual 1:0.75, Synced L/R, Mono, Wide Inverted)."
+    },
+    {
+      "name": "Time",
+      "max": 727,
+      "default": 300,
+      "explanation": "Accent delay time: 20..740 ms (clicks 0..720), then 1/16..1/4. synced to BPM.",
+      "bpm_sync": true,
+      "time_sync": {
+        "min_ms": 20,
+        "max_ms": 740,
+        "notes": [
+          "1/16",
+          "1/8T",
+          "1/8",
+          "1/4T",
+          "1/8.",
+          "1/4",
+          "1/4."
+        ]
+      }
+    },
+    {
+      "name": "Wrap",
+      "max": 100,
+      "default": 50,
+      "explanation": "Clock-offset phase-wrap / overflow glitch threshold (0..100)."
+    },
+    {
+      "name": "Bits",
+      "max": 100,
+      "default": 55,
+      "explanation": "Sign-magnitude PCM bit depth (0 = clean, 55 = 8-bit RF5C164, 100 = 4-bit crunch)."
+    },
+    {
+      "name": "ClkJit",
+      "max": 100,
+      "default": 25,
+      "explanation": "Random 200 Hz S&H clock jitter & delay-tap drift (0..100)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 62,
+      "explanation": "Sega CD analog output reconstruction LPF (0 = dark, 100 = bright)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 48,
+      "explanation": "Equal-power Dry/Wet accent blend (0..100)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output makeup trim (80 is unity at nominal MS-70CDR+ bus).",
+      "curve": "stock_vol"
+    }
+  ]
+}

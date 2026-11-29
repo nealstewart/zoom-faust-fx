@@ -6,12 +6,12 @@
   "display": "ANLG DRV",
   "badge": "AD",
   "description": "Analog-modeled op-amp slew distortion with diode clipping and passive low-pass filter.",
-  "dspload": 18.4,
+  "dspload": 21,
   "kernel": "anlgdrv.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 96,
+  "state_bytes": 104,
   "scaffold": "cleanroom",
   "params": [
     {

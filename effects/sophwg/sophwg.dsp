@@ -93,7 +93,7 @@ vox_hpf(x)  = fi.highpass(2, 95.0, x);
 env_fast(x) = an.amp_follower_ud(0.06, 0.0015, x);
 env_slow(x) = an.amp_follower_ud(0.0015, 0.0003, x);
 
-trig_penv_step(prev_env, x) = next_env
+trig_penv_step(x, prev_env) = next_env
     with {
         ef          = env_fast(x);
         es          = env_slow(x);
@@ -124,7 +124,7 @@ ks_exciter(x) = (body_exc * body_gain + crash_exc * crash_gain) * 0.70
     };
 
 // ---- 2. Unified Karplus-Strong + Comb Loop ----
-ks_comb_step(prev_sig, exc, d_smps) = exc + fb_sig
+ks_comb_step(exc, d_smps, prev_sig) = exc + fb_sig
     with {
         ks_tap   = de.fdelay3(1024, d_smps, prev_sig);
         comb_tap = de.fdelay1(1024, max(3.0, d_smps * comb_ratio), prev_sig);

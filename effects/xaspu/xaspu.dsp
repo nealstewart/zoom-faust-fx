@@ -64,7 +64,7 @@ spu_interp(h0, h1, h2, h3, t) = out_lin + lin_to_gauss * (gauss - out_lin)
     };
 
 // ---- 5. Real-Time Sony SPU 4-Bit XA ADPCM Voice State Machine (`~` 8-wire state) ----
-spu_voice_step(ph, p1, p2, env, h0, h1, h2, h3, r_step, x_in) =
+spu_voice_step(r_step, x_in, ph, p1, p2, env, h0, h1, h2, h3) =
     next_ph, next_p1, next_p2, next_env, next_h0, next_h1, next_h2, next_h3, interp_out
     with {
         ph_sum     = ph + r_step;

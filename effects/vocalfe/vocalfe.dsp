@@ -81,14 +81,14 @@ stage1_hpf(x) = fi.svf_hp(hpf_hz, 0.70710678, x);
 //   - Hysteresis: when closed (cnt <= 0), requires `env >= thresh_open` to open;
 //     once open/holding (cnt > 0), stays open at full 4800 count whenever `env >= thresh_close`,
 //     and counts down 4800 -> 0 during the 100 ms hold period before closing.
-gate_hold_step(cnt, env) =
+gate_hold_step(env, cnt) =
     ba.if(cnt > 0.0,
           ba.if(env >= thresh_close, 4800.0, max(0.0, cnt - 1.0)),
           ba.if(env >= thresh_open,  4800.0, 0.0));
 gate_hold_timer(env) = (gate_hold_step(env) ~ _);
 
 // Asymmetric gain smoother: ~1.5 ms open (k=0.0137928), ~100 ms close (k=0.0002083)
-gate_gain_step(g_prev, g_tgt) =
+gate_gain_step(g_tgt, g_prev) =
     g_prev + ba.if(g_tgt > g_prev, 0.0137928, 0.0002083) * (g_tgt - g_prev);
 gate_smoother(g_tgt) = (gate_gain_step(g_tgt) ~ _);
 

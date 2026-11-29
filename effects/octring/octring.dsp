@@ -44,7 +44,7 @@ dry_ring  = 1.0 - ring_knob;
 makeup    = (0.40 + 0.42 * (1.0 - fuzz_knob) * (1.0 - fuzz_knob)) * level_knob;
 
 // ---- 2. Starved-BJT Junction Temperature Follower (`~` state) ----
-temp_step(prev_temp, pwr) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
+temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
 junction_temp(pwr) = (temp_step(pwr) ~ _);
 
 // ---- 3. Full-Wave Rectifier Octave Stage (`|x| - DC`) ----
@@ -54,7 +54,7 @@ fullwave_oct(x) = x + oct_knob * (fi.highpass(1, 30.0, abs(x)) * 1.8 - x);
 velcro_clip(x, asym, pos_lim, neg_lim) =
     aa.clip(neg_lim, pos_lim, (x + asym * x * abs(x) + 0.05) * 1.45);
 
-velcro_cap_step(cap, p_in, t_in, asym_k, pos_lim, neg_lim) = next_cap, wet4
+velcro_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) = next_cap, wet4
     with {
         stp      = 0.25 * (t_in - p_in);
         b        = n_bias - cap;
@@ -71,7 +71,7 @@ coupled_velcro(x_mod, asym_k, pos_lim, neg_lim) =
     (velcro_cap_step(x_mod', x_mod, asym_k, pos_lim, neg_lim) ~ _) : !, _;
 
 // ---- 5. Dynamic Diode-Conductance ~5.5 kHz Fizz Tamer (`~` state) ----
-fizz_step(prev_y, x_dc, fk) = prev_y + fk * (x_dc - prev_y);
+fizz_step(x_dc, fk, prev_y) = prev_y + fk * (x_dc - prev_y);
 dyn_fizz_lpf(x_dc, fk) = (fizz_step(x_dc, fk) ~ _);
 
 // ---- Complete OctRing Channel ----

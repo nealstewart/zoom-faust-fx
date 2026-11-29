@@ -105,7 +105,7 @@ mod_r = (-0.65 * lfo_a + 0.35 * lfo_b) * mod_smps;
 // ---- 5. Stereo SDRAM Delay & Feedback Tank (2 x 32,768 floats = 262 KB <= 529 KB cap) ----
 // Single coupled L/R feedback loop so ECHO, PING (true L->R->L ping-pong),
 // TAPE (multi-head 0.667*T / 0.5*T), and DARK BBD modes share one stereo pair of delay lines.
-ps1_dly_step(wL, wR, xL, xR, sL, sR) = nwL, nwR, outL, outR
+ps1_dly_step(xL, xR, sL, sR, wL, wR) = nwL, nwR, outL, outR
     with {
         dL   = base_smps + mod_l;
         dR   = base_smps * r_time_mul + mod_r;
@@ -140,7 +140,7 @@ ps1_dly_step(wL, wR, xL, xR, sL, sR) = nwL, nwR, outL, outR
 // SPU 22.05 kHz half-rate input conditioning (~8.5 kHz LPF + 65 Hz HPF) on wet send
 spu_in_cond(x) = fi.lowpass(2, 8500.0, fi.highpass(1, 65.0, x));
 
-process(xL, xR) = (ps1_dly_step(xL, xR, sL, sR) ~ (_, _))
+process(xL, xR) = (ps1_dly_step(xL, xR, sL, sR) ~ (_, _)) : !, !, _, _
     with {
         sL = spu_in_cond(xL);
         sR = spu_in_cond(xR);

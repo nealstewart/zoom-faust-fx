@@ -80,7 +80,7 @@ dith      = white * 0.00017;
 
 // ---- 2. 20% Smoothstep Tukey Window & Dual-Tap Grain Phase Accumulator ----
 // Since p in [0, 1) and |dp| < 0.002, branchless/predicated wrap avoids sh_floorf().
-ph_step(p, dp) = ba.if(p_sum >= 1.0, p_sum - 1.0, ba.if(p_sum < 0.0, p_sum + 1.0, p_sum))
+ph_step(dp, p) = ba.if(p_sum >= 1.0, p_sum - 1.0, ba.if(p_sum < 0.0, p_sum + 1.0, p_sum))
     with {
         p_sum = p + dp;
     };
@@ -122,7 +122,7 @@ dac_trig = ba.if(dac_ph < 0.72562358, 1.0, 0.0);
 //   - 3 dual-tap pitch voices (6 `zm_fdelay1` reads total, lerp crossfade `tB + wA*(tA-tB)`)
 //   - Full stereo output via 0/7/14 ms Haas pre-delays, L/C/R pan spread, and stereo DAC
 //   - True-stereo dry pass-through (`inL * dry_k`, `inR * dry_k`)
-se50_tank(fb, inL, inR) = fb_next, outL, outR
+se50_tank(inL, inR, fb) = fb_next, outL, outR
     with {
         hp       = fi.highpass(1, 135.0, inL + zm_soft_clip(fb * fdbk_gain));
         aa_sig   = 0.50 * hp + 0.50 * (hp');
@@ -148,4 +148,4 @@ se50_tank(fb, inL, inR) = fb_next, outL, outR
         outR     = inR * dry_k + dacPostR;
     };
 
-process(xL, xR) = (se50_tank(xL, xR) ~ _);
+process(xL, xR) = (se50_tank(xL, xR) ~ _) : !, _, _;
