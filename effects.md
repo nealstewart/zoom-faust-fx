@@ -10,12 +10,12 @@ Effects dedicated purely to simulating vintage digital audio hardware artifacts�
 
 | Effect | Display (`Badge`) | ZD2 File (`ID`) | Knobs | Description |
 |---|---|---|---|---|
-| **[brrdsp](effects/brrdsp/brrdsp.dsp)** | `BRR DSP` (`BR`) | `XXBRRDSP` (`07001260`) | `Model`, `Filter`, `Rate`, `Gauss`, `BrrGrit`, `Drive`, `Level` | 16-bit era 4-bit BRR ADPCM codec (`F0–F3` predictors), 4-point Gaussian interpolator, 4–32 kHz voice clock, and 4 output models. |
+| **[brrdsp](effects/brrdsp/brrdsp.dsp)** | `BRR DSP` (`BR`) | `XXBRRDSP` (`07001260`) | `Model`, `Filter`, `Rate`, `Gauss`, `BrrGrit`, `Drive`, `Level` | **Super Nintendo (SNES)** Sony S-DSP 4-bit BRR ADPCM codec (`F0–F3` predictors), 4-point Gaussian interpolator, 4–32 kHz voice clock, and 4 output models. |
 | **[cdskip](effects/cdskip/cdskip.dsp)** | `CD SKIP` (`CD`) | `XXCDSKIP` (`070011e0`) | `Slice`, `Skip`, `Error`, `RndMd`, `Click`, `Width`, `LPF`, `Level`, `Mix` | Scratched-CD / failing Discman tracking-skip & CIRC read-error burst looper (`UNLATCH` = retro grab, `LATCH` = auto transient) with laser-hunt, stereo desync, and clean Butterworth LPF. |
-| **[rf5ccrsh](effects/rf5ccrsh/rf5ccrsh.dsp)** | `RF5C CSH` (`RC`) | `XXRF5CRS` (`07001290`) | `Mode`, `Time`, `Wrap`, `Bits`, `ClkJit`, `Tone`, `Mix`, `Level` | Delayed Ricoh RF5C164 sign-magnitude phase-wrap bit-crusher for variable bit-crushed rhythmic accenting. |
-| **[rf5cfx](effects/rf5cfx/rf5cfx.dsp)** | `RF5C FX` (`RF`) | `XXRF5CFX` (`07001240`) | `Model`, `Rate`, `Bits`, `ClkJit`, `Tone`, `Drive`, `Level` | Ricoh RF5C164 8-bit sign-magnitude PCM lo-fi processor with 4–32.55 kHz clock, random S&H clock jitter, and 4 output stages. |
-| **[xaspu](effects/xaspu/xaspu.dsp)** | `XA SPU` (`XA`) | `XXXASPU` (`070011a0`) | `Rate`, `ADPCM`, `Pred`, `Gauss`, `Width`, `Level` | 32-bit era 4-bit XA ADPCM codec and 4-point Gaussian DAC interpolator lo-fi processor. |
-| **[ym2612](effects/ym2612/ym2612.dsp)** | `YM2612` (`YM`) | `XXYM2612` (`07001210`) | `Model`, `Rate`, `Bits`, `Ladder`, `DMAJit`, `Drive`, `Level` | 16-bit FM-era YM2612 9-bit ladder DAC, Z80 PCM rate/jitter, and analog output stage emulator. |
+| **[rf5ccrsh](effects/rf5ccrsh/rf5ccrsh.dsp)** | `RF5C CSH` (`RC`) | `XXRF5CRS` (`07001290`) | `Mode`, `Time`, `Wrap`, `Bits`, `ClkJit`, `Tone`, `Mix`, `Level` | **Sega CD / Mega-CD** delayed Ricoh RF5C164 sign-magnitude phase-wrap bit-crusher for variable bit-crushed rhythmic accenting. |
+| **[rf5cfx](effects/rf5cfx/rf5cfx.dsp)** | `RF5C FX` (`RF`) | `XXRF5CFX` (`07001240`) | `Model`, `Rate`, `Bits`, `ClkJit`, `Tone`, `Drive`, `Level` | **Sega CD / Mega-CD** Ricoh RF5C164 8-bit sign-magnitude PCM lo-fi processor with 4–32.55 kHz clock, random S&H clock jitter, and 4 output stages. |
+| **[xaspu](effects/xaspu/xaspu.dsp)** | `XA SPU` (`XA`) | `XXXASPU` (`070011a0`) | `Rate`, `ADPCM`, `Pred`, `Gauss`, `Width`, `Level` | **Sony PlayStation 1 (PS1)** CXD2922Q SPU 4-bit XA ADPCM codec and 4-point Gaussian DAC interpolator lo-fi processor. |
+| **[ym2612](effects/ym2612/ym2612.dsp)** | `YM2612` (`YM`) | `XXYM2612` (`07001210`) | `Model`, `Rate`, `Bits`, `Ladder`, `DMAJit`, `Drive`, `Level` | **Sega Genesis / Mega Drive** YM2612 9-bit ladder DAC, Z80 PCM rate/jitter, and analog output stage emulator. |
 
 ---
 
@@ -47,7 +47,7 @@ Effects dedicated purely to simulating vintage digital audio hardware artifacts�
 |---|---|---|---|---|
 | **[rackptch](effects/rackptch/rackptch.dsp)** | `RACK PTC` (`RP`) | `XXRCKPTC` (`07001110`) | `V1 St`, `V1 Lv`, `V2 St`, `V2 Lv`, `V3 St`, `V3 Lv`, `Dry`, `Fdbk`, `Sprd` | 3-voice dual-tap stereo micro-pitch shifter with 32 kHz / 12-bit rack DAC character and feedback. |
 | **[tzflng](effects/tzflng/tzflng.dsp)** | `TZ FLNG` (`TZ`) | `XXTZFLNG` (`07001190`) | `ManMs`, `Env`, `Drift`, `Fdbk`, `Depth`, `Wide` | Through-zero stereo vocal & tape flanger with external SDRAM delay lines and all-pass feedback dispersion. |
-| **[xachr](effects/xachr/xachr.dsp)** | `XA CHR` (`XA`) | `XXXACHR` (`07001200`) | `Mode`, `Rate`, `Depth`, `Delay`, `Tone`, `Mix`, `Level` | 22.05 kHz 3-voice stereo modulation chorus (`DUAL`, `TRIO`, `NEGV`) with 16-bit saturation and warm low-pass rolloff. |
+| **[xachr](effects/xachr/xachr.dsp)** | `XA CHR` (`XA`) | `XXXACHR` (`07001200`) | `Mode`, `Rate`, `Depth`, `Delay`, `Tone`, `Mix`, `Level` | **Sony PlayStation 1 (PS1)** 22.05 kHz 3-voice stereo modulation chorus (`DUAL`, `TRIO`, `NEGV`) with 16-bit saturation and warm low-pass rolloff. |
 
 ---
 
@@ -55,11 +55,11 @@ Effects dedicated purely to simulating vintage digital audio hardware artifacts�
 
 | Effect | Display (`Badge`) | ZD2 File (`ID`) | Knobs | Description |
 |---|---|---|---|---|
-| **[firecho](effects/firecho/firecho.dsp)** | `FIR ECHO` (`FE`) | `XXFIRECH` (`07001250`) | `FIR`, `Time`, `Fdbk`, `SatWrap`, `Mix`, `Level` | 32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (`RAW`, `WARM`, `METAL`, `CAVE`), beat-sync, and 16-bit sat/wrap. |
-| **[rf5cdly](effects/rf5cdly/rf5cdly.dsp)** | `RF5C DLY` (`RF`) | `XXRF5CDL` (`07001230`) | `Mode`, `Time`, `Fdbk`, `Rate`, `Bits`, `ClkJit`, `Tone`, `Mix` | Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4–32.55 kHz clock and random S&H clock jitter. |
+| **[firecho](effects/firecho/firecho.dsp)** | `FIR ECHO` (`FE`) | `XXFIRECH` (`07001250`) | `FIR`, `Time`, `Fdbk`, `SatWrap`, `Mix`, `Level` | **Super Nintendo (SNES)** Sony S-DSP 32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (`RAW`, `WARM`, `METAL`, `CAVE`), beat-sync, and 16-bit sat/wrap. |
+| **[rf5cdly](effects/rf5cdly/rf5cdly.dsp)** | `RF5C DLY` (`RF`) | `XXRF5CDL` (`07001230`) | `Mode`, `Time`, `Fdbk`, `Rate`, `Bits`, `ClkJit`, `Tone`, `Mix` | **Sega CD / Mega-CD** Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4–32.55 kHz clock and random S&H clock jitter. |
 | **[stutrtch](effects/stutrtch/stutrtch.dsp)** | `STUT RTCH` (`SR`) | `XXSTUTRT` (`070011d0`) | `Slice`, `Ratch`, `RndMd`, `SRR`, `BRR`, `LPF`, `HPF`, `Level`, `Mix` | 3s SDRAM stutter & random ratchet looper (`UNLATCH` = retro grab, `LATCH` = auto transient) with random SRR/BRR, driven analog LPF, and clean HPF. |
 | **[wtdelay](effects/wtdelay/wtdelay.dsp)** | `WT DELAY` (`WT`) | `XXWTDLY` (`07001270`) | `Rate`, `Pitch`, `Time`, `Depth`, `Mode`, `Decay`, `Tone`, `Mix`, `Level` | Live wavetable-capture stereo delay with gated 64-frame FIFO, ZOH playback, BPM-synced delayed echo trails, and dry/wet mix. |
-| **[xadly](effects/xadly/xadly.dsp)** | `XA DLY` (`XA`) | `XXXADLY` (`070011f0`) | `Mode`, `Time`, `Fdbk`, `Tone`, `Mod`, `Grit`, `Mix`, `Level` | 22.05 kHz half-rate / BBD hybrid stereo echo with 4 modes (`ECHO`, `PING`, `TAPE`, `DARK`) and beat-synced subdivisions. |
+| **[xadly](effects/xadly/xadly.dsp)** | `XA DLY` (`XA`) | `XXXADLY` (`070011f0`) | `Mode`, `Time`, `Fdbk`, `Tone`, `Mod`, `Grit`, `Mix`, `Level` | **Sony PlayStation 1 (PS1)** 22.05 kHz half-rate SPU / BBD hybrid stereo echo with 4 modes (`ECHO`, `PING`, `TAPE`, `DARK`) and beat-synced subdivisions. |
 
 ---
 
@@ -68,8 +68,8 @@ Effects dedicated purely to simulating vintage digital audio hardware artifacts�
 | Effect | Display (`Badge`) | ZD2 File (`ID`) | Knobs | Description |
 |---|---|---|---|---|
 | **[luxhall](effects/luxhall/luxhall.dsp)** | `LUX HALL` (`LX`) | `XXLUXRVB` (`070012a0`) | `Decay`, `PreD`, `Damp`, `Mix`, `Size`, `Mod`, `Freeze`, `Level` | Full-SDRAM 8x8 modulated Hadamard FDN hall reverb with 8-stage diffusion, 370 ms pre-delay, and infinite freeze. |
-| **[scsprvb](effects/scsprvb/scsprvb.dsp)** | `SCSP RVB` (`SC`) | `XXSCSPRV` (`07001220`) | `Mode`, `Decay`, `PreD`, `Damp`, `Pack`, `Mix`, `Level` | YMF292 SCSP 44.1 kHz programmable DSP reverb with `PACK`/`UNPACK` floating-point delay RAM compression, Hadamard FDN tank, and 5 presets. |
-| **[xarvb](effects/xarvb/xarvb.dsp)** | `XA RVB` (`XA`) | `XXXARVB` (`070011b0`) | `Mode`, `Decay`, `PreD`, `Damp`, `Early`, `Mix`, `Level` | 22.05 kHz half-rate 16-bit hardware reverb with 5 space presets (`ROOM`, `STDO`, `HALL`, `SPCE`, `PIPE`) and momentary footswitch. |
+| **[scsprvb](effects/scsprvb/scsprvb.dsp)** | `SCSP RVB` (`SC`) | `XXSCSPRV` (`07001220`) | `Mode`, `Decay`, `PreD`, `Damp`, `Pack`, `Mix`, `Level` | **Sega Saturn** Yamaha YMF292 SCSP 44.1 kHz programmable DSP reverb with `PACK`/`UNPACK` floating-point delay RAM compression, Hadamard FDN tank, and 5 presets. |
+| **[xarvb](effects/xarvb/xarvb.dsp)** | `XA RVB` (`XA`) | `XXXARVB` (`070011b0`) | `Mode`, `Decay`, `PreD`, `Damp`, `Early`, `Mix`, `Level` | **Sony PlayStation 1 (PS1)** CXD2922Q SPU 22.05 kHz half-rate 16-bit hardware reverb with 5 space presets (`ROOM`, `STDO`, `HALL`, `SPCE`, `PIPE`) and momentary footswitch. |
 
 ---
 
