@@ -11,7 +11,7 @@
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 168,
+  "state_bytes": 104,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -76,6 +76,12 @@
       "explanation": "Sega CD analog output low-pass filter (0 = dark, 100 = bright)."
     },
     {
+      "name": "Attack",
+      "max": 100,
+      "default": 0,
+      "explanation": "BBD-style transient softening on echo repeats (0 = crisp digital attack, 100 = soft compander clamp & smear)."
+    },
+    {
       "name": "Mix",
       "max": 100,
       "default": 42,
@@ -94,5 +100,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "466e80ee49668d9fef7f0961bb2291540861d9ab4d93fd1b72a4233b6ebd068d"
+  "source_sha256": "943fca738221a271cca99f20949cd8420d2d47a400b90b20e67d6d5240534ee8"
 }

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import benchmark, c_format, faust_bridge, safety
+from . import benchmark, c_format, faust_bridge, find_ti_cgt_dir, safety
 from .source_hash import compute_source_hash
 from .input_loader import BuildSpec, _deep_merge_manifest
 
@@ -53,6 +53,10 @@ def _run_zd2_make_effect(
     """Invoke stomphacks tools/zd2_make_effect.py with zoom_faust_fx.pixel_icons."""
     env = dict(os.environ)
     env["STOMPHACKS_DIR"] = str(stomphacks_dir)
+    if not env.get("ZOOM_TI_CGT"):
+        ti_cgt = find_ti_cgt_dir(stomphacks_dir)
+        if ti_cgt is not None:
+            env["ZOOM_TI_CGT"] = str(ti_cgt)
     pkg_root = Path(__file__).resolve().parent.parent
     existing_pp = env.get("PYTHONPATH", "")
     env["PYTHONPATH"] = str(pkg_root) + (os.pathsep + existing_pp if existing_pp else "")

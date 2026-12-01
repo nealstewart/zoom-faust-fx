@@ -52,6 +52,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_inst.add_argument("--dry-run", action="store_true", help="Run pre-flight checks without touching pedal")
     p_inst.add_argument("--free-margin-kb", type=int, default=None, help="Override free space margin (KB)")
 
+    # studio
+    p_studio = sub.add_parser("studio", help="Launch the interactive Zoom Faust FX Studio web IDE & server")
+    p_studio.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    p_studio.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
+    p_studio.add_argument("--open", action="store_true", help="Open Studio in the default browser")
+
     return ap
 
 
@@ -162,6 +168,23 @@ def main(argv: list[str] | None = None) -> int:
             cmd.append("--dry-run")
         proc = subprocess.run(cmd)
         return proc.returncode
+
+    if args.command == "studio":
+        import threading
+        import time
+        import webbrowser
+        import uvicorn
+
+        url = f"http://{args.host}:{args.port}/studio.html"
+        print(f"\nZoom Faust FX Studio running at {url}")
+        print("Press Ctrl+C to stop.\n")
+        if args.open:
+            def _open_browser() -> None:
+                time.sleep(0.8)
+                webbrowser.open(url)
+            threading.Thread(target=_open_browser, daemon=True).start()
+        uvicorn.run("zoom_faust_fx.server.app:app", host=args.host, port=args.port, reload=False)
+        return 0
 
     return 2
 

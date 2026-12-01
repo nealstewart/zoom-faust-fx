@@ -1,0 +1,95 @@
+{
+  "name": "GrainDelay",
+  "filename": "XXGRNDLY",
+  "id": "070012b0",
+  "version": "1.00",
+  "display": "GRAINDLY",
+  "badge": "GD",
+  "description": "Stereo 4-voice granular delay: 1.48 s shared SDRAM buffer, stepped pitch / reverse grains, spray clouds, and toned DC-safe regenerative feedback.",
+  "dspload": 30,
+  "kernel": "graindly.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 152,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Time",
+      "max": 100,
+      "default": 35,
+      "explanation": "Base delay offset into the stereo history buffer (0..100 = 0..1.2 s)."
+    },
+    {
+      "name": "Size",
+      "max": 225,
+      "default": 65,
+      "explanation": "Grain window duration (25..250 ms)."
+    },
+    {
+      "name": "Pitch",
+      "values": [
+        "-12",
+        "-7",
+        "-5",
+        "0",
+        "+5",
+        "+7",
+        "+12",
+        "REV"
+      ],
+      "default": 3,
+      "explanation": "Grain pitch in semitones, or REV for reversed (-1.0x) grains."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 40,
+      "explanation": "Equal-power Dry/Wet blend (0 = dry, 50 = balanced, 100 = 100% wet)."
+    },
+    {
+      "name": "Spray",
+      "max": 100,
+      "default": 20,
+      "explanation": "Randomizes each grain's read offset around Time for cloud / scatter textures (0..100)."
+    },
+    {
+      "name": "Fdbk",
+      "max": 95,
+      "default": 35,
+      "explanation": "Regenerative grain feedback into the delay buffer (0..95)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 60,
+      "explanation": "Feedback damping (0 = dark warm repeats, 100 = bright)."
+    },
+    {
+      "name": "Attack",
+      "max": 100,
+      "default": 0,
+      "explanation": "BBD-style transient softening on grain repeats (0 = crisp digital attack, 100 = soft compander clamp & smear)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "source_sha256": "d8a340f2c87448e3c48eefe7874ee2ac05669b2fdc31aa9cee4aaf41576041f5"
+}

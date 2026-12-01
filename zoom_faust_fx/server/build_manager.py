@@ -28,11 +28,14 @@ class BuildJob:
     installable: bool = False
     report_summary: str = ""
     report_text: str = ""
+    audio_dis_text: str = ""
+    kernel_c_text: str = ""
     dspload: float | None = None
     zd2_path: Path | None = None
     zic_path: Path | None = None
     report_path: Path | None = None
     manifest_path: Path | None = None
+    audio_dis_path: Path | None = None
     safety_checks: list[str] = field(default_factory=list)
     safety_errors: list[str] = field(default_factory=list)
     error: str | None = None
@@ -42,7 +45,7 @@ class BuildJob:
 
     def to_dict(self) -> dict[str, Any]:
         artifacts: list[str] = []
-        for p in (self.zd2_path, self.zic_path, self.report_path, self.manifest_path):
+        for p in (self.zd2_path, self.zic_path, self.report_path, self.manifest_path, self.audio_dis_path):
             if p is not None and p.is_file():
                 artifacts.append(p.name)
         return {
@@ -53,6 +56,8 @@ class BuildJob:
             "installable": self.installable,
             "report_summary": self.report_summary,
             "report_text": self.report_text,
+            "audio_dis_text": self.audio_dis_text,
+            "kernel_c_text": self.kernel_c_text,
             "dspload": self.dspload,
             "zd2_filename": self.zd2_path.name if self.zd2_path and self.zd2_path.is_file() else None,
             "zic_filename": self.zic_path.name if self.zic_path and self.zic_path.is_file() else None,
@@ -148,7 +153,7 @@ class BuildManager:
         safe_name = Path(filename).name
         if safe_name != filename or safe_name in ("", ".", ".."):
             return None
-        for p in (job.zd2_path, job.zic_path, job.report_path, job.manifest_path):
+        for p in (job.zd2_path, job.zic_path, job.report_path, job.manifest_path, job.audio_dis_path):
             if p is not None and p.name == safe_name and p.is_file():
                 return p
         return None
@@ -261,11 +266,29 @@ class BuildManager:
             job.zic_path = result.zic_path
             job.report_path = result.report_path
             job.manifest_path = result.manifest_path
+            job.audio_dis_path = result.audio_dis_path
             job.dspload = result.dspload
             job.report_passed = result.report_passed
             job.report_summary = result.report_summary
             if result.report_path and result.report_path.is_file():
                 job.report_text = result.report_path.read_text(encoding="utf-8", errors="replace")
+            if result.audio_dis_path and result.audio_dis_path.is_file():
+                job.audio_dis_text = result.audio_dis_path.read_text(encoding="utf-8", errors="replace")
+            else:
+                dis_cands = sorted(result.build_dir.glob("*.audio.dis"))
+                if dis_cands:
+                    job.audio_dis_path = dis_cands[0]
+                    job.audio_dis_text = dis_cands[0].read_text(encoding="utf-8", errors="replace")
+            if result.manifest_path and result.manifest_path.is_file():
+                try:
+                    mdata = json.loads(result.manifest_path.read_text(encoding="utf-8-sig"))
+                    kname = mdata.get("kernel")
+                    if kname:
+                        kpath = result.manifest_path.parent / kname
+                        if kpath.is_file():
+                            job.kernel_c_text = kpath.read_text(encoding="utf-8", errors="replace")
+                except Exception:
+                    pass
 
             # Hard gate: both REPORT.md and offline safety.check_zd2 must pass.
             if result.report_passed and result.zd2_path and result.zd2_path.is_file():
@@ -303,6 +326,10 @@ class BuildManager:
         return job
 
     def check_capabilities(self) -> dict[str, Any]:
+        import shutil
+        from .midi_relay import list_midi_ports
+        from .preview_engine import _get_build_wasm_mod
+
         sh_dir: Path | None = None
         ti_cgt: Path | None = None
         try:
@@ -310,10 +337,31 @@ class BuildManager:
             ti_cgt = find_ti_cgt_dir(sh_dir)
         except FileNotFoundError:
             pass
+
+        faust_exe = shutil.which(os.environ.get("FAUST_BIN", "faust"))
+        if not faust_exe:
+            win_default = Path(r"C:\Program Files\Faust\bin\faust.exe")
+            if win_default.is_file():
+                faust_exe = str(win_default)
+
+        zig_exe: str | None = None
+        try:
+            zig_exe = str(_get_build_wasm_mod().find_zig_exe())
+        except Exception:
+            zig_exe = None
+
+        midi_ports = list_midi_ports()
+
         return {
-            "profile": os.environ.get("STOMPHACKS_PROFILE", "podman"),
+            "profile": os.environ.get("STOMPHACKS_PROFILE", "local"),
             "stomphacks_dir": str(sh_dir) if sh_dir else None,
+            "faust_available": faust_exe is not None,
+            "faust_path": faust_exe,
+            "zig_available": zig_exe is not None,
+            "zig_path": zig_exe,
             "ti_cgt_available": ti_cgt is not None,
             "ti_cgt_dir": str(ti_cgt) if ti_cgt else None,
             "linux_midi_available": os.environ.get("STOMPHACKS_DIRECT_MIDI") == "1",
+            "direct_midi_available": midi_ports["available"],
+            "midi_ports": midi_ports,
         }

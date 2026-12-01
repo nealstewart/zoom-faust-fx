@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import preview_engine, project_store
 from .build_manager import BuildManager
 from .midi_relay import (
     ChecklistAck,
@@ -23,7 +24,24 @@ from .midi_relay import (
     RescueLockError,
     SafetyGateError,
     WebMidiTransport,
+    list_midi_ports,
 )
+
+
+class PreviewWasmRequest(BaseModel):
+    dsp_code: str
+    manifest: dict[str, Any] | None = None
+    name: str = "custom_fx"
+
+
+class SaveEffectRequest(BaseModel):
+    dsp_code: str
+    manifest: dict[str, Any] | None = None
+    icon_bitmap: list[list[int]] | None = None
+
+
+class TransportModeRequest(BaseModel):
+    mode: str = Field(..., pattern="^(auto|direct|webmidi)$")
 
 
 class BuildRequest(BaseModel):
@@ -149,6 +167,69 @@ def create_app(
             "forbidden_directives": list(FORBIDDEN_DIRECTIVES),
             "unsupported_ui_elements": list(UNSUPPORTED_UI_ELEMENTS),
         }
+
+    @app.get("/api/effects")
+    async def api_list_effects() -> dict[str, Any]:
+        return {"effects": project_store.list_effects()}
+
+    @app.get("/api/effects/{slug}")
+    async def api_load_effect(slug: str) -> dict[str, Any]:
+        try:
+            return project_store.load_effect(slug)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/effects/{slug}/save")
+    async def api_save_effect(slug: str, req: SaveEffectRequest) -> dict[str, Any]:
+        try:
+            return project_store.save_effect(
+                slug,
+                dsp_code=req.dsp_code,
+                manifest=req.manifest,
+                icon_bitmap=req.icon_bitmap,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/templates")
+    async def api_list_templates() -> dict[str, Any]:
+        return {"templates": project_store.list_templates()}
+
+    @app.get("/api/samples")
+    async def api_list_samples() -> dict[str, Any]:
+        return {"samples": project_store.list_samples()}
+
+    @app.post("/api/preview/wasm")
+    async def api_preview_wasm(req: PreviewWasmRequest) -> dict[str, Any]:
+        return await asyncio.to_thread(
+            preview_engine.compile_preview_wasm,
+            req.dsp_code,
+            manifest_override=req.manifest,
+            name=req.name,
+        )
+
+    @app.post("/api/debug/test")
+    async def api_debug_test(req: PreviewWasmRequest) -> dict[str, Any]:
+        return await asyncio.to_thread(
+            preview_engine.run_kernel_test_suite,
+            req.dsp_code,
+            manifest_override=req.manifest,
+            name=req.name,
+        )
+
+    @app.get("/api/pedal/ports")
+    async def api_pedal_ports() -> dict[str, Any]:
+        return list_midi_ports()
+
+    @app.post("/api/pedal/transport")
+    async def api_pedal_transport(req: TransportModeRequest) -> dict[str, Any]:
+        try:
+            mode = pm.set_transport_mode(req.mode)
+            return {"transport_mode": mode, "pedal": pm.status_dict()}
+        except Exception as exc:
+            _raise_pedal_http(exc)
 
     @app.post("/api/build")
     async def api_build(req: BuildRequest) -> dict[str, Any]:
@@ -377,6 +458,10 @@ def create_app(
             if pm._active_webmidi is transport:
                 pm.set_webmidi_transport(None)
             transport.close()
+
+    resolved_samples = Path(__file__).resolve().parent.parent.parent / "samples"
+    if os.environ.get("SERVE_STATIC", "1") != "0" and resolved_samples.is_dir():
+        app.mount("/samples", StaticFiles(directory=str(resolved_samples)), name="samples")
 
     resolved_web = web_dir or (Path(__file__).resolve().parent.parent.parent / "web")
     if os.environ.get("SERVE_STATIC", "1") != "0" and resolved_web.is_dir():

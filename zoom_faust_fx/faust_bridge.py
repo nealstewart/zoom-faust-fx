@@ -137,10 +137,18 @@ def compile_dsp_to_kernel(
             exp_path = Path(exp_tf.name)
         try:
             exp_cmd = [faust_exe, "-e", "-o", str(exp_path), *inc_args, str(cli_dsp_path)]
-            subprocess.run(exp_cmd, capture_output=True, text=True, check=True)
+            try:
+                subprocess.run(exp_cmd, capture_output=True, text=True, check=True)
+            except subprocess.CalledProcessError as exc:
+                detail = (exc.stderr or exc.stdout or str(exc)).strip()
+                raise RuntimeError(detail) from exc
             validate_expanded_faust(exp_path.read_text(encoding="utf-8"))
             cmd = [faust_exe, "-lang", "c", "-cn", "mydsp", *inc_args, str(cli_dsp_path)]
-            res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+            try:
+                res = subprocess.run(cmd, capture_output=True, text=True, check=True)
+            except subprocess.CalledProcessError as exc:
+                detail = (exc.stderr or exc.stdout or str(exc)).strip()
+                raise RuntimeError(detail) from exc
         finally:
             cli_dsp_path.unlink(missing_ok=True)
             exp_path.unlink(missing_ok=True)

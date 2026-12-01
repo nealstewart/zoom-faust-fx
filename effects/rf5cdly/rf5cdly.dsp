@@ -26,7 +26,7 @@ declare zd2_footswitch "true";
 import("stdfaust.lib");
 import("zoom.lib");
 
-// ---- 8 Knobs + Trailing Footswitch Toggle ----
+// ---- 9 Knobs + Trailing Footswitch Toggle ----
 mode_sel    = hslider("Mode[1][values:PING|DUAL|MONO|WIDE][tooltip:RF5C164 stereo echo routing (Ping-Pong, Dual 1:0.75, Mono, Wide Inverted).]", 0, 0, 3, 1);
 time_click  = hslider("Time[2][time_sync:20..740][tooltip:Delay time: 20..740 ms (clicks 0..720), then 1/16..1/4. synced to pedal BPM.]", 300, 0, 727, 1);
 fdbk_knob   = hslider("Fdbk[3][tooltip:Echo feedback repeats (0..95).]", 52, 0, 95, 1) * 0.01 : si.smoo;
@@ -34,7 +34,8 @@ rate_khz    = hslider("Rate[4][unit:kHz][tooltip:Ricoh RF5C164 PCM clock rate (4
 bits_knob   = hslider("Bits[5][tooltip:8-bit sign-magnitude PCM grit (0 = clean 16-bit CD-DA, 55 = authentic 8-bit RF5C164, 100 = crunchy 5-bit).]", 55, 0, 100, 1) * 0.01 : si.smoo;
 clkjit_knob = hslider("ClkJit[6][tooltip:Random S&H RF5C164 clock jitter & delay-tap drift (0 = crystal-locked, 100 = unstable clock).]", 20, 0, 100, 1) * 0.01 : si.smoo;
 tone_knob   = hslider("Tone[7][tooltip:Sega CD analog output low-pass filter (0 = dark, 100 = bright).]", 62, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob    = hslider("Mix[8][tooltip:Dry/Wet delay mix (0..100).]", 42, 0, 100, 1) * 0.01 : si.smoo;
+attack_knob = hslider("Attack[8][tooltip:BBD-style transient softening on echo repeats (0 = crisp digital attack, 100 = soft compander clamp & smear).]", 0, 0, 100, 1) * 0.01;
+mix_knob    = hslider("Mix[9][tooltip:Dry/Wet delay mix (0..100).]", 42, 0, 100, 1) * 0.01 : si.smoo;
 
 // ---- 1. Block-Rate Parameters ----
 time_ms = zm_time_sync_ms(time_click, 20.0, 740.0, zm_bpm);
@@ -75,10 +76,17 @@ sh_rand  = zm_lf_sh(200.0);
 clk_step = aa.clip(0.068, 0.73814, clk_step_base * (1.0 + jit_depth * sh_rand));
 tap_jit  = zm_ema(0.015, sh_rand) * tap_jit_amt;
 
+// Mode flags (parenthesized for Faust `&` precedence!)
+is_ping = (mode_sel < 0.5);
+is_dual = (mode_sel > 0.5) & (mode_sel < 1.5);
+is_mono = (mode_sel > 1.5) & (mode_sel < 2.5);
+is_wide = (mode_sel > 2.5);
+
 // Delay tap positions with subtle RF5C164 clock-drift modulation
+// (MONO locks R to L so repeats stay truly centered even with ClkJit > 0)
 d_l = aa.clip(44.0, 32600.0, d_base + tap_jit);
 d_r = aa.clip(44.0, 32600.0,
-    ba.if(mode_sel > 0.5 & mode_sel < 1.5, d_base * 0.75, d_base) - tap_jit);
+    ba.if(is_dual, d_base * 0.75, d_base) + ba.if(is_mono, tap_jit, 0.0 - tap_jit));
 
 // Fractional-clock ZOH sample-and-hold driven by jittered RF5C164 phase increment
 // Feedback state (ph, hold) is LAST so `(rf5c_sh_step(x) ~ (_, _))` binds `~ (_, _)` to (ph, hold).
@@ -99,9 +107,6 @@ rf5c_sh(x) = (rf5c_sh_step(x) ~ (_, _)) : !, !, _;
 // Mode 3 (WIDE): cross-fed inverted-polarity stereo echo
 dry_g   = sqrt(max(0.0, 1.0 - mix_knob));
 wet_g   = sqrt(max(0.0, mix_knob));
-is_ping = (mode_sel < 0.5);
-is_mono = (mode_sel > 1.5) & (mode_sel < 2.5);
-is_wide = (mode_sel > 2.5);
 
 // Single unified stereo tank: feedback state (wL, wR) is LAST so `(segacd_step(xL, xR) ~ (_, _))`
 // routes `nwL, nwR` back into `wL, wR` (feeding the 32,768-sample delay lines!).
@@ -130,11 +135,14 @@ segacd_step(inL, inR, wL, wR) = nwL, nwR, wetL, wetR
         nwR = zm_sat16(injR + fb * fbR);
 
         wetL = fltL;
-        wetR = ba.if(is_wide, 0.0 - fltR, fltR);
+        wetR = ba.if(is_mono, fltL, ba.if(is_wide, 0.0 - fltR, fltR));
     };
 
-process(xL, xR) = (segacd_step(xL, xR) ~ (_, _)) : !, !, mixL, mixR
+process(xL, xR) = (segacd_step(inL, inR) ~ (_, _)) : !, !, mixL, mixR
     with {
+        in_att   = zm_bbd_attack_st(attack_knob, xL, xR);
+        inL      = in_att : _, !;
+        inR      = in_att : !, _;
         mixL(wL) = xL * dry_g + wL * wet_g;
         mixR(wR) = xR * dry_g + wR * wet_g;
     };

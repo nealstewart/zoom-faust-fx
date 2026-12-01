@@ -31,15 +31,16 @@ declare zd2_footswitch "true";
 import("stdfaust.lib");
 import("zoom.lib");
 
-// ---- 8 Knobs + Trailing Footswitch Toggle ----
-mode_sel   = hslider("Mode[1][values:ECHO|PING|TAPE|DARK][tooltip:Echo topology (ECHO = PS1 stereo, PING = ping-pong, TAPE = multi-head space echo, DARK = deep BBD dub).]", 0, 0, 3, 1);
-time_click = hslider("Time[2][time_sync:20..700][tooltip:Delay time: 20..700 ms (clicks 0..680), then 1/16..1/4. synced to pedal BPM.]", 300, 0, 687, 1);
-fdbk_knob  = hslider("Fdbk[3][tooltip:Repeat feedback (0..95%; saturates safely into warm self-oscillation near max).]", 52, 0, 95, 1) * 0.01 : si.smoo;
-tone_knob  = hslider("Tone[4][tooltip:SPU vIIR / BBD clock darkening on repeats (0 = bright 8.5 kHz SPU, 100 = dark 1.2 kHz BBD).]", 48, 0, 100, 1) * 0.01 : si.smoo;
-mod_knob   = hslider("Mod[5][tooltip:BBD clock warble / chorus modulation depth on repeats (0..100%).]", 25, 0, 100, 1) * 0.01 : si.smoo;
-grit_knob  = hslider("Grit[6][tooltip:PS1 SPU 16-bit RAM saturation and progressive lo-fi repeat grit (0..100%).]", 35, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob   = hslider("Mix[7][tooltip:Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 45, 0, 100, 1) * 0.01 : si.smoo;
-level_knob = hslider("Level[8][curve:stock_vol][tooltip:Master output level (80 is unity).]", 80, 0, 100, 1) : si.smoo;
+// ---- 9 Knobs + Trailing Footswitch Toggle ----
+mode_sel    = hslider("Mode[1][values:ECHO|PING|TAPE|DARK][tooltip:Echo topology (ECHO = PS1 stereo, PING = ping-pong, TAPE = multi-head space echo, DARK = deep BBD dub).]", 0, 0, 3, 1);
+time_click  = hslider("Time[2][time_sync:20..700][tooltip:Delay time: 20..700 ms (clicks 0..680), then 1/16..1/4. synced to pedal BPM.]", 300, 0, 687, 1);
+fdbk_knob   = hslider("Fdbk[3][tooltip:Repeat feedback (0..95%; saturates safely into warm self-oscillation near max).]", 52, 0, 95, 1) * 0.01 : si.smoo;
+tone_knob   = hslider("Tone[4][tooltip:SPU vIIR / BBD clock darkening on repeats (0 = bright 8.5 kHz SPU, 100 = dark 1.2 kHz BBD).]", 48, 0, 100, 1) * 0.01 : si.smoo;
+mod_knob    = hslider("Mod[5][tooltip:BBD clock warble / chorus modulation depth on repeats (0..100%).]", 25, 0, 100, 1) * 0.01 : si.smoo;
+grit_knob   = hslider("Grit[6][tooltip:PS1 SPU 16-bit RAM saturation and progressive lo-fi repeat grit (0..100%).]", 35, 0, 100, 1) * 0.01 : si.smoo;
+attack_knob = hslider("Attack[7][tooltip:BBD-style transient softening on echo repeats (0 = crisp digital attack, 100 = soft compander clamp & smear).]", 0, 0, 100, 1) * 0.01 : si.smoo;
+mix_knob    = hslider("Mix[8][tooltip:Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 45, 0, 100, 1) * 0.01 : si.smoo;
+level_knob  = hslider("Level[9][curve:stock_vol][tooltip:Master output level (80 is unity).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. Mode & Beat-Sync Tables (Hoisted to Block-Rate) ----
 sel4(m, v0, v1, v2, v3) =
@@ -141,6 +142,9 @@ spu_in_cond(x) = fi.lowpass(2, 8500.0, fi.highpass(1, 65.0, x));
 
 process(xL, xR) = (ps1_dly_step(xL, xR, sL, sR) ~ (_, _)) : !, !, _, _
     with {
-        sL = spu_in_cond(xL);
-        sR = spu_in_cond(xR);
+        cL     = spu_in_cond(xL);
+        cR     = spu_in_cond(xR);
+        in_att = zm_bbd_attack_st(attack_knob, cL, cR);
+        sL     = in_att : _, !;
+        sR     = in_att : !, _;
     };

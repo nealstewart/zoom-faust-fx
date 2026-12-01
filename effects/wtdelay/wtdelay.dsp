@@ -2,32 +2,26 @@
 //
 // Live Wavetable-Capture Delay ("WT DELAY") — written in standard FAUST
 //
-// DSP Architecture (Stereo-In -> Stereo-Out, Mix=100% for pure stereo send):
-//   1. Live Wavetable Capture (64-Frame Circular FIFO in SDRAM):
-//      - Continuously slices gated incoming audio into 256-sample single-cycle
-//        frames (~5.8 ms) stored in a 64-frame (16,384-sample) circular FIFO
-//        (`rwtable`, 64 KB SDRAM shared by both stereo readers).
-//      - Auto-calibrated input amplitude gate (-42 dBFS) prevents silence from
-//        overwriting captured frames; the active write slot is staged outside
-//        the 63-frame playback window so committed timbres are never corrupted.
-//      - Tracks captured frame count so echoes never read empty zero frames,
-//        even on the very first note.
-//   2. ZOH Wavetable Playback & Rhythmic History Modulation:
-//      - Dual stereo wavetable readers loop historical frames at controllable
-//        `Pitch` (-24..+24 st) using Zero-Order Hold (integer phase readout)
-//        to preserve raw, gritty early-digital wavetable aliasing.
-//      - `Sync` + `Time` set the delay time and rhythmic history scan (either
-//        FREE 40..1200 ms, or beat-synced 1/16..1/4. at 60..200 BPM).
-//      - Frame-index changes are latched strictly on each oscillator's phase
-//        reset (zero-crossing of the phasor) for click-free frame jumps.
-//   3. Brief Modulated Wavetable Note -> Stereo Audio Feedback Delay:
-//      - Each incoming note's snappy amplitude envelope gates the modulated ZOH
-//        wavetable into a brief, morphing stereo note (`wt_note_l/r`), shaped
-//        by `Tone` (2-pole LPF).
-//      - That brief modulated wavetable note is pushed directly into a real
-//        stereo audio feedback delay (`2 x de.delay(32768)`, 256 KB SDRAM,
-//        up to 700 ms; 1.0x L / 0.75x R with warm feedback damping & cross-bleed).
-//      - `Decay` sets delay feedback repeats; `Mix` blends dry/wet (100% = send).
+// DSP Architecture (Two Parallel Delays: Amplitude Delay + Wavetable Delay):
+//   1. Delay A — Stereo Amplitude / Dynamics Delay (256 KB SDRAM):
+//      - Tracks the true input amplitude envelope (fast ~1.5 ms attack, smooth
+//        ~25 ms release) and feeds it into a stereo feedback delay line
+//        (`2 x de.delay(32768)`, 40..700 ms or BPM-synced 1/16..1/4.) with
+//        selectable normal stereo (`Ping = OFF`) or true L->R->L ping-pong
+//        (`Ping = ON`).
+//      - Preserves natural playing dynamics (plucks, swells, soft notes) and
+//        decays cleanly to zero with zero gates, compressors, or onset hacks.
+//   2. Delay B — Raw Material / Wavetable Capture Delay (64 KB SDRAM):
+//      - Gated 64-frame circular FIFO (`rwtable`, 64 x 256 samples) captures
+//        auto-leveled single-cycle slices of incoming audio as raw wavetable
+//        material, holding recent timbres while Delay A's echoes ring out.
+//      - Dual stereo ZOH wavetable readers play back captured frames at `Pitch`
+//        (-24..+24 st, subtle stereo micro-detune) while sequencing through
+//        frame history in sync with `Time` (`Mode` + `Depth`), latching frame
+//        switches strictly on phasor zero-crossings for click-free morphing.
+//   3. Vocoder-Style Wet Output:
+//      - Wet = `Wavetable(B) * Envelope(A)` -> `Tone` LPF -> soft clip ->
+//        equal-power Dry/Wet `Mix` -> stock `Level`.
 
 declare name "WT Delay";
 declare zd2_filename "XXWTDLY";
@@ -35,22 +29,23 @@ declare zd2_id "07001270";
 declare version "1.00";
 declare zd2_display "WT DELAY";
 declare zd2_badge "WT";
-declare description "Live wavetable-capture stereo delay with gated 64-frame FIFO, ZOH playback, BPM-synced delayed echo trails, and dry/wet mix.";
+declare description "Two-parallel-delay wavetable echo: amplitude feedback delay modulating a live-captured 64-frame ZOH wavetable sequencer.";
 declare zd2_dspload "28";
 
 import("stdfaust.lib");
 import("zoom.lib");
 
-// ---- 9 Pedal Knobs ----
-rate_knob  = hslider("Rate[1][tooltip:Frame capture rate into the 64-frame FIFO (0 = slow ~370 ms snapshots, 100 = continuous 5.8 ms slices).]", 72, 0, 100, 1) * 0.01;
-pitch_st   = hslider("Pitch[2][unit:st][tooltip:Wavetable playback pitch in semitones (-24 to +24 st; 0 = native 1x speed).]", 0, -24, 24, 0.5);
-time_click = hslider("Time[3][time_sync:40..700][tooltip:Delay time: 40..700 ms (clicks 0..660), then 1/16..1/4. synced to pedal BPM (665 = 1/8.).]", 665, 0, 667, 1);
-depth_knob = hslider("Depth[4][tooltip:Wavetable frame-scan drift around each echo's sampled frame (0 = exact sampled frame, 100 = wide history scan).]", 25, 0, 100, 1) * 0.01;
-mode_sel   = hslider("Mode[5][values:SAW|STEP|TRI|RND][tooltip:History scan shape (SAW = backward trail sweep, STEP = 4-step rhythmic, TRI = ping-pong drift, RND = random scatter).]", 0, 0, 3, 1);
-decay_knob = hslider("Decay[6][tooltip:Echo repeat feedback / decay (0 = single brief echo, 100 = long fading wavetable delay trails).]", 48, 0, 100, 1) * 0.01;
+// ---- 10 Pedal Knobs (Normal Delay Layout + Wavetable Sequencer) ----
+time_click = hslider("Time[1][time_sync:40..700][tooltip:Delay time: 40..700 ms (clicks 0..660), then 1/16..1/4. synced to pedal BPM (665 = 1/8.).]", 665, 0, 667, 1);
+fdbk_knob  = hslider("Fdbk[2][tooltip:Amplitude delay feedback / repeats (0 = single echo, 95 = long fading wavetable trails).]", 50, 0, 95, 1) * 0.01;
+pitch_st   = hslider("Pitch[3][unit:st][tooltip:Wavetable playback pitch in semitones (-24 to +24 st; 0 = native 1x speed).]", 0, -24, 24, 0.5);
+depth_knob = hslider("Depth[4][tooltip:Wavetable frame-scan depth across captured raw material (0 = newest frame, 100 = wide history scan).]", 35, 0, 100, 1) * 0.01;
+mode_sel   = hslider("Mode[5][values:SAW|STEP|TRI|RND][tooltip:History scan shape synced to Time (SAW = backward sweep, STEP = 4-step rhythmic, TRI = ping-pong, RND = random scatter).]", 0, 0, 3, 1);
+rate_knob  = hslider("Rate[6][tooltip:Raw material frame capture rate into Delay B (0 = slow ~370 ms snapshots, 100 = continuous 5.8 ms slices).]", 65, 0, 100, 1) * 0.01;
 tone_knob  = hslider("Tone[7][tooltip:Wet wavetable low-pass filter cutoff (warm dark pad to raw ZOH aliasing).]", 65, 0, 100, 1) * 0.01;
-mix_knob   = hslider("Mix[8][tooltip:Dry/Wet delay mix (0 = dry, 50 = balanced blend, 100 = 100% wet stereo send).]", 55, 0, 100, 1) * 0.01;
-level_knob = hslider("Level[9][curve:stock_vol][tooltip:Master stereo output level (80 is unity).]", 80, 0, 100, 1) : zm_ema(0.005);
+ping_sel   = hslider("Ping[8][values:OFF|ON][tooltip:Stereo echo routing (OFF = synced stereo echoes, ON = true L->R->L ping-pong bouncing echoes).]", 0, 0, 1, 1);
+mix_knob   = hslider("Mix[9][tooltip:Dry/Wet delay mix (0 = dry, 50 = balanced blend, 100 = 100% wet stereo send).]", 50, 0, 100, 1) * 0.01;
+level_knob = hslider("Level[10][curve:stock_vol][tooltip:Master stereo output level (80 is unity).]", 80, 0, 100, 1) : zm_ema(0.005);
 
 // ---- Constants (Power-of-Two Sizes for Mask-Only Indexing) ----
 FRAME_LEN   = 256;
@@ -61,20 +56,11 @@ TABLE_LEN   = 16384;   // 64 frames * 256 samples = 16,384 floats (64 KB SDRAM)
 TABLE_MASK  = 16383;
 MAX_HIST    = 62.0;    // 63 committed frames (0..62); 1 staging frame reserved for live writes
 
-// ---- Helpers: 4-Way & 8-Way Selectors ----
+// ---- 4-Way Selector ----
 sel4(m, v0, v1, v2, v3) =
     ba.if(m < 0.5, v0,
     ba.if(m < 1.5, v1,
     ba.if(m < 2.5, v2, v3)));
-
-sel8(m, v0, v1, v2, v3, v4, v5, v6, v7) =
-    ba.if(m < 0.5, v0,
-    ba.if(m < 1.5, v1,
-    ba.if(m < 2.5, v2,
-    ba.if(m < 3.5, v3,
-    ba.if(m < 4.5, v4,
-    ba.if(m < 5.5, v5,
-    ba.if(m < 6.5, v6, v7)))))));
 
 // ---- Block-Rate Parameter Scaling ----
 // Capture wait period between frames: 0 samples (back-to-back) up to 16,384 samples (~371 ms)
@@ -89,28 +75,28 @@ phase_inc_r = phase_inc_l * 1.004;   // subtle stereo micro-detune
 delay_ms   = zm_time_sync_ms(time_click, 40.0, 700.0, zm_bpm);
 delay_smps = int(aa.clip(1764.0, 30870.0, delay_ms * 44.1));
 
-// History scan LFO (modulates each brief wavetable note across captured frames)
+// History scan LFO locked to delay Time
 scan_hz  = 1000.0 / max(40.0, delay_ms);
 scan_inc = scan_hz * 0.000022675737;
 
-// History scan modulation depth across captured frames (0 .. 32 frames)
+// History scan depth across captured frames (0 .. 32 frames)
 depth_frames = depth_knob * 32.0;
 
-// Echo envelope feedback gain (0.15 = 1-2 short echoes .. 0.88 = long fading trails)
-fb_gain = 0.15 + decay_knob * 0.73;
+// Amplitude delay feedback gain (0.0 = single echo .. 0.90 = long fading trails)
+fb_gain = fdbk_knob * 0.95;
 
-// Auto-calibrated amplitude gate threshold (-42 dBFS on Zoom 0.25 RMS nominal bus)
-gate_thresh = 0.008;
+// Low-threshold capture gate (-46 dBFS) so silence never overwrites captured frames
+gate_thresh = 0.005;
 
-// 2-pole LPF alpha range (0.045 dark ~320 Hz .. 0.88 bright ~14 kHz)
-tone_alpha_base = 0.045 + tone_knob * tone_knob * 0.835;
+// Wet wavetable 1-pole LPF alpha (0.045 dark ~320 Hz .. 0.88 bright ~14 kHz)
+tone_alpha = 0.045 + tone_knob * tone_knob * 0.835;
 
 // Equal-power dry/wet blend (Mix = 100% -> pure stereo send)
 dry_gain = sqrt(max(0.0, 1.0 - mix_knob));
 wet_gain = sqrt(max(0.0, mix_knob));
 
-// ---- 1. Compact Gated 64-Frame Circular FIFO Capture State Machine ----
-// Uses only 2 state variables (`prev_pos` and `prev_head`):
+// ---- 1. Delay B: Gated 64-Frame Circular FIFO Capture State Machine ----
+// Uses 2 state variables (`prev_pos` and `prev_head`):
 //   - `prev_pos <= 0.0`: IDLE / waiting (`wait = -prev_pos`)
 //   - `prev_pos in [1.0, 256.0]`: CAPTURING sample `wsmp = prev_pos - 1.0`
 //   - `prev_head` counts 0..63 on first fill, then wraps inside 64..127 so
@@ -180,13 +166,7 @@ wt_voice(widx, wsig, committed_head, avail_hist, inc, mod_norm) =
         ridx          = (latched_frame * FRAME_LEN + zoh_idx) & TABLE_MASK;
     };
 
-// ---- 5. Peak-Attack / Exponential-Release Envelope Follower (1 State Variable) ----
-env_follow(rel, x) = (step ~ _)
-    with {
-        step(prev) = max(abs(x), prev * rel);
-    };
-
-// ---- 6. Full Stereo Process (Mix = 100% for pure stereo send) ----
+// ---- 5. Full Stereo Process (Two Parallel Delays) ----
 process(xL, xR) = (xL * dry_gain + wetL * wet_gain) * level_knob,
                   (xR * dry_gain + wetR * wet_gain) * level_knob
     with {
@@ -194,61 +174,63 @@ process(xL, xR) = (xL * dry_gain + wetL * wet_gain) * level_knob,
         mono_raw = 0.5 * (xL + xR);
         mono_in  = mono_raw - zm_ema(0.0015, mono_raw);
 
-        // Ripple-free transient / note-onset detector: fires ONCE per new note attack
-        // (zero re-triggers on steady held tones), launching a brief ~75 ms wavetable pluck
-        in_env    = zm_ema(0.004, abs(mono_in));          // ~5.6 ms smooth envelope
-        env_slow  = zm_ema(0.0004, in_env);               // ~56 ms baseline
+        // ---- Delay A: Amplitude / Dynamics Feedback Delay ----
+        // Fast ~1.5 ms attack, smooth ~25 ms release tracks true playing dynamics
+        env_step(x, prev) = ba.if(x > prev,
+                                  prev + 0.015 * (x - prev),
+                                  prev + 0.0009 * (x - prev));
+        in_env    = env_step(abs(mono_in)) ~ _;
         gate_open = in_env > gate_thresh;
-        onset     = (in_env - env_slow) > 0.018;
 
-        // Smooth ~4 ms attack + brief percussive burst
-        pluck_step(trig, prev) = ba.if((trig > 0.5) & (prev < 0.15), 1.0, prev * 0.9993);
-        brief_env  = pluck_step(onset) ~ _;
-        burst_raw  = aa.clip(0.0, 1.0, (brief_env - 0.35) * 10.0);
-        burst_gate = zm_ema(0.006, burst_raw);
+        // Stereo feedback delay of the amplitude envelope (2 x 128 KB SDRAM)
+        // Ping = OFF: centered L/R echoes (instantly collapses any prior ping-pong);
+        // Ping = ON : true L -> R -> L bouncing echoes
+        is_ping = ping_sel > 0.5;
+        env_dly_step(in_e, fbL, fbR) = wL, wR, outL, outR
+            with {
+                dL   = de.delay(32768, delay_smps, fbL);
+                dR   = de.delay(32768, delay_smps, fbR);
+                dMid = 0.5 * (dL + dR);
+                injL = in_e;
+                injR = ba.if(is_ping, 0.0, in_e);
+                retL = ba.if(is_ping, dR, dMid);
+                retR = ba.if(is_ping, dL, dMid);
+                wL   = min(1.5, injL + retL * fb_gain);
+                wR   = min(1.5, injR + retR * fb_gain);
+                outL = ba.if(is_ping, dL, dMid);
+                outR = ba.if(is_ping, dR, dMid);
+            };
+        env_dly_out  = (env_dly_step(in_env) ~ (_, _)) : !, !, _, _;
+        // Gentle ~1 ms smoothing keeps Time-knob sweeps click-free
+        env_smooth_l = (env_dly_out : _, !) : zm_ema(0.02);
+        env_smooth_r = (env_dly_out : !, _) : zm_ema(0.02);
 
-        // Run gated 64-frame FIFO capture engine
+        // ---- Delay B: Raw Material / Wavetable Capture & Sequencer ----
         fifo_out       = (cap_fifo_step(gate_open) ~ (_, _)) : !, !, _, _, _, _;
         widx           = fifo_out : _, !, !, !;
         edge_win       = fifo_out : !, _, !, !;
         committed_head = fifo_out : !, !, _, !;
         avail_hist     = fifo_out : !, !, !, _;
 
-        // Soft-clipped, edge-tapered write sample
-        wsig = zm_soft_clip(mono_in) * edge_win;
+        // Division-free auto-leveling so Delay B stores a consistent carrier
+        // amplitude while Delay A owns 100% of the playback dynamics
+        env_u    = min(1.0, in_env * 2.0);
+        cap_gain = 1.8 + 6.0 * (1.0 - env_u) * (1.0 - env_u);
+        wsig     = zm_soft_clip(mono_in * cap_gain) * edge_win;
 
-        // Wavetable history modulation (shared random latch + stereo offset saves state)
+        // Wavetable history modulation synced to Time
+        // (same frame L/R when Ping = OFF so echoes don't pan; 90 deg offset when Ping = ON)
         scan_step(p) = ba.if(p + scan_inc >= 1.0, p + scan_inc - 1.0, p + scan_inc);
         scan_ph_l    = scan_step ~ _;
         rnd_l        = abs(no.noise);
         mod_l        = scan_mod(scan_ph_l, rnd_l);
-        mod_r        = ma.frac(mod_l + 0.25);
+        mod_r        = ba.if(is_ping, ma.frac(mod_l + 0.25), mod_l);
 
-        // Dual stereo ZOH wavetable readers scanning backward from live captured frames
+        // Dual stereo ZOH wavetable readers
         raw_l = wt_voice(widx, wsig, committed_head, avail_hist, phase_inc_l, mod_l);
         raw_r = wt_voice(widx, wsig, committed_head, avail_hist, phase_inc_r, mod_r);
 
-        // Crisp, gated wavetable note burst pushed into the stereo audio delay
-        wt_note_l = zm_soft_clip((raw_l : zm_ema(tone_alpha_base)) * burst_gate * 1.45);
-        wt_note_r = zm_soft_clip((raw_r : zm_ema(tone_alpha_base)) * burst_gate * 1.45);
-
-        // Normal stereo audio feedback delay (2 x de.delay(32768) = 256 KB SDRAM)
-        damp_a = aa.clip(0.18, 0.90, 0.25 + tone_knob * 0.65);
-        dly_step(inL, inR, fbL, fbR) = wL, wR, dL, dR
-            with {
-                dL = de.delay(32768, delay_smps, fbL) : zm_ema(damp_a);
-                dR = de.delay(32768, delay_smps, fbR) : zm_ema(damp_a);
-                wL = zm_soft_clip(inL + dL * fb_gain);
-                wR = zm_soft_clip(inR + dR * fb_gain);
-            };
-        dly_out = (dly_step(wt_note_l, wt_note_r) ~ (_, _)) : !, !, _, _;
-        dly_l   = dly_out : _, !;
-        dly_r   = dly_out : !, _;
-
-        // Snappy output gate on the delayed repeats: cuts off quiet tails cleanly
-        // so echoes stay tight, staccato, and rhythmic
-        wet_env  = zm_ema(0.008, max(abs(dly_l), abs(dly_r)));
-        out_gate = aa.clip(0.0, 1.0, (wet_env - 0.025) * 40.0);
-        wetL     = dly_l * out_gate * 0.14;
-        wetR     = dly_r * out_gate * 0.14;
+        // ---- Vocoder-Style Wet Output: Wavetable(B) * Envelope(A) -> Tone ----
+        wetL = zm_soft_clip((raw_l * env_smooth_l * 1.35) : zm_ema(tone_alpha));
+        wetR = zm_soft_clip((raw_r * env_smooth_r * 1.35) : zm_ema(tone_alpha));
     };

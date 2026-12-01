@@ -22,6 +22,25 @@ zm_ema(a, x) = si.smooth(1.0 - a, x);
 // Expressed in standard Faust via `fi.tf1(g, 1.0, g, x)`.
 zm_allpass1(g, x) = fi.tf1(g, 1.0, g, x);
 
+// BBD-style stereo transient softener (NE570 compander transient clamp + 1st-order
+// all-pass phase smear) for delay wet sends.
+// - `amt` in [0, 1]: 0 = exact unity pass-through, 1 = full BBD transient rounding.
+// - State budget: 4 floats total (2 shared envelope EMAs + 2 all-pass states = 16 B).
+// - Zero audio-rate division or transcendental math (C674x safe).
+zm_bbd_attack_st(amt, xL, xR) = yL, yR
+    with {
+        peak     = max(abs(xL), abs(xR));
+        env_fast = zm_ema(0.045, peak);       // ~0.5 ms transient detector
+        env_slow = zm_ema(0.00055, env_fast); // ~41 ms body/sustain baseline
+        crest    = max(0.0, env_fast - env_slow);
+        att_gain = 1.0 - amt * min(0.88, crest * 8.0);
+        apL      = zm_allpass1(0.58, xL);
+        apR      = zm_allpass1(0.52, xR);
+        smear    = amt * 0.35;
+        yL       = (xL + smear * (apL - xL)) * att_gain;
+        yR       = (xR + smear * (apR - xR)) * att_gain;
+    };
+
 // ---- 2. Saturators & Quantizers (Calibrated for Zoom -18 dBFS / 0.25 RMS Bus) ----
 
 // C^1-continuous cubic soft clipper on [-1.5, +1.5] -> [-1.0, +1.0]:

@@ -10,6 +10,20 @@
 zm_ema(a, x) = si.smooth(1.0 - a, x);
 zm_allpass1(g, x) = fi.tf1(g, 1.0, g, x);
 
+zm_bbd_attack_st(amt, xL, xR) = yL, yR
+    with {
+        peak     = max(abs(xL), abs(xR));
+        env_fast = zm_ema(0.045, peak);       // ~0.5 ms transient detector
+        env_slow = zm_ema(0.00055, env_fast); // ~41 ms body/sustain baseline
+        crest    = max(0.0, env_fast - env_slow);
+        att_gain = 1.0 - amt * min(0.88, crest * 8.0);
+        apL      = zm_allpass1(0.58, xL);
+        apR      = zm_allpass1(0.52, xR);
+        smear    = amt * 0.35;
+        yL       = (xL + smear * (apL - xL)) * att_gain;
+        yR       = (xR + smear * (apR - xR)) * att_gain;
+    };
+
 // ---- 2. Saturators & Quantizers (Calibrated for Zoom -18 dBFS / 0.25 RMS Bus) ----
 zm_soft_clip(x) = xc - 0.14814815 * xc * xc * xc
     with {

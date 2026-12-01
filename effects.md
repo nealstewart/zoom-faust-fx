@@ -55,11 +55,11 @@ Effects dedicated purely to simulating vintage digital audio hardware artifacts�
 
 | Effect | Display (`Badge`) | ZD2 File (`ID`) | Knobs | Description |
 |---|---|---|---|---|
-| **[firecho](effects/firecho/firecho.dsp)** | `FIR ECHO` (`FE`) | `XXFIRECH` (`07001250`) | `FIR`, `Time`, `Fdbk`, `SatWrap`, `Mix`, `Level` | **Super Nintendo (SNES)** Sony S-DSP 32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (`RAW`, `WARM`, `METAL`, `CAVE`), beat-sync, and 16-bit sat/wrap. |
-| **[rf5cdly](effects/rf5cdly/rf5cdly.dsp)** | `RF5C DLY` (`RF`) | `XXRF5CDL` (`07001230`) | `Mode`, `Time`, `Fdbk`, `Rate`, `Bits`, `ClkJit`, `Tone`, `Mix` | **Sega CD / Mega-CD** Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4–32.55 kHz clock and random S&H clock jitter. |
+| **[firecho](effects/firecho/firecho.dsp)** | `FIR ECHO` (`FE`) | `XXFIRECH` (`07001250`) | `FIR`, `Time`, `Fdbk`, `SatWrap`, `HPF`, `Attack`, `Mix`, `Level` | **Super Nintendo (SNES)** Sony S-DSP 32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (`RAW`, `WARM`, `METAL`, `CAVE`), beat-sync, feedback HPF, BBD attack softening, and 16-bit sat/wrap. |
+| **[rf5cdly](effects/rf5cdly/rf5cdly.dsp)** | `RF5C DLY` (`RF`) | `XXRF5CDL` (`07001230`) | `Mode`, `Time`, `Fdbk`, `Rate`, `Bits`, `ClkJit`, `Tone`, `Attack`, `Mix` | **Sega CD / Mega-CD** Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4–32.55 kHz clock, random S&H clock jitter, and BBD attack softening. |
 | **[stutrtch](effects/stutrtch/stutrtch.dsp)** | `STUT RTCH` (`SR`) | `XXSTUTRT` (`070011d0`) | `Slice`, `Ratch`, `RndMd`, `SRR`, `BRR`, `LPF`, `HPF`, `Level`, `Mix` | 3s SDRAM stutter & random ratchet looper (`UNLATCH` = retro grab, `LATCH` = auto transient) with random SRR/BRR, driven analog LPF, and clean HPF. |
-| **[wtdelay](effects/wtdelay/wtdelay.dsp)** | `WT DELAY` (`WT`) | `XXWTDLY` (`07001270`) | `Rate`, `Pitch`, `Time`, `Depth`, `Mode`, `Decay`, `Tone`, `Mix`, `Level` | Live wavetable-capture stereo delay with gated 64-frame FIFO, ZOH playback, BPM-synced delayed echo trails, and dry/wet mix. |
-| **[xadly](effects/xadly/xadly.dsp)** | `XA DLY` (`XA`) | `XXXADLY` (`070011f0`) | `Mode`, `Time`, `Fdbk`, `Tone`, `Mod`, `Grit`, `Mix`, `Level` | **Sony PlayStation 1 (PS1)** 22.05 kHz half-rate SPU / BBD hybrid stereo echo with 4 modes (`ECHO`, `PING`, `TAPE`, `DARK`) and beat-synced subdivisions. |
+| **[wtdelay](effects/wtdelay/wtdelay.dsp)** | `WT DELAY` (`WT`) | `XXWTDLY` (`07001270`) | `Rate`, `Pitch`, `Time`, `Depth`, `Mode`, `Decay`, `Tone`, `Attack`, `Mix`, `Level` | Live wavetable-capture stereo delay with gated 64-frame FIFO, ZOH playback, BPM-synced delayed echo trails, BBD attack softening, and dry/wet mix. |
+| **[xadly](effects/xadly/xadly.dsp)** | `XA DLY` (`XA`) | `XXXADLY` (`070011f0`) | `Mode`, `Time`, `Fdbk`, `Tone`, `Mod`, `Grit`, `Attack`, `Mix`, `Level` | **Sony PlayStation 1 (PS1)** 22.05 kHz half-rate SPU / BBD hybrid stereo echo with 4 modes (`ECHO`, `PING`, `TAPE`, `DARK`), beat-synced subdivisions, and BBD attack softening. |
 
 ---
 

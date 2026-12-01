@@ -25,12 +25,14 @@ class StomphacksProcessor extends AudioWorkletProcessor {
     this.dryL = new Float32Array(BLOCK_FRAMES);
     this.dryR = new Float32Array(BLOCK_FRAMES);
 
-    // Metering
+    // Metering & DSP health telemetry
     this.meterCounter = 0;
     this.inPeakL = 0;
     this.inPeakR = 0;
     this.outPeakL = 0;
     this.outPeakR = 0;
+    this.nanCount = 0;
+    this.clipCount = 0;
 
     this.port.onmessage = (ev) => this.handleMessage(ev.data);
   }
@@ -212,10 +214,11 @@ class StomphacksProcessor extends AudioWorkletProcessor {
             let aL = aux[i];
             let aR = aux[i + 16];
             // NaN / Inf safety scrub between slots
-            if (!Number.isFinite(yL)) yL = 0.0;
-            if (!Number.isFinite(yR)) yR = 0.0;
-            if (!Number.isFinite(aL)) aL = 0.0;
-            if (!Number.isFinite(aR)) aR = 0.0;
+            if (!Number.isFinite(yL)) { yL = 0.0; this.nanCount++; }
+            if (!Number.isFinite(yR)) { yR = 0.0; this.nanCount++; }
+            if (!Number.isFinite(aL)) { aL = 0.0; this.nanCount++; }
+            if (!Number.isFinite(aR)) { aR = 0.0; this.nanCount++; }
+            if (yL > 1.0 || yL < -1.0 || yR > 1.0 || yR < -1.0) this.clipCount++;
             this.mainL[i] = yL;
             this.mainR[i] = yR;
             this.auxL[i] = aL;
@@ -256,11 +259,15 @@ class StomphacksProcessor extends AudioWorkletProcessor {
         inR: this.inPeakR,
         outL: this.outPeakL,
         outR: this.outPeakR,
+        nanCount: this.nanCount,
+        clipCount: this.clipCount,
       });
       this.inPeakL = 0;
       this.inPeakR = 0;
       this.outPeakL = 0;
       this.outPeakR = 0;
+      this.nanCount = 0;
+      this.clipCount = 0;
       this.meterCounter = 0;
     }
 

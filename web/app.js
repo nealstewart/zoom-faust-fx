@@ -4,6 +4,14 @@
 
 const MAX_CHAIN_SLOTS = 6;
 
+// manifest `dspload` is in raw Zoom units against a 270-unit per-patch budget, NOT percent.
+const ZD2_DSP_BUDGET = 270;
+function formatDspload(raw) {
+  const v = Number(raw);
+  if (!Number.isFinite(v) || v <= 0) return "DSP ?";
+  return `DSP ${((v / ZD2_DSP_BUDGET) * 100).toFixed(1)}% (${v} / ${ZD2_DSP_BUDGET})`;
+}
+
 const PRESETS = {
   xa_lofi: ["xaspu", "xarvb"],
   xa_dub: ["xaspu", "xadly", "xarvb"],
@@ -2172,7 +2180,7 @@ function renderPedalboard() {
     titles.style.minWidth = "0";
     titles.innerHTML = `
       <div class="pedal-name">${fx.display}</div>
-      <div class="pedal-zd2">${fx.zd2 || fx.filename + ".ZD2"} · ${fx.dspload}% DSP</div>
+      <div class="pedal-zd2">${fx.zd2 || fx.filename + ".ZD2"} · ${formatDspload(fx.dspload)}</div>
     `;
 
     const chevron = document.createElement("span");

@@ -31,13 +31,15 @@ declare zd2_footswitch "true";
 import("stdfaust.lib");
 import("zoom.lib");
 
-// ---- 6 Knobs + Trailing Footswitch Toggle ----
-fir_sel    = hslider("FIR[1][values:RAW|WARM|METAL|CAVE][tooltip:SNES S-DSP 8-tap signed 1.7 FIR preset (RAW, WARM, METAL, CAVE).]", 1, 0, 3, 1);
-time_click = hslider("Time[2][time_sync:20..700][tooltip:Echo time: 20..700 ms (clicks 0..680), then 1/16..1/4. synced to pedal BPM.]", 300, 0, 687, 1);
-fdbk_knob  = hslider("Fdbk[3][tooltip:S-DSP EFB echo feedback (0..95).]", 62, 0, 95, 1) * 0.01 : si.smoo;
-wrap_knob  = hslider("SatWrap[4][tooltip:0 = clean 16-bit saturation, 100 = classic SNES S-DSP signed 16-bit overflow wraparound.]", 30, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob   = hslider("Mix[5][tooltip:Dry/Wet echo blend (EVOL, 0..100).]", 45, 0, 100, 1) * 0.01 : si.smoo;
-level_knob = hslider("Level[6][curve:stock_vol][tooltip:Master output level (80 is unity gain).]", 80, 0, 100, 1) : si.smoo;
+// ---- 8 Knobs + Trailing Footswitch Toggle ----
+fir_sel     = hslider("FIR[1][values:RAW|WARM|METAL|CAVE][tooltip:SNES S-DSP 8-tap signed 1.7 FIR preset (RAW, WARM, METAL, CAVE).]", 1, 0, 3, 1);
+time_click  = hslider("Time[2][time_sync:20..700][tooltip:Echo time: 20..700 ms (clicks 0..680), then 1/16..1/4. synced to pedal BPM.]", 300, 0, 687, 1);
+fdbk_knob   = hslider("Fdbk[3][tooltip:S-DSP EFB echo feedback (0..95).]", 62, 0, 95, 1) * 0.01 : si.smoo;
+wrap_knob   = hslider("SatWrap[4][tooltip:0 = clean 16-bit saturation, 100 = classic SNES S-DSP signed 16-bit overflow wraparound.]", 30, 0, 100, 1) * 0.01 : si.smoo;
+hpf_raw     = hslider("HPF[5][tooltip:Echo feedback low-cut filter (0 = 80 Hz tight floor, 35 = 150 Hz default, 100 = 650 Hz thin dub repeats).]", 35, 0, 100, 1) * 0.01;
+attack_knob = hslider("Attack[6][tooltip:BBD-style transient softening on echo repeats (0 = crisp digital attack, 100 = soft compander clamp & smear).]", 0, 0, 100, 1) * 0.01 : si.smoo;
+mix_knob    = hslider("Mix[7][tooltip:Dry/Wet echo blend (EVOL, 0..100).]", 45, 0, 100, 1) * 0.01 : si.smoo;
+level_knob  = hslider("Level[8][curve:stock_vol][tooltip:Master output level (80 is unity gain).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. SNES S-DSP 8-Tap Signed 1.7 FIR & Beat-Sync Tables (Hoisted to Block-Rate) ----
 // Coefficients are c_k / 128.0 ordered oldest (c0) to newest (c7).
@@ -85,6 +87,10 @@ efb      = min(0.94, fdbk_knob);
 dry_g    = sqrt(max(0.0, 1.0 - mix_knob));
 wet_g    = sqrt(max(0.0, mix_knob));
 
+// Feedback-loop 1-pole HPF (80 Hz .. 650 Hz; control-rate exp ahead of si.smoo)
+hpf_hz   = 80.0 + hpf_raw * hpf_raw * 570.0;
+hpf_a    = (1.0 - exp(-6.2831853 * hpf_hz / ma.SR)) : si.smoo;
+
 // Wraparound threshold: at higher SatWrap, lower wrap rail slightly so normal
 // pedal signals (~0.25-0.6 peak) can kiss classic S-DSP 16-bit integer wraparound
 wrap_thr = max(0.32, 0.98 - wrap_knob * 0.62);
@@ -128,9 +134,9 @@ snes_echo_step(d_smps, xin, w) = nw, wet_out
         fir_sum = c0*s0 + c1*s1 + c2*s2 + c3*s3 + c4*s4 + c5*s5 + c6*s6 + c7*s7;
         fir_out = snes_sat_wrap(fir_sum);
 
-        // 32 kHz S-DSP sample-and-hold + gentle DC removal
+        // 32 kHz S-DSP sample-and-hold + feedback-loop low-cut HPF (80..650 Hz)
         zoh_out = snes_32k_sh(fir_out);
-        wet_out = zoh_out - zm_ema(0.004, zoh_out);
+        wet_out = zoh_out - zm_ema(hpf_a, zoh_out);
 
         // Write input + EFB * FIR output back into echo RAM
         nw      = snes_sat_wrap(xin + efb * wet_out);
@@ -143,6 +149,9 @@ process(xL, xR) =
     (xL * dry_g + wetL * wet_g) * level_knob,
     (xR * dry_g + wetR * wet_g) * level_knob
     with {
-        wetL = snes_echo_chan(d_l, xL);
-        wetR = snes_echo_chan(d_r, xR);
+        in_att = zm_bbd_attack_st(attack_knob, xL, xR);
+        inL    = in_att : _, !;
+        inR    = in_att : !, _;
+        wetL   = snes_echo_chan(d_l, inL);
+        wetR   = snes_echo_chan(d_r, inR);
     };

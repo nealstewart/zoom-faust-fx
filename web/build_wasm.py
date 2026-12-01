@@ -196,6 +196,8 @@ def make_wasm_shim(fn_name: str, enriched_params: list[dict], needs_sdram: bool)
     )
     init_bypass = "0.0f" if default_unlatch else "1.0f"
     init_coef_lines = []
+    lfo_sync_handlers = []
+    lfo_bpm_reapply = []
     for p in enriched_params:
         if p.get("q31Default") is not None:
             init_coef_lines.append(
@@ -205,7 +207,50 @@ def make_wasm_shim(fn_name: str, enriched_params: list[dict], needs_sdram: bool)
             init_coef_lines.append(
                 f"    g_coef[{p['slot']}] = {float(p['defaultCoeff']):.9f}f;"
             )
+        if p.get("lfoSync"):
+            ls = p["lfoSync"]
+            min_dhz = int(ls["min_dhz"])
+            max_dhz = int(ls["max_dhz"])
+            step_dhz = int(ls.get("step_dhz", 1))
+            hz_max_click = (max_dhz - min_dhz) // step_dhz
+            p_max = int(p["max"])
+            pslot = int(p["slot"])
+            lfo_sync_handlers.append(f"""    if (slot == {pslot}) {{
+        g_lfo_norm[{pslot}] = value;
+        int click = (int)(value * {float(p_max):.1f}f + 0.5f);
+        if (click < 0) click = 0;
+        if (click > {p_max}) click = {p_max};
+        float hz;
+        if (click <= {hz_max_click}) {{
+            hz = (float)({min_dhz} + click * {step_dhz}) * 0.1f;
+        }} else {{
+            static const float k_beats[10] = {{
+                0.125f, 0.25f, 0.3333333f, 0.375f, 0.5f,
+                0.6666667f, 0.75f, 1.0f, 1.5f, 2.0f
+            }};
+            int nidx = click - {hz_max_click + 1};
+            if (nidx < 0) nidx = 0;
+            if (nidx > 9) nidx = 9;
+            float qtr_ms = (g_coef[15] >= 150.0f && g_coef[15] <= 2000.0f) ? g_coef[15] : 500.0f;
+            float ms = qtr_ms * k_beats[nidx];
+            hz = (ms > 1.0f) ? (1000.0f / ms) : 2.0f;
+        }}
+        int32_t inc_q31 = (int32_t)(hz * 97391.548f);
+        if (inc_q31 < 0) inc_q31 = 0;
+        if (inc_q31 > 0x20000000) inc_q31 = 0x20000000;
+        ((int32_t *)g_coef)[{pslot}] = inc_q31;
+        return;
+    }}""")
+            lfo_bpm_reapply.append(
+                f"        if (g_lfo_norm[{pslot}] >= 0.0f) wasm_set_param({pslot}, g_lfo_norm[{pslot}]);"
+            )
     init_coefs = "\n".join(init_coef_lines)
+    lfo_handlers_c = "\n".join(lfo_sync_handlers)
+    lfo_bpm_c = (
+        "    if (slot == 15) {\n" + "\n".join(lfo_bpm_reapply) + "\n    }"
+        if lfo_bpm_reapply
+        else ""
+    )
     return f"""
 /* ==== WebAssembly AudioWorklet Shim ==== */
 #include <stddef.h>
@@ -229,6 +274,7 @@ void *memcpy(void *dst, const void *src, size_t n) {{
 #define WASM_STATE_WORDS 64u
 
 static float    g_coef[16];
+static float    g_lfo_norm[16];
 static uint32_t g_state[WASM_STATE_WORDS];
 static float    g_eff[32];
 static float    g_aux[32];
@@ -248,7 +294,7 @@ static float    g_bypass_cur    = {init_bypass};
 
 __attribute__((export_name("wasm_init")))
 void wasm_init(void) {{
-    for (uint32_t i = 0; i < 16u; i++) g_coef[i] = 0.0f;
+    for (uint32_t i = 0; i < 16u; i++) {{ g_coef[i] = 0.0f; g_lfo_norm[i] = -1.0f; }}
     g_coef[15] = 500.0f;  /* default 120 BPM quarter-note ms */
     for (uint32_t i = 0; i < WASM_STATE_WORDS; i++) g_state[i] = 0u;
     for (uint32_t i = 0; i < 32u; i++) {{
@@ -299,9 +345,11 @@ void wasm_reset_audio(void) {{
 
 __attribute__((export_name("wasm_set_param")))
 void wasm_set_param(int slot, float value) {{
+{lfo_handlers_c}
     if (slot >= 0 && slot < 16) {{
         g_coef[slot] = value;
     }}
+{lfo_bpm_c}
 }}
 
 __attribute__((export_name("wasm_set_bypass")))

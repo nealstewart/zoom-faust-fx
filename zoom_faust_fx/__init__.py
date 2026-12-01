@@ -57,21 +57,37 @@ def find_stomphacks_dir(explicit: Path | str | None = None) -> Path:
     )
 
 
+def _resolve_ti_bin_root(cand: Path) -> Path | None:
+    if (cand / "bin").is_dir():
+        return cand
+    nested = cand / cand.name
+    if (nested / "bin").is_dir():
+        return nested
+    return None
+
+
 def find_ti_cgt_dir(stomphacks_dir: Path) -> Path | None:
     """Discover the TI C6000 CGT 8.5.0 LTS installation directory."""
     env_cgt = os.environ.get("ZOOM_TI_CGT")
     if env_cgt:
-        p = Path(env_cgt).expanduser().resolve()
-        if (p / "bin").is_dir():
-            return p
+        resolved = _resolve_ti_bin_root(Path(env_cgt).expanduser().resolve())
+        if resolved is not None:
+            return resolved
 
-    for cand in (
+    candidates = [
         stomphacks_dir / ".tools" / "ti-cgt-c6000_8.5.0.LTS",
+        Path(r"C:\ti\ti-cgt-c6000_8.5.0.LTS"),
         Path("/Applications/ti/ti-cgt-c6000_8.5.0.LTS"),
         Path("/opt/ti/c6000"),
-    ):
-        if (cand / "bin").is_dir():
-            return cand
+    ]
+    c_ti = Path(r"C:\ti")
+    if c_ti.is_dir():
+        candidates.extend(sorted(c_ti.glob("ti-cgt-c6000*"), reverse=True))
+
+    for cand in candidates:
+        resolved = _resolve_ti_bin_root(cand)
+        if resolved is not None:
+            return resolved
 
     return None
 

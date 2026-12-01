@@ -109,8 +109,36 @@ class TransportAdapter:
             close_fn()
 
 
+def list_midi_ports() -> dict[str, Any]:
+    """Enumerate host USB-MIDI ports via mido/python-rtmidi (Windows/macOS/Linux)."""
+    try:
+        import mido
+
+        inputs = list(mido.get_input_names())
+        outputs = list(mido.get_output_names())
+        zoom_in = [p for p in inputs if "ZOOM" in p.upper()]
+        zoom_out = [p for p in outputs if "ZOOM" in p.upper()]
+        return {
+            "available": True,
+            "inputs": inputs,
+            "outputs": outputs,
+            "zoom_inputs": zoom_in,
+            "zoom_outputs": zoom_out,
+            "error": None,
+        }
+    except Exception as exc:
+        return {
+            "available": False,
+            "inputs": [],
+            "outputs": [],
+            "zoom_inputs": [],
+            "zoom_outputs": [],
+            "error": str(exc),
+        }
+
+
 class DirectMidiTransport:
-    """Linux ALSA / mido transport implementing .send(payload) and .recv(timeout)."""
+    """Host USB-MIDI transport (mido/rtmidi on Windows/macOS/Linux) implementing .send()/.recv()."""
 
     def __init__(self, stomphacks_dir: Path) -> None:
         zt2_dir = str(stomphacks_dir / "zoom-zt2")
@@ -245,6 +273,7 @@ class PedalSessionManager:
 
         self._ws_log_callbacks: list[Callable[[dict[str, Any]], None]] = []
         self._active_webmidi: WebMidiTransport | None = None
+        self.transport_mode: str = "auto"  # auto | direct | webmidi
         self._issued_tokens: dict[str, dict[str, Any]] = {}
 
     def _sh_dir(self) -> Path:
@@ -265,6 +294,12 @@ class PedalSessionManager:
 
     def set_webmidi_transport(self, transport: WebMidiTransport | None) -> None:
         self._active_webmidi = transport
+
+    def set_transport_mode(self, mode: str) -> str:
+        if mode not in ("auto", "direct", "webmidi"):
+            raise SafetyGateError(f"Invalid transport mode: {mode!r} (must be auto, direct, or webmidi)")
+        self.transport_mode = mode
+        return self.transport_mode
 
     def _emit_log(self, message: str, *, level: str = "info") -> None:
         payload = {"type": "log", "level": level, "message": message}
@@ -287,6 +322,7 @@ class PedalSessionManager:
             raise SafetyGateError(f"Confirmation token was issued for '{meta['action']}', not '{action}'.")
 
     def status_dict(self) -> dict[str, Any]:
+        ports = list_midi_ports()
         return {
             "busy": self._busy_op is not None,
             "busy_op": self._busy_op,
@@ -298,6 +334,9 @@ class PedalSessionManager:
             "rescue_locked": self.rescue_locked,
             "rescue_reason": self.rescue_reason,
             "webmidi_connected": self._active_webmidi is not None,
+            "transport_mode": self.transport_mode,
+            "direct_midi_available": ports["available"],
+            "zoom_midi_detected": bool(ports["zoom_inputs"] and ports["zoom_outputs"]),
         }
 
     def _acquire_mutex(self, op: str) -> None:
@@ -314,13 +353,24 @@ class PedalSessionManager:
         """Return (transport, should_close)."""
         if transport_override is not None:
             return transport_override, False
+        if self.transport_mode == "webmidi":
+            if self._active_webmidi is not None:
+                return self._active_webmidi, False
+            raise SafetyGateError(
+                "Web MIDI transport is not connected. Click 'Open Web MIDI' in Chrome/Edge first, "
+                "or switch transport to Direct USB-MIDI."
+            )
+        if self.transport_mode == "direct":
+            return DirectMidiTransport(self._sh_dir()), True
+        # auto mode: prefer active Web MIDI if opened, otherwise use host Direct USB-MIDI
         if self._active_webmidi is not None:
             return self._active_webmidi, False
-        if os.environ.get("STOMPHACKS_DIRECT_MIDI") == "1" or sys.platform.startswith("linux"):
+        ports = list_midi_ports()
+        if ports["available"] or os.environ.get("STOMPHACKS_DIRECT_MIDI") == "1" or sys.platform.startswith("linux"):
             return DirectMidiTransport(self._sh_dir()), True
         raise SafetyGateError(
-            "No pedal MIDI transport connected. Connect via Web MIDI (/ws/pedal) in Chromium "
-            "or run with direct Linux ALSA MIDI."
+            "No pedal MIDI transport available. Connect via Web MIDI (/ws/pedal) in Chromium "
+            "or install mido + python-rtmidi for Direct USB-MIDI."
         )
 
     def _send_expect(self, transport: Any, payload: list[int], what: str, timeout: float = 3.0) -> list[int]:

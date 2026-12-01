@@ -100,17 +100,17 @@
             <tbody>
               <tr class="ref-row"><td><code>zm_freeverb(room, damp, width)</code></td><td class="tag-ok">Allowed</td><td>Zoom-sized stereo reverb (`dspload=8.86`, SDRAM).</td></tr>
               <tr class="ref-row"><td><code>zm_svf_lp / zm_svf_hp / zm_svf_peak</code></td><td class="tag-ok">Allowed</td><td>Standard SVF filters (`dspload=4.86–5.67`).</td></tr>
-              <tr class="ref-row"><td><code>zm_osc / zm_osccos</code></td><td class="tag-ok">Allowed</td><td>Wavetable-free sine/cosine oscillators (`0 KB` SDRAM, `dspload=4.33%`).</td></tr>
+              <tr class="ref-row"><td><code>zm_osc / zm_osccos</code></td><td class="tag-ok">Allowed</td><td>Wavetable-free sine/cosine oscillators (`0 KB` SDRAM, `dspload=4.33`).</td></tr>
               <tr class="ref-row"><td><code>zm_ms2samp(ms)</code></td><td class="tag-ok">Allowed</td><td>Milliseconds to samples at `ma.SR` (`44100 Hz`).</td></tr>
               <tr class="ref-row"><td><code>zm_delay / zm_fdelay / zm_fdelay1..3</code></td><td class="tag-ok">Verified</td><td>4096-sample SDRAM ring buffers with L1D skew.</td></tr>
               <tr class="ref-row"><td><code>zm_ema / zm_allpass1 / zm_soft_clip / zm_quant12 / zm_sat16 / zm_tukey20</code></td><td class="tag-ok">Verified</td><td>Zoom-calibrated filters, saturators, and grain windows.</td></tr>
-              <tr class="ref-row"><td><code>ro.cross, ro.hadamard, ro.interleave, ro.butterfly</code></td><td class="tag-ok">Allowed</td><td>Pure routing, `16 B` state, `~2%` DSP load.</td></tr>
-              <tr class="ref-row"><td><code>sp.panner, sp.stereoize, sp.spat</code></td><td class="tag-ok">Allowed</td><td>Stereo panning/width, `16 B` state, `~2%` DSP load.</td></tr>
-              <tr class="ref-row"><td><code>en.ar, en.asr, en.adsr, en.smoothEnvelope, en.dx7envelope</code></td><td class="tag-ok">Allowed</td><td>Envelopes, `24–48 B` state, `~2.9–6.6%` DSP load.</td></tr>
-              <tr class="ref-row"><td><code>co.compressor_mono, co.compressor_stereo, co.limiter_1176_R4_mono, co.limiter_1176_R4_stereo</code></td><td class="tag-ok">Allowed</td><td>`40–56 B` state; `compressor_mono` stereo is `~26.5%` DSP load (use `*_stereo` to save DSP).</td></tr>
-              <tr class="ref-row"><td><code>ef.cubicnl_nodc, ef.gate_stereo, ef.speakerbp, ef.stereo_width, ef.dryWetMixer, ef.echo, ef.transpose, ef.softclipQuadratic, ef.wavefold</code></td><td class="tag-ok">Allowed</td><td>`dspload=2.0–7.23%`; keep `ef.echo(maxDuration, ...)` under `~1.0 s` (`&lt; 529 KB` SDRAM).</td></tr>
-              <tr class="ref-row"><td><code>re.dattorro_rev, re.jcrev</code></td><td class="tag-ok">Allowed</td><td>Dattorro plate (`dspload=8.52%`) and JCRev (`dspload=8.5%`) pass all 6 checks.</td></tr>
-              <tr class="ref-row"><td><code>ve.moog_vcf, ve.moogLadder, ve.korg35LPF, ve.oberheimLPF, ve.crybaby, ve.autowah, ve.wah4</code></td><td class="tag-ok">Allowed</td><td>Virtual-analog filters &amp; wahs (`dspload=2.43–13.05%`).</td></tr>
+              <tr class="ref-row"><td><code>ro.cross, ro.hadamard, ro.interleave, ro.butterfly</code></td><td class="tag-ok">Allowed</td><td>Pure routing, `16 B` state, `~2` dspload (of 270).</td></tr>
+              <tr class="ref-row"><td><code>sp.panner, sp.stereoize, sp.spat</code></td><td class="tag-ok">Allowed</td><td>Stereo panning/width, `16 B` state, `~2` dspload (of 270).</td></tr>
+              <tr class="ref-row"><td><code>en.ar, en.asr, en.adsr, en.smoothEnvelope, en.dx7envelope</code></td><td class="tag-ok">Allowed</td><td>Envelopes, `24–48 B` state, `~2.9–6.6` dspload (of 270).</td></tr>
+              <tr class="ref-row"><td><code>co.compressor_mono, co.compressor_stereo, co.limiter_1176_R4_mono, co.limiter_1176_R4_stereo</code></td><td class="tag-ok">Allowed</td><td>`40–56 B` state; `compressor_mono` stereo is `~26.5` dspload (of 270) (use `*_stereo` to save DSP).</td></tr>
+              <tr class="ref-row"><td><code>ef.cubicnl_nodc, ef.gate_stereo, ef.speakerbp, ef.stereo_width, ef.dryWetMixer, ef.echo, ef.transpose, ef.softclipQuadratic, ef.wavefold</code></td><td class="tag-ok">Allowed</td><td>`dspload=2.0–7.23`; keep `ef.echo(maxDuration, ...)` under `~1.0 s` (`&lt; 529 KB` SDRAM).</td></tr>
+              <tr class="ref-row"><td><code>re.dattorro_rev, re.jcrev</code></td><td class="tag-ok">Allowed</td><td>Dattorro plate (`dspload=8.52`) and JCRev (`dspload=8.5`) pass all 6 checks.</td></tr>
+              <tr class="ref-row"><td><code>ve.moog_vcf, ve.moogLadder, ve.korg35LPF, ve.oberheimLPF, ve.crybaby, ve.autowah, ve.wah4</code></td><td class="tag-ok">Allowed</td><td>Virtual-analog filters &amp; wahs (`dspload=2.43–13.05`).</td></tr>
               <tr class="ref-row"><td><code>aa.clip</code></td><td class="tag-ok">Allowed</td><td>Antialiased hard clip (`aa.*`).</td></tr>
               <tr class="ref-row"><td><code>an.amp_follower_ud</code></td><td class="tag-ok">Allowed</td><td>Envelope follower (`an.*`).</td></tr>
               <tr class="ref-row"><td><code>ba.if, ba.db2linear, ba.latch, ba.pulse, ba.semi2ratio, ba.sec2samp</code></td><td class="tag-ok">Allowed</td><td>Basic utilities (`ba.*`). Use `zm_ms2samp` for ms.</td></tr>
@@ -118,7 +118,7 @@
               <tr class="ref-row"><td><code>fi.lowpass, fi.highpass, fi.dcblocker, fi.allpass_comb, fi.tf1, fi.svf.*</code></td><td class="tag-ok">Allowed</td><td>Standard IIR/FIR/SVF filters (`fi.*`).</td></tr>
               <tr class="ref-row"><td><code>ma.SR, ma.tanh, ma.frac, ma.PI</code></td><td class="tag-ok">Allowed</td><td>Math constants &amp; `rewriter.py`-inlined functions (`ma.*`).</td></tr>
               <tr class="ref-row"><td><code>no.noise, no.pink_noise, no.lfnoise</code></td><td class="tag-ok">Allowed</td><td>Noise generators (`no.*`).</td></tr>
-              <tr class="ref-row"><td><code>os.phasor, os.osc, os.osccos</code></td><td class="tag-ok">Allowed</td><td>Wavetable-free (`os.osc`/`os.osccos` are automatically rewritten to `sin`/`cos` + `os.phasor` for `faust.exe`, `dspload=4.33%`).</td></tr>
+              <tr class="ref-row"><td><code>os.phasor, os.osc, os.osccos</code></td><td class="tag-ok">Allowed</td><td>Wavetable-free (`os.osc`/`os.osccos` are automatically rewritten to `sin`/`cos` + `os.phasor` for `faust.exe`, `dspload=4.33`).</td></tr>
               <tr class="ref-row"><td><code>si.smoo, si.smooth</code></td><td class="tag-ok">Allowed</td><td>Parameter smoothing (`si.*`).</td></tr>
             </tbody>
           </table>

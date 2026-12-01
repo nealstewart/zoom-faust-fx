@@ -11,7 +11,7 @@
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 104,
+  "state_bytes": 128,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -70,6 +70,12 @@
       "explanation": "PS1 SPU 16-bit RAM saturation and progressive lo-fi repeat grit (0..100%)."
     },
     {
+      "name": "Attack",
+      "max": 100,
+      "default": 0,
+      "explanation": "BBD-style transient softening on echo repeats (0 = crisp digital attack, 100 = soft compander clamp & smear)."
+    },
+    {
       "name": "Mix",
       "max": 100,
       "default": 45,
@@ -95,5 +101,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "30c709dda72621b6c54fb3a7dc8e77eab4baa62f0ad756f5234bf17a2f6a1b08"
+  "source_sha256": "59c01c6c2716e9f9d63f6ae3609450266e257cafb0e32c542ad37cd604c1b17e"
 }

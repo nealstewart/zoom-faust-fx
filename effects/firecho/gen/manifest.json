@@ -11,7 +11,7 @@
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 104,
+  "state_bytes": 80,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -58,6 +58,18 @@
       "explanation": "0 = clean 16-bit saturation, 100 = classic SNES S-DSP signed 16-bit overflow wraparound."
     },
     {
+      "name": "HPF",
+      "max": 100,
+      "default": 35,
+      "explanation": "Echo feedback low-cut filter (0 = 80 Hz tight floor, 35 = 150 Hz default, 100 = 650 Hz thin dub repeats)."
+    },
+    {
+      "name": "Attack",
+      "max": 100,
+      "default": 0,
+      "explanation": "BBD-style transient softening on echo repeats (0 = crisp digital attack, 100 = soft compander clamp & smear)."
+    },
+    {
       "name": "Mix",
       "max": 100,
       "default": 45,
@@ -83,5 +95,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "cbac6eb538c6a3c435f429d9696186b490e808d526c91240d9c46542f4e0ea9d"
+  "source_sha256": "e10f35210ec28ca060e6925f0b156100a4a0114d54f98e742218a7652ca6b3df"
 }
