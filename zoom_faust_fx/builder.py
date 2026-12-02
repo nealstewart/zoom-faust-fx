@@ -99,7 +99,7 @@ def build_steps(
     if spec.source_type == "dsp":
         work_dir = out_dir / "_work"
         work_dir.mkdir(parents=True, exist_ok=True)
-    elif (spec.source_path / "gen").is_dir() and spec.dsp_path is not None:
+    elif spec.dsp_path is not None:
         work_dir = spec.source_path / "gen"
         work_dir.mkdir(parents=True, exist_ok=True)
     elif spec.manifest_path is not None:
