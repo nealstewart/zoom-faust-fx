@@ -1023,6 +1023,30 @@ function scheduleAcidStep(freq, when, stepDur, accent, slide) {
   }
 }
 
+function scheduleWholeSawNote(freq, when, noteDur, peakAmp = 0.42) {
+  const ctx = state.ctx;
+  if (!ctx || !state.inputBus) return;
+  const attack = 0.005;
+  const release = Math.min(0.04, noteDur * 0.1);
+  const holdEnd = Math.max(when + attack, when + noteDur - release);
+  const endTime = when + noteDur;
+
+  const osc = ctx.createOscillator();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(freq, when);
+
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, when);
+  env.gain.linearRampToValueAtTime(peakAmp, when + attack);
+  env.gain.setValueAtTime(peakAmp, holdEnd);
+  env.gain.exponentialRampToValueAtTime(0.0001, endTime);
+
+  osc.connect(env);
+  env.connect(state.inputBus);
+  osc.start(when);
+  osc.stop(endTime + 0.02);
+}
+
 function schedulePadNote(freq, when, holdDur = 2.4, peakAmp = 0.14, pan = 0) {
   const ctx = state.ctx;
   if (!ctx || !state.inputBus) return;
@@ -1308,10 +1332,20 @@ async function toggleAutoRiff() {
   btn.classList.remove("btn-primary");
   btn.classList.add("btn-toggle", "active");
 
-  // Lookahead scheduler locked to state.bpm (16th-note acid or 2-bar dreamy pad chords)
+  // Lookahead scheduler locked to state.bpm (16th-note acid, 2-bar dreamy pad, or 1-bar whole-note saw)
   state.autoRiffTimer = setInterval(() => {
     if (!state.ctx) return;
-    const isPadSeq = $("acidPatternSelect")?.value === "dreamy_pad";
+    const patVal = $("acidPatternSelect")?.value;
+    if (patVal === "whole_saw") {
+      const barDur = (60.0 / state.bpm) * 4.0; // 1 whole note (4 beats) at toolbar BPM
+      while (acidNextStepTime < state.ctx.currentTime + 0.2) {
+        scheduleWholeSawNote(110.0, acidNextStepTime, barDur * 0.94, 0.42);
+        acidNextStepTime += barDur;
+        state.autoRiffStep++;
+      }
+      return;
+    }
+    const isPadSeq = patVal === "dreamy_pad";
     if (isPadSeq) {
       // Each dreamy chord spans 2 full bars (8 beats), overlapping with >1s attack & release
       const chordDur = (60.0 / state.bpm) * 8.0;

@@ -41,7 +41,42 @@ DRY_SAMPLES = [
     ("vocals_ps1_0_dry.wav", "Dry Vocals"),
     ("formant_blips_0_dry.wav", "Formant Blips (Dry)"),
     ("formant_rubs_0_dry.wav", "Formant Rubs (Dry)"),
+    ("saw_whole_note_dry.wav", "Whole Note Saw (A2, Dry)"),
 ]
+
+
+def ensure_saw_whole_note_wav(dst: Path) -> None:
+    """Synthesize a seamless 2.0 s (1 whole note @ 120 BPM) bandlimited A2 (110 Hz) saw wave."""
+    import math
+    import struct
+    import wave
+
+    sr = 44100
+    f0 = 110.0
+    # 4410 samples = exact 11 cycles of 110 Hz @ 44.1 kHz; repeat 20x = 2.0 s (whole note @ 120 BPM)
+    period_len = 4410
+    repeats = 20
+    max_h = int(18000.0 / f0)
+    raw = [0.0] * period_len
+    for k in range(1, max_h + 1):
+        # Lanczos sigma factor avoids Gibbs overshoot while keeping crisp saw harmonics
+        x = math.pi * k / (max_h + 1)
+        sigma = math.sin(x) / x
+        amp = (2.0 / math.pi) * ((-1.0) ** (k + 1)) * (sigma / k)
+        w = 2.0 * math.pi * f0 * k / sr
+        for i in range(period_len):
+            raw[i] += amp * math.sin(w * i)
+    rms = math.sqrt(sum(v * v for v in raw) / period_len)
+    scale = (0.24 / rms) * 32767.0 if rms > 1e-9 else 0.0
+    chunk = bytearray()
+    for v in raw:
+        s = max(-32767, min(32767, int(round(v * scale))))
+        chunk += struct.pack("<hh", s, s)
+    with wave.open(str(dst), "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(bytes(chunk) * repeats)
 
 
 def find_zig_exe() -> Path:
@@ -535,15 +570,19 @@ def main() -> int:
     samples_meta = []
     for fname, label in DRY_SAMPLES:
         src = SAMPLES_DIR / fname
+        dst = DIST_SAMPLES_DIR / fname
         if src.is_file():
-            dst = DIST_SAMPLES_DIR / fname
             shutil.copy2(src, dst)
-            samples_meta.append({
-                "id": fname,
-                "label": label,
-                "url": f"dist/samples/{fname}",
-                "bytes": dst.stat().st_size,
-            })
+        elif fname == "saw_whole_note_dry.wav":
+            ensure_saw_whole_note_wav(dst)
+        else:
+            continue
+        samples_meta.append({
+            "id": fname,
+            "label": label,
+            "url": f"dist/samples/{fname}",
+            "bytes": dst.stat().st_size,
+        })
 
     out_json = DIST_DIR / "effects.json"
     payload = {

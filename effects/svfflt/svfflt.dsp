@@ -44,10 +44,12 @@ res_n      = res_knob * 0.01;
 res_curve  = (1.0 - (1.0 - res_n) * (1.0 - res_n)) : si.smoo;
 
 drv_n      = drive_knob * 0.01;
-pre_scale  = ba.selectn(6, type_i, 0.45, 1.05, 0.85, 1.10, 1.20, 1.55);
-drv_g_raw  = 1.0 + (8.0 * pre_scale) * drv_n * drv_n;
+drv_s      = drv_n : si.smoo;
+pre_scale  = ba.selectn(6, type_i, 0.80, 1.15, 1.00, 1.20, 1.35, 1.75);
+drv_g_raw  = 1.0 + (16.0 * pre_scale) * drv_n * drv_n;
 drv_gain   = drv_g_raw : si.smoo;
-drv_makeup = (0.24 / ma.tanh(0.24 * drv_g_raw)) : si.smoo;
+// Partial makeup so high Drive pushes ~2x hotter into the filter's internal nonlinearities
+drv_makeup = ((0.24 + 0.30 * drv_n) / ma.tanh(0.24 * drv_g_raw)) : si.smoo;
 
 // ---- Stereo Orchestration ----
 pre_drive(x) = ma.tanh(x * drv_gain) * drv_makeup;
@@ -57,7 +59,7 @@ flt_ch(ch, x) = y : fi.dcblocker : zm_soft_clip : *(level_knob)
         xh = fi.highpass(1, 30.0, x);
         xm = pre_drive(0.5 * (xh' + xh));
         xc = pre_drive(xh);
-        y  = zm_vafilt(ch, xm, xc, g_2x, res_curve, drv_n, type_i, mode_i);
+        y  = zm_vafilt(ch, xm, xc, g_2x, res_curve, drv_s, type_i, mode_i);
     };
 
 process(xL, xR) = flt_ch(0, xL), flt_ch(1, xR);
