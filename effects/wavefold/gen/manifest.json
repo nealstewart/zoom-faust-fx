@@ -1,0 +1,67 @@
+{
+  "name": "Wave Folde",
+  "filename": "XXWVFLD",
+  "id": "070012e0",
+  "version": "1.00",
+  "display": "WAVEFLD",
+  "badge": "WF",
+  "description": "4x-oversampled ADAA West-Coast analog wavefolder (Buchla/Lockhart/Serge/Clip) with symmetry bias, pre-fold smoothing LPF, and post-fold tone.",
+  "dspload": 2.55,
+  "kernel": "wavefold.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 96,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Mode",
+      "values": [
+        "WEST",
+        "LOCK",
+        "SERGE",
+        "CLIP"
+      ],
+      "default": 0,
+      "explanation": "Folder topology (WEST = Buchla sine fold, LOCK = Lockhart asymmetric crease, SERGE = dual-stage wave multiplier, CLIP = folder + gritty sub-fold)."
+    },
+    {
+      "name": "Fold",
+      "max": 100,
+      "default": 45,
+      "explanation": "Wavefolder drive / number of folds (0 = warm saturation, 45 = juicy fold, 100 = multi-fold metallic harmonics)."
+    },
+    {
+      "name": "Sym",
+      "max": 100,
+      "default": 50,
+      "explanation": "Symmetry / DC bias offset (50 = symmetric odd harmonics; <50 or >50 adds asymmetric even harmonics & vocal formants)."
+    },
+    {
+      "name": "PreLP",
+      "max": 100,
+      "default": 70,
+      "explanation": "Pre-fold low-pass filter (0 = dark 350 Hz rubbery fundamental, 100 = wide open 16 kHz)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 65,
+      "explanation": "Post-fold low-pass tone control (0 = dark 600 Hz, 100 = bright open overtones)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 85,
+      "explanation": "Parallel dry/wet blend (0 = dry, 85 = punchy folded blend, 100 = full wet)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "source_sha256": "060fbfb16d337bd42636522457a7bda449d80a7e04d91402704891c12f9dce00"
+}

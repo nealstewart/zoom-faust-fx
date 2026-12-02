@@ -1,0 +1,5 @@
+// effects/wavefold/helpers.lib — FFI binding for effects/wavefold/helpers.h
+zm_wavefold4_step(u_prev, u_curr, zero_off, mode, lp_prev) =
+    ffunction(float sh_wavefold4_step(float, float, float, int, float), "", "")(
+        u_prev, u_curr, zero_off, mode, lp_prev
+    );

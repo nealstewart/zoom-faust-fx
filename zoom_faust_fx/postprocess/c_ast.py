@@ -162,7 +162,7 @@ _FLOAT_RETURNING_FUNCS = frozenset(
         "sh_minf", "sh_maxf", "sh_clipf", "sh_ceilf", "sh_roundf", "sh_signf",
         "sh_atanf", "sh_atan2f", "sh_asinf", "sh_acosf", "sh_sinhf", "sh_coshf",
         "sh_log2f", "sh_log10f", "sh_dread_3", "sh_dread_2", "sh_dread_1",
-        "sh_dread_1_fast", "sh_dread_i", "sh_ja_hyst_step",
+        "sh_dread_1_fast", "sh_dread_i",
     }
 )
 
@@ -302,7 +302,7 @@ class CTypeEnv:
             fn_node = cur.child_by_field_name("function")
             if fn_node is not None:
                 fn_name = node_text(fn_node, src_bytes)
-                if fn_name in _FLOAT_RETURNING_FUNCS or fn_name.startswith("mydsp_faustpower"):
+                if fn_name in _FLOAT_RETURNING_FUNCS or fn_name.startswith(("mydsp_faustpower", "sh_")):
                     return "float"
                 if fn_name.startswith("__sh_lfo_"):
                     return "float"

@@ -2,43 +2,66 @@
   "name": "SVF Filter",
   "filename": "XXSVFFLT",
   "id": "07001160",
-  "version": "1.00",
+  "version": "2.20",
   "display": "SVF FLT",
   "badge": "SF",
-  "description": "Resonant 2-pole SVF synth filter + tanh saturator for Zoom MS Plus.",
-  "dspload": 6.08,
+  "description": "2x-oversampled 6-type ZDF analog filter (CLEAN SVF, Korg35 MS-20, Moog 24 dB Ladder, TB-303 Diode Ladder, Wasp CMOS, Sherman) with LP/BP/HP modes.",
+  "dspload": 2.0,
   "kernel": "svfflt.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 48,
+  "state_bytes": 104,
   "scaffold": "cleanroom",
   "params": [
     {
-      "name": "Drive",
-      "max": 100,
-      "default": 45,
-      "explanation": "Pre-filter tanh saturation drive (0..100)."
+      "name": "Type",
+      "values": [
+        "CLEAN",
+        "MS20",
+        "LADDER",
+        "DIODE",
+        "WASP",
+        "SHERMN"
+      ],
+      "default": 0,
+      "explanation": "Analog filter circuit (CLEAN SVF, Korg35 MS20, 24 dB Moog LADDER, 303 DIODE ladder, WASP CMOS, SHERMN)."
+    },
+    {
+      "name": "Mode",
+      "values": [
+        "LP",
+        "BP",
+        "HP"
+      ],
+      "default": 0,
+      "explanation": "Filter response (LP = low-pass, BP = band-pass, HP = high-pass)."
     },
     {
       "name": "Freq",
       "max": 100,
-      "default": 17,
-      "explanation": "Resonant 2-pole SVF low-pass cutoff (180..7500 Hz)."
+      "default": 11,
+      "explanation": "Filter cutoff frequency (80..12000 Hz)."
     },
     {
       "name": "Res",
-      "max": 93,
-      "default": 28,
-      "explanation": "Filter resonance Q factor (1..10)."
+      "max": 100,
+      "default": 35,
+      "explanation": "Resonance amount (0..100; >75 pushes into self-oscillation)."
+    },
+    {
+      "name": "Drive",
+      "max": 100,
+      "default": 30,
+      "explanation": "Pre-filter input drive (0..100)."
     },
     {
       "name": "Level",
       "max": 100,
       "default": 80,
-      "explanation": "Output level (80 is unity gain).",
+      "explanation": "Master output level (80 is unity gain).",
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "36d2ca39e8be149dd0666fed31fffca9f0e8daf97408aabe67371f5dd9f9c0a9"
+  "source_sha256": "9132a30b0258369dcd7de8a53b08d8c738409c44ac8775eddbeaeb5c4f3f2db9"
 }

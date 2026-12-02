@@ -1,0 +1,5 @@
+// effects/luxtape/helpers.lib — FFI binding for effects/luxtape/helpers.h
+zm_ja_hyst_step(m_prev, h_prev, h_curr, inv_a, c_inv_a, one_m_c, inv_k, leak) =
+    ffunction(float sh_ja_hyst_step(float, float, float, float, float, float, float, float), "", "")(
+        m_prev, h_prev, h_curr, inv_a, c_inv_a, one_m_c, inv_k, leak
+    );

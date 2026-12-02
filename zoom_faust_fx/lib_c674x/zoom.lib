@@ -33,12 +33,6 @@ zm_soft_clip(x) = xc - 0.14814815 * xc * xc * xc
 zm_quant12(s) = int(s * 2048.0) * 0.00048828125;
 zm_sat16(x) = int(zm_soft_clip(x) * 16384.0) * 0.00006103515625;
 
-// Compile-time inlined Jiles-Atherton hysteresis sub-step (opaque leaf to Faust, static inline in C)
-zm_ja_hyst_step(m_prev, h_prev, h_curr, inv_a, c_inv_a, one_m_c, inv_k, leak) =
-    ffunction(float sh_ja_hyst_step(float, float, float, float, float, float, float, float), "", "")(
-        m_prev, h_prev, h_curr, inv_a, c_inv_a, one_m_c, inv_k, leak
-    );
-
 // ---- 3. Grain Windowing & Phase Accumulators ----
 zm_tukey20(p) = u * u * (3.0 - 2.0 * u)
     with {

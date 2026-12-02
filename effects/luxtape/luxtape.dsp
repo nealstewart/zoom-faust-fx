@@ -42,6 +42,7 @@ declare zd2_dspload "53";
 
 import("stdfaust.lib");
 import("zoom.lib");
+import("helpers.lib");
 
 // ---- 9-Knob Control Surface (Format..Tone | Bump..Mix | Level) ----
 fmt_sel = hslider("Format[1][values:30IPS|REEL|7.5IPS|CRO2|FERRIC|VHS][tooltip:Tape format (30IPS = mastering AES, REEL = 15 IPS studio, 7.5IPS = vintage reel, CRO2 = Type II chrome, FERRIC = Type I warm, VHS = linear video tape).]", 1, 0, 5, 1);

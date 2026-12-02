@@ -295,6 +295,7 @@ def convert_faust_c_to_zd2_kernel(
     faust_c_source: str,
     meta: FaustMeta,
     dsp_params: List[FaustParam],
+    extra_helpers_c: str = "",
 ) -> Tuple[str, int, List[FaustParam]]:
     """
     Takes the C source produced by `faust -lang c` and transforms it into a
@@ -715,4 +716,5 @@ def convert_faust_c_to_zd2_kernel(
         fsw_active_var_name=fsw_active_var_name,
         is_unlatch_var_name=is_unlatch_var_name,
         lfo_specs=lfo_specs,
+        extra_helpers_c=extra_helpers_c,
     )

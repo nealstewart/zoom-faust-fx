@@ -18,6 +18,8 @@
 //        clock (`SE50_DAC_STEP = 32000 / 44100 = 0.72562358`, `ba.latch`) with
 //        cubic soft clipping and 12-bit signed PCM quantization -> reconstruction
 //        filter (`si.smooth(0.42)`), tapped for the soft-limited pitch feedback loop.
+//      - NOTE: The resulting 32 kHz ZOH aliasing & 12.1 kHz beat imaging are
+//        intentional — this effect targets metallic 1990s EBM vocal shimmer/grit.
 
 declare name "Rack Pitch";
 declare zd2_filename "XXRCKPTC";

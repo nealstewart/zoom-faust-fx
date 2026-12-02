@@ -105,12 +105,14 @@ def compile_dsp_to_kernel(
     mem_report: Optional[FaustMemoryReport] = None
     kernel_c: Optional[str] = None
     state_bytes = 0
+    helpers_h = dsp_path.parent / "helpers.h"
+    extra_helpers_c = helpers_h.read_text(encoding="utf-8") if helpers_h.is_file() else ""
 
     if from_c_path is not None:
         faust_c_code = from_c_path.resolve().read_text(encoding="utf-8")
         mode_used = f"pre-generated FAUST C ({from_c_path.name})"
         kernel_c, state_bytes, params = convert_faust_c_to_zd2_kernel(
-            faust_c_code, meta, params
+            faust_c_code, meta, params, extra_helpers_c=extra_helpers_c
         )
     else:
         exe_name = faust_bin or os.environ.get("FAUST_BIN", "faust")
@@ -162,7 +164,7 @@ def compile_dsp_to_kernel(
         faust_c_code = res.stdout
         validate_faust_c_output(faust_c_code)
         kernel_c, state_bytes, params = convert_faust_c_to_zd2_kernel(
-            faust_c_code, meta, params
+            faust_c_code, meta, params, extra_helpers_c=extra_helpers_c
         )
         mode_used = f"external faust CLI ({faust_exe})"
 

@@ -1,0 +1,5 @@
+// effects/svfflt/helpers.lib — FFI binding for effects/svfflt/helpers.h
+zm_vafilt(ch, xm, xc, g, res_c, drv_n, type, mode) =
+    ffunction(float sh_vafilt_ch(int, float, float, float, float, float, int, int), "", "")(
+        ch, xm, xc, g, res_c, drv_n, type, mode
+    );
