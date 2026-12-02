@@ -6,7 +6,7 @@
   "display": "SVF FLT",
   "badge": "SF",
   "description": "2x-oversampled 6-type ZDF analog filter (CLEAN SVF, Korg35 MS-20, Moog 24 dB Ladder, TB-303 Diode Ladder, Wasp CMOS, Sherman) with LP/BP/HP modes.",
-  "dspload": 50.85,
+  "dspload": 50.8,
   "kernel": "svfflt.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -63,5 +63,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "047c74678046ea1565e6db4a3001f1715e075fbb3845552df460de50cff65705"
+  "source_sha256": "1b6af2b358c59a5681ab78e37659a56810815f7e0cf9080d56b93d7ad6b7a3e2"
 }
