@@ -556,9 +556,11 @@ static inline float sh_vafilt_ch_impl(
         float G4 = G2 * G2;
         float k = 3.90f * res_c;
         float a0 = sh_rcp_pos(1.0f + k * G4);
+        /* Partial Moog bass-loss compensation so switching Type keeps matched loudness */
+        float comp = 1.0f + 0.55f * k;
         float s1 = s[0], s2 = s[1], s3 = s[2], s4 = s[3];
         for (sub = 0; sub < 2; sub++) {
-            float x_in = (sub == 0) ? xm : xc;
+            float x_in = ((sub == 0) ? xm : xc) * comp;
             float S = omG * (G3 * s1 + G2 * s2 + G * s3 + s4);
             float u = sh_vafilt_sclip((x_in - k * S) * a0 * 0.95f) * 1.0526316f;
             float v1 = G * (u - s1);
@@ -573,7 +575,7 @@ static inline float sh_vafilt_ch_impl(
             float v4 = G * (y3 - s4);
             float y4 = sh_vafilt_sclip((v4 + s4) * 0.85f) * 1.1764706f;
             s4 = y4 + v4;
-            float y = (mode == 0) ? y4 : ((mode == 1) ? (2.0f * (y2 - y3)) : (u - 4.0f * y1 + 6.0f * y2 - 4.0f * y3 + y4));
+            float y = (mode == 0) ? y4 : ((mode == 1) ? (2.0f * (y2 - y3)) : ((u - 4.0f * y1 + 6.0f * y2 - 4.0f * y3 + y4) * sh_rcp_pos(comp)));
             if (sub == 0)
                 y_a = y;
             else
@@ -605,6 +607,9 @@ static inline float sh_vafilt_ch_impl(
         float g_cl = sh_clipf(g * 2.1f, 0.0f, 1.0f);
         float k = (16.4f - 4.5f * g_cl * g_cl) * res_c;
         float a0 = sh_rcp_pos(1.0f + k * Gamma);
+        /* Diode-ladder passband & resonance-loss makeup so Type switching stays level-matched */
+        float lp_mk = 2.6f * (1.0f + 0.14f * k);
+        float bp_mk = 4.2f * (1.0f + 0.08f * k);
         float s1 = s[0], s2 = s[1], s3 = s[2], s4 = s[3];
         for (sub = 0; sub < 2; sub++) {
             float x_in = (sub == 0) ? xm : xc;
@@ -630,7 +635,7 @@ static inline float sh_vafilt_ch_impl(
             float v4 = alpha * (in4 - s4);
             float y4 = sh_vafilt_sclip((v4 + s4) * 0.85f) * 1.1764706f;
             s4 = y4 + v4;
-            float y = (mode == 0) ? (y4 * 1.65f) : ((mode == 1) ? (3.3f * (y2 - y3)) : (u - 4.0f * y1 + 6.0f * y2 - 4.0f * y3 + y4));
+            float y = (mode == 0) ? (y4 * lp_mk) : ((mode == 1) ? ((y2 - y3) * bp_mk) : (u - 4.0f * y1 + 6.0f * y2 - 4.0f * y3 + y4));
             if (sub == 0)
                 y_a = y;
             else
