@@ -12,10 +12,9 @@
 
 // ---- 1. Fast 1-Pole Filters & Smoothers (`fi.*` / `si.*`) ----
 
-// 1-pole EMA smoother with direct alpha coefficient `a` in (0, 1):
-//   y[n] = y[n-1] + a * (x[n] - y[n-1]) = (1 - a) * y[n-1] + a * x[n]
-// Expressed in standard Faust via `si.smooth(1.0 - a)`.
-zm_ema(a, x) = si.smooth(1.0 - a, x);
+// 1-pole EMA filter with direct alpha coefficient `a` in (0, 1):
+//   y[n] = a * x[n] + (1 - a) * y[n-1]
+zm_ema(a, x) = (x * a) : + ~ *(1.0 - a);
 
 // 1st-order all-pass phase disperser:
 //   H(z) = (g + z^-1) / (1 + g * z^-1)

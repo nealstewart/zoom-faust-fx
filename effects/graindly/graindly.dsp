@@ -43,7 +43,7 @@ import("stdfaust.lib");
 import("zoom.lib");
 
 // ---- 9 Knobs (+ Trailing Footswitch Toggle) ----
-time_k   = hslider("Time[1][tooltip:Base delay offset into the stereo history buffer (0..100 = 0..1.2 s).]", 35, 0, 100, 1);
+time_click = hslider("Time[1][time_sync:0..1200][tooltip:Base delay offset: 0..1200 ms (clicks 0..1200), then 1/16..1/4. synced to pedal BPM.]", 420, 0, 1207, 1);
 size_ms  = hslider("Size[2][unit:ms][tooltip:Grain window duration (25..250 ms).]", 90, 25, 250, 1);
 pitch_i  = hslider("Pitch[3][values:-12|-7|-5|0|+5|+7|+12|REV][tooltip:Grain pitch in semitones, or REV for reversed (-1.0x) grains.]", 3, 0, 7, 1);
 mix_k    = hslider("Mix[4][tooltip:Equal-power Dry/Wet blend (0 = dry, 50 = balanced, 100 = 100% wet).]", 40, 0, 100, 1);
@@ -59,7 +59,8 @@ BUF_N    = 65536;     // per-channel ring size (power of two)
 D_MAX    = 65500.0;   // hard read-head ceiling (keeps Faust's ring at exactly 65,536)
 D_MIN    = 2.0;
 
-time_s   = time_k * 529.2 : si.smoo;                          // 0..52,920 samples (1.2 s)
+time_ms  = zm_time_sync_ms(time_click, 0.0, 1200.0, zm_bpm);
+time_s   = zm_ms2samp(time_ms) : si.smoo;                     // 0..52,920 samples (1.2 s)
 g_inc    = 1000.0 / (size_ms * ma.SR) : si.smoo;              // grain phasor increment
 g_len    = size_ms * 0.001 * ma.SR : si.smoo;                 // grain length in samples
 spray_d  = spray_k * 220.5 : si.smoo;                         // +-0..500 ms scatter depth

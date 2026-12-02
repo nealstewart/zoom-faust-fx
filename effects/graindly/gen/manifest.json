@@ -6,7 +6,7 @@
   "display": "GRAINDLY",
   "badge": "GD",
   "description": "Stereo 4-voice granular delay: 1.48 s shared SDRAM buffer, stepped pitch / reverse grains, spray clouds, and toned DC-safe regenerative feedback.",
-  "dspload": 31.61,
+  "dspload": 33.29,
   "kernel": "graindly.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -16,9 +16,23 @@
   "params": [
     {
       "name": "Time",
-      "max": 100,
-      "default": 35,
-      "explanation": "Base delay offset into the stereo history buffer (0..100 = 0..1.2 s)."
+      "max": 1207,
+      "default": 420,
+      "explanation": "Base delay offset: 0..1200 ms (clicks 0..1200), then 1/16..1/4. synced to pedal BPM.",
+      "bpm_sync": true,
+      "time_sync": {
+        "min_ms": 0,
+        "max_ms": 1200,
+        "notes": [
+          "1/16",
+          "1/8T",
+          "1/8",
+          "1/4T",
+          "1/8.",
+          "1/4",
+          "1/4."
+        ]
+      }
     },
     {
       "name": "Size",
@@ -91,5 +105,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "3348a2bfad5a3175932197077953c9a2e3b9e99dff3b17a404789f9511c590bf"
+  "source_sha256": "9a2e6000ef77c5b88eb4b10bdf74e9dd9374d1b2155e48e205f9de51cce40f7b"
 }
