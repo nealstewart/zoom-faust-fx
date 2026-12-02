@@ -191,22 +191,24 @@ def analyze_dis_file(dis_path: Path, eff_name: str = "", *, strict: bool = True)
         loop_lines = raw_lines[loop_start:loop_end]
         loop_cyc, loop_inst, loop_spills = count_vliw_cycles_in_lines(loop_lines)
 
-        skipped_cyc = 0
+        skipped_mask = [False] * len(loop_lines)
         i = 0
         while i < len(loop_lines):
             s = loop_lines[i]
-            if not s.startswith("[") and not re.match(r"^\|\|\s*\[", s):
+            if not skipped_mask[i] and not s.startswith("[") and not re.match(r"^\|\|\s*\[", s):
                 m_fwd = re.search(r"\bB(?:NOP)?\.S[12]\s+(\$C\$L\d+)", s)
                 if m_fwd:
                     target_lbl = m_fwd.group(1)
                     for j in range(i + 1, len(loop_lines)):
                         if loop_lines[j] == f"{target_lbl}:":
-                            alt_cyc, _, _ = count_vliw_cycles_in_lines(loop_lines[i + 2 : j])
-                            skipped_cyc += alt_cyc
+                            for k in range(i + 2, j):
+                                skipped_mask[k] = True
                             break
             i += 1
 
-        effective_iter_cyc = max(1, loop_cyc - skipped_cyc)
+        effective_lines = [line for k, line in enumerate(loop_lines) if not skipped_mask[k]]
+        effective_iter_cyc, _, _ = count_vliw_cycles_in_lines(effective_lines)
+        effective_iter_cyc = max(1, effective_iter_cyc)
         pre_lines = raw_lines[:loop_start]
         trip_count = 16
         is_sw_pipelined = False

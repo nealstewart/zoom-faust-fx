@@ -6,7 +6,7 @@
   "display": "WAVEFLD",
   "badge": "WF",
   "description": "4x-oversampled ADAA West-Coast analog wavefolder (Buchla/Lockhart/Serge/Clip) with symmetry bias, pre-fold smoothing LPF, and post-fold tone.",
-  "dspload": 2.55,
+  "dspload": 52.49,
   "kernel": "wavefold.c",
   "kernel_section": "text",
   "allow_stack": true,
