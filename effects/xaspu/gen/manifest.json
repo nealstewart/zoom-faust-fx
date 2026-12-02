@@ -6,7 +6,7 @@
   "display": "XA SPU",
   "badge": "XA",
   "description": "32-bit era 4-bit XA ADPCM codec and 4-point Gaussian DAC interpolator lo-fi processor.",
-  "dspload": 23,
+  "dspload": 17.99,
   "kernel": "xaspu.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -17,13 +17,13 @@
     {
       "name": "Rate",
       "max": 100,
-      "default": 50,
-      "explanation": "SPU voice sample clock (0 = 6 kHz dark loop, 50 = 19.6 kHz VAG, 100 = 44.1 kHz)."
+      "default": 56,
+      "explanation": "SPU voice sample clock (0 = 6 kHz dark loop, 56 = 22.05 kHz VAG, 89 = 37.8 kHz XA, 100 = 44.1 kHz)."
     },
     {
       "name": "ADPCM",
       "max": 100,
-      "default": 55,
+      "default": 50,
       "explanation": "4-bit XA ADPCM intensity and predictor drive (0 = 16-bit PCM, 50 = 4-bit XA, 100 = slope-overload crunch)."
     },
     {
@@ -47,7 +47,7 @@
     {
       "name": "Width",
       "max": 100,
-      "default": 40,
+      "default": 100,
       "explanation": "Stereo sample width (0 = mono 512KB RAM-saver voice, 100 = full stereo)."
     },
     {
@@ -58,5 +58,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "846bb9cd688d8b1630c9161c96f4a6ed337f6f5031456e0916adf7dce0558ec5"
+  "source_sha256": "37153438c51f0d51d59f630591acec831ae898cc6d856dfaa0b98cb22d57e04e"
 }

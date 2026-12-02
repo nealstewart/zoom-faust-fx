@@ -6,7 +6,7 @@
   "display": "XA CHR",
   "badge": "XA",
   "description": "22.05 kHz 3-voice stereo modulation chorus with 16-bit saturation and warm low-pass rolloff.",
-  "dspload": 13.82,
+  "dspload": 12.95,
   "kernel": "xachr.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -92,5 +92,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "d3e467857d4df29ae2f7d3782a908ad2e089a7e26d8d0012b09c72809efd74d3"
+  "source_sha256": "f4ff977f847b3f0a9d4a97a369e69f366271555c8d57e542198272367059d5cb"
 }

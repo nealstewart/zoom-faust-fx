@@ -28,7 +28,7 @@ Effects dedicated purely to simulating vintage digital audio hardware artifactsâ
 | **[octring](effects/octring/octring.dsp)** | `OCT RING` (`SH`) | `XXOCTRG` (`07001150`) | `Fuzz`, `Oct`, `Ring`, `Freq`, `Mix`, `Level` | Hellektro octave/ring-mod fuzz: full-wave rectifier octave gnarl, internal carrier ring modulator, and 4x oversampled gated velcro fuzz. |
 | **[slewdrv](effects/slewdrv/slewdrv.dsp)** | `SLEW DRV` (`SL`) | `XXSLEWDR` (`07001120`) | `Dist`, `Fltr`, `Tight`, `Mix`, `Level` | 4x oversampled op-amp slew-rate limiter, hard diode clipper, thermal sag, and tone filter. |
 | **[swedsaw](effects/swedsaw/swedsaw.dsp)** | `SWED SAW` (`SW`) | `XXSWDSAW` (`07001140`) | `Dist`, `Col L`, `Col H`, `Mix`, `Level` | High-gain Swedish chainsaw distortion with dual-band resonant mid/high gyrator EQ. |
-| **[tapesat_hi](effects/tapesat_hi/tapesat_hi.dsp)** | `TAPE HI` (`TH`) | `XXTAPEHI` (`07001280`) | `Drive`, `Bias`, `Tone`, `Bump`, `Flutter`, `Level` | High-fidelity RK2 Jiles-Atherton hysteresis, exact ADAA, linear-phase playhead FIR loss, and cubic stereo wow/flutter. |
+| **[luxtape](effects/luxtape/luxtape.dsp)** | `LUX TAPE` (`LT`) | `XXLUXTAP` (`070012d0`) | `Format`, `Drive`, `Bias`, `Tone`, `Bump`, `Flutter`, `Hiss`, `Mix`, `Level` | 6-format 4x-oversampled stereo tape saturation (`30IPS`, `REEL`, `7.5IPS`, `CRO2`, `FERRIC`, `VHS`) with CHOW Jiles-Atherton hysteresis, FET bloom, capstan drag, Brownian drift, FM-to-AM dropouts, modulation noise, and parallel mix. |
 
 ---
 
@@ -45,8 +45,8 @@ Effects dedicated purely to simulating vintage digital audio hardware artifactsâ
 
 | Effect | Display (`Badge`) | ZD2 File (`ID`) | Knobs | Description |
 |---|---|---|---|---|
-| **[rackptch](effects/rackptch/rackptch.dsp)** | `RACK PTC` (`RP`) | `XXRCKPTC` (`07001110`) | `V1 St`, `V1 Lv`, `V2 St`, `V2 Lv`, `V3 St`, `V3 Lv`, `Dry`, `Fdbk`, `Sprd` | 3-voice dual-tap stereo micro-pitch shifter with 32 kHz / 12-bit rack DAC character and feedback. |
-| **[tzflng](effects/tzflng/tzflng.dsp)** | `TZ FLNG` (`TZ`) | `XXTZFLNG` (`07001190`) | `ManMs`, `Env`, `Drift`, `Fdbk`, `Depth`, `Wide` | Through-zero stereo vocal & tape flanger with external SDRAM delay lines and all-pass feedback dispersion. |
+| **[rackptch](effects/rackptch/rackptch.dsp)** | `RACK PTC` (`RP`) | `XXRCKPTC` (`07001110`) | `V1 St`, `V1 Lv`, `V2 St`, `V2 Lv`, `V3 St`, `V3 Lv`, `Dry`, `Fdbk`, `Sprd`, `Level` | 3-voice dual-tap stereo micro-pitch shifter with 32 kHz / 12-bit rack DAC character and feedback. |
+| **[tzflng](effects/tzflng/tzflng.dsp)** | `TZ FLNG` (`TZ`) | `XXTZFLNG` (`07001190`) | `ManMs`, `Env`, `Drift`, `Fdbk`, `Depth`, `Wide`, `Level` | Through-zero stereo vocal & tape flanger with external SDRAM delay lines and all-pass feedback dispersion. |
 | **[xachr](effects/xachr/xachr.dsp)** | `XA CHR` (`XA`) | `XXXACHR` (`07001200`) | `Mode`, `Rate`, `Depth`, `Delay`, `Tone`, `Mix`, `Level` | **Sony PlayStation 1 (PS1)** 22.05 kHz 3-voice stereo modulation chorus (`DUAL`, `TRIO`, `NEGV`) with 16-bit saturation and warm low-pass rolloff. |
 
 ---
@@ -56,7 +56,7 @@ Effects dedicated purely to simulating vintage digital audio hardware artifactsâ
 | Effect | Display (`Badge`) | ZD2 File (`ID`) | Knobs | Description |
 |---|---|---|---|---|
 | **[firecho](effects/firecho/firecho.dsp)** | `FIR ECHO` (`FE`) | `XXFIRECH` (`07001250`) | `FIR`, `Time`, `Fdbk`, `SatWrap`, `HPF`, `Attack`, `Mix`, `Level` | **Super Nintendo (SNES)** Sony S-DSP 32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (`RAW`, `WARM`, `METAL`, `CAVE`), beat-sync, feedback HPF, BBD attack softening, and 16-bit sat/wrap. |
-| **[rf5cdly](effects/rf5cdly/rf5cdly.dsp)** | `RF5C DLY` (`RF`) | `XXRF5CDL` (`07001230`) | `Mode`, `Time`, `Fdbk`, `Rate`, `Bits`, `ClkJit`, `Tone`, `Attack`, `Mix` | **Sega CD / Mega-CD** Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4â€“32.55 kHz clock, random S&H clock jitter, and BBD attack softening. |
+| **[rf5cdly](effects/rf5cdly/rf5cdly.dsp)** | `RF5C DLY` (`RF`) | `XXRF5CDL` (`07001230`) | `Mode`, `Time`, `Fdbk`, `Rate`, `Bits`, `Tone`, `Attack`, `Mix`, `Level` | **Sega CD / Mega-CD** Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4â€“32.55 kHz clock (lower clocks add random S&H clock jitter), and BBD attack softening. |
 | **[stutrtch](effects/stutrtch/stutrtch.dsp)** | `STUT RTCH` (`SR`) | `XXSTUTRT` (`070011d0`) | `Slice`, `Ratch`, `RndMd`, `SRR`, `BRR`, `LPF`, `HPF`, `Level`, `Mix` | 3s SDRAM stutter & random ratchet looper (`UNLATCH` = retro grab, `LATCH` = auto transient) with random SRR/BRR, driven analog LPF, and clean HPF. |
 | **[wtdelay](effects/wtdelay/wtdelay.dsp)** | `WT DELAY` (`WT`) | `XXWTDLY` (`07001270`) | `Rate`, `Pitch`, `Time`, `Depth`, `Mode`, `Decay`, `Tone`, `Attack`, `Mix`, `Level` | Live wavetable-capture stereo delay with gated 64-frame FIFO, ZOH playback, BPM-synced delayed echo trails, BBD attack softening, and dry/wet mix. |
 | **[xadly](effects/xadly/xadly.dsp)** | `XA DLY` (`XA`) | `XXXADLY` (`070011f0`) | `Mode`, `Time`, `Fdbk`, `Tone`, `Mod`, `Grit`, `Attack`, `Mix`, `Level` | **Sony PlayStation 1 (PS1)** 22.05 kHz half-rate SPU / BBD hybrid stereo echo with 4 modes (`ECHO`, `PING`, `TAPE`, `DARK`), beat-synced subdivisions, and BBD attack softening. |

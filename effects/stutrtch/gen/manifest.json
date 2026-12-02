@@ -6,7 +6,7 @@
   "display": "STUT RTCH",
   "badge": "SR",
   "description": "FAUST 3s SDRAM stutter & random ratchet looper (UNLATCH=retro grab, LATCH=auto transient) with random SRR/BRR, driven analog LPF, and clean HPF.",
-  "dspload": 33.18,
+  "dspload": 31.01,
   "kernel": "stutrtch.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -86,5 +86,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "ee9175a14e60e5ae724b6e1fd93d4556905c5ecd206cc86ec43dd4046668a851"
+  "source_sha256": "50bc5ae1eab2eb3b124586da69e52d943e721d4c4f691f6b6759d639ca695de7"
 }

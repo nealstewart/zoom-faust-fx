@@ -13,6 +13,16 @@ function formatDspload(raw) {
 }
 
 const PRESETS = {
+  mastering_dat_tape: [
+    {
+      slug: "datdesk",
+      params: { Trim: 18, Low: 50, Mid: 50, High: 56, DAT: 28, Mix: 70, Level: 92 },
+    },
+    {
+      slug: "luxtape",
+      params: { Format: 0, Drive: 46, Bias: 68, Tone: 88, Bump: 22, Flutter: 8, Hiss: 10, Mix: 100, Level: 82 },
+    },
+  ],
   xa_lofi: ["xaspu", "xarvb"],
   xa_dub: ["xaspu", "xadly", "xarvb"],
   xa_dream: ["xachr", "xadly", "xarvb"],
@@ -390,7 +400,7 @@ async function pushSlotToWorklet(slotObj, insertIndex) {
 }
 
 // ---- Chain Management ----
-async function addEffectToChain(slug, replaceAll = false, insertIndex = null) {
+async function addEffectToChain(slug, replaceAll = false, insertIndex = null, paramOverrides = null) {
   const fx = state.effectsBySlug.get(slug);
   if (!fx) return;
 
@@ -404,7 +414,14 @@ async function addEffectToChain(slug, replaceAll = false, insertIndex = null) {
 
   const values = new Map();
   for (const p of fx.params) {
-    values.set(p.index, p.default);
+    let val = p.default;
+    if (paramOverrides && Object.prototype.hasOwnProperty.call(paramOverrides, p.name)) {
+      const ov = Number(paramOverrides[p.name]);
+      if (Number.isFinite(ov)) {
+        val = Math.max(p.min, Math.min(p.max, Math.round(ov)));
+      }
+    }
+    values.set(p.index, val);
   }
 
   const slotObj = {
@@ -485,12 +502,14 @@ function clearChain() {
 }
 
 async function loadPreset(presetKey) {
-  const slugs = PRESETS[presetKey];
-  if (!slugs) return;
+  const entries = PRESETS[presetKey];
+  if (!entries) return;
   clearChain();
-  for (const slug of slugs) {
+  for (const entry of entries) {
+    const slug = typeof entry === "string" ? entry : entry.slug;
+    const params = typeof entry === "string" ? null : entry.params || null;
     if (state.effectsBySlug.has(slug)) {
-      await addEffectToChain(slug, false);
+      await addEffectToChain(slug, false, null, params);
     }
   }
   if (state.chain.length > 0) {
@@ -690,6 +709,12 @@ const ACID_PATTERNS = {
     { n: 33, a: 0, s: 0 }, { n: 45, a: 1, s: 0 }, { n: null, a: 0, s: 0 }, { n: 48, a: 1, s: 1 },
     { n: 45, a: 0, s: 0 }, { n: 40, a: 1, s: 1 }, { n: 36, a: 0, s: 0 }, { n: 38, a: 1, s: 0 },
   ],
+  sh101: [
+    { n: 31, a: 1, s: 0 }, { n: null, a: 0, s: 0 }, { n: 43, a: 0, s: 0 }, { n: 31, a: 0, s: 1 },
+    { n: 34, a: 1, s: 0 }, { n: null, a: 0, s: 0 }, { n: 31, a: 1, s: 0 }, { n: null, a: 0, s: 0 },
+    { n: 36, a: 1, s: 1 }, { n: 38, a: 0, s: 0 }, { n: 31, a: 1, s: 0 }, { n: null, a: 0, s: 0 },
+    { n: 41, a: 0, s: 1 }, { n: 38, a: 1, s: 0 }, { n: 34, a: 0, s: 0 }, { n: 31, a: 0, s: 0 },
+  ],
   ebm: [
     { n: 36, a: 1, s: 0 }, { n: 36, a: 0, s: 0 }, { n: 48, a: 1, s: 0 }, { n: 36, a: 0, s: 0 },
     { n: 36, a: 1, s: 0 }, { n: 36, a: 0, s: 0 }, { n: 46, a: 1, s: 0 }, { n: 48, a: 0, s: 0 },
@@ -718,6 +743,7 @@ const DREAMY_PAD_CHORDS = [
 let currentAcidPattern = ACID_PATTERNS.acid1.map((s) => ({ ...s }));
 let currentPadChords = DREAMY_PAD_CHORDS.map((c) => [...c]);
 let acidVoice = null; // persistent mono 303 voice { osc, f1, f2, shaper, vca, lastFreq }
+let sh101Voice = null; // persistent mono SH-101 rubbery bass { oscSaw, oscSub, subGain, f1, f2, shaper, vca, lastFreq }
 let acidNextStepTime = 0;
 const activePadEnvs = new Set(); // active pad gain envelopes for smooth stop fade-out
 let synthMasterGain = null;
@@ -738,7 +764,8 @@ function ensureSynthMasterGain() {
     synthMasterGain.connect(state.inputBus);
   }
   const { synthGain } = getSynthDrumBalanceGains();
-  synthMasterGain.gain.setTargetAtTime(synthGain, ctx.currentTime, 0.015);
+  // Trim synth bus (~-7.5 dB) so 303/pad/pluck sit cleanly with 808/909 drums
+  synthMasterGain.gain.setTargetAtTime(synthGain * 0.42, ctx.currentTime, 0.015);
   return synthMasterGain;
 }
 
@@ -802,6 +829,132 @@ function ensureAcidVoice() {
 
   acidVoice = { osc, f1, f2, shaper, vca, lastFreq: 65.41 };
   return acidVoice;
+}
+
+function ensureSh101Voice() {
+  if (sh101Voice) return sh101Voice;
+  const ctx = state.ctx;
+
+  // Classic SH-101 CEM3340 sawtooth + -1 octave square sub-oscillator
+  const oscSaw = ctx.createOscillator();
+  oscSaw.type = "sawtooth";
+  oscSaw.frequency.value = 49.0;
+
+  const oscSub = ctx.createOscillator();
+  oscSub.type = "square";
+  oscSub.frequency.value = 24.5;
+
+  const sawGain = ctx.createGain();
+  sawGain.gain.value = 0.68;
+  const subGain = ctx.createGain();
+  subGain.gain.value = 0.48;
+
+  // Warm IR3109-style 24 dB/oct resonant lowpass (liquid, rubbery, round)
+  const f1 = ctx.createBiquadFilter();
+  f1.type = "lowpass";
+  f1.frequency.value = 240;
+  f1.Q.value = 5.0;
+
+  const f2 = ctx.createBiquadFilter();
+  f2.type = "lowpass";
+  f2.frequency.value = 280;
+  f2.Q.value = 1.8;
+
+  // Very gentle analog rounding (keeps rubbery bounce without 303 buzz)
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = makeSoftClipCurve(1.25);
+  shaper.oversample = "2x";
+
+  const vca = ctx.createGain();
+  vca.gain.value = 0.0;
+
+  oscSaw.connect(sawGain);
+  oscSub.connect(subGain);
+  sawGain.connect(f1);
+  subGain.connect(f1);
+  f1.connect(f2);
+  f2.connect(shaper);
+  shaper.connect(vca);
+  vca.connect(ensureSynthMasterGain());
+
+  oscSaw.start();
+  oscSub.start();
+
+  sh101Voice = { oscSaw, oscSub, subGain, f1, f2, shaper, vca, lastFreq: 49.0 };
+  return sh101Voice;
+}
+
+function scheduleSh101Step(freq, when, stepDur, accent, slide) {
+  const v = ensureSh101Voice();
+  const cutNorm = Number($("acidCutoffSlider")?.value ?? 38) / 100;
+  const resNorm = Number($("acidResSlider")?.value ?? 72) / 100;
+  const patVal = $("acidPatternSelect")?.value ?? "sh101";
+  const useEnvSliders = patVal === "acid1" || patVal === "acid2" || patVal === "sh101";
+  const fltEnvNorm = useEnvSliders ? Number($("acidFltEnvSlider")?.value ?? 55) / 100 : 0.55;
+  const ampEnvNorm = useEnvSliders ? Number($("acidAmpEnvSlider")?.value ?? 55) / 100 : 0.55;
+
+  // Round rubbery filter sweep: low base (70..900 Hz) + snappy liquid zap
+  const baseCut = 70 * Math.pow(13, cutNorm);
+  const envMult = 1.8 + fltEnvNorm * (accent ? 9.5 : 5.2);
+  const peakCut = Math.min(5800, baseCut * envMult);
+  // Moderate-high liquid resonance (round rubber bounce, not thin 303 whistle)
+  const q1 = 1.4 + resNorm * 7.2 + (accent ? 1.6 : 0.0);
+  const q2 = 0.9 + resNorm * 2.4;
+  const dec = (0.045 + fltEnvNorm * fltEnvNorm * 0.22) * (accent ? 0.85 : 1.0);
+  const gateFrac = 0.28 + ampEnvNorm * 0.62;
+  const gate = slide ? stepDur * 1.04 : stepDur * gateFrac;
+  const ampRel = 0.012 + ampEnvNorm * ampEnvNorm * 0.065;
+
+  // Keep sub-oscillator musical (avoid sub-25 Hz mud on lowest notes by tracking octave when < 55 Hz)
+  const subFreq = freq < 55.0 ? freq : freq * 0.5;
+  const lastSub = v.lastFreq < 55.0 ? v.lastFreq : v.lastFreq * 0.5;
+
+  v.f1.Q.setValueAtTime(q1, when);
+  v.f2.Q.setValueAtTime(q2, when);
+
+  if (slide) {
+    const glide = Math.min(0.055, stepDur * 0.45);
+    v.oscSaw.frequency.cancelScheduledValues(when);
+    v.oscSaw.frequency.setValueAtTime(v.lastFreq, when);
+    v.oscSaw.frequency.exponentialRampToValueAtTime(freq, when + glide);
+    v.oscSub.frequency.cancelScheduledValues(when);
+    v.oscSub.frequency.setValueAtTime(lastSub, when);
+    v.oscSub.frequency.exponentialRampToValueAtTime(subFreq, when + glide);
+  } else {
+    v.oscSaw.frequency.cancelScheduledValues(when);
+    v.oscSaw.frequency.setValueAtTime(freq, when);
+    v.oscSub.frequency.cancelScheduledValues(when);
+    v.oscSub.frequency.setValueAtTime(subFreq, when);
+  }
+  v.lastFreq = freq;
+
+  // Snappy rubbery filter envelope
+  v.f1.frequency.cancelScheduledValues(when);
+  v.f2.frequency.cancelScheduledValues(when);
+  if (!slide) {
+    v.f1.frequency.setValueAtTime(baseCut, when);
+    v.f1.frequency.linearRampToValueAtTime(peakCut, when + 0.003);
+    v.f1.frequency.exponentialRampToValueAtTime(Math.max(60, baseCut), when + dec);
+
+    v.f2.frequency.setValueAtTime(baseCut * 1.25, when);
+    v.f2.frequency.linearRampToValueAtTime(Math.min(7200, peakCut * 1.25), when + 0.003);
+    v.f2.frequency.exponentialRampToValueAtTime(Math.max(70, baseCut * 1.25), when + dec);
+  } else {
+    v.f1.frequency.exponentialRampToValueAtTime(Math.max(60, baseCut * (accent ? 2.1 : 1.3)), when + dec);
+    v.f2.frequency.exponentialRampToValueAtTime(Math.max(70, baseCut * (accent ? 2.3 : 1.4)), when + dec);
+  }
+
+  // Punchy rubbery VCA
+  const peakAmp = accent ? 0.62 : 0.46;
+  v.vca.gain.cancelScheduledValues(when);
+  if (!slide) {
+    v.vca.gain.setValueAtTime(0.001, when);
+    v.vca.gain.linearRampToValueAtTime(peakAmp, when + 0.0025);
+    v.vca.gain.setTargetAtTime(0.0001, when + gate, ampRel);
+  } else {
+    v.vca.gain.linearRampToValueAtTime(peakAmp, when + 0.012);
+    v.vca.gain.setTargetAtTime(0.0001, when + gate, ampRel * 1.25);
+  }
 }
 
 function scheduleAcidStep(freq, when, stepDur, accent, slide) {
@@ -1027,6 +1180,12 @@ async function triggerSynthNote(freq, duration = 0.45) {
     return;
   }
 
+  if (voice === "sh101") {
+    // Play one octave down on keyboard for punchy SH-101 bass register
+    scheduleSh101Step(freq * 0.5, now, duration, true, false);
+    return;
+  }
+
   if (voice === "pad") {
     schedulePadNote(freq, now, Math.max(1.2, duration), 0.24, 0);
     return;
@@ -1121,6 +1280,9 @@ async function toggleAutoRiff() {
     if (acidVoice && state.ctx) {
       acidVoice.vca.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.015);
     }
+    if (sh101Voice && state.ctx) {
+      sh101Voice.vca.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.015);
+    }
     fadeOutActivePads();
     btn.classList.remove("btn-toggle", "active");
     btn.classList.add("btn-primary");
@@ -1182,6 +1344,8 @@ async function toggleAutoRiff() {
         const voice = $("synthVoiceSelect").value;
         if (voice === "acid_saw" || voice === "acid_sqr") {
           scheduleAcidStep(freq, acidNextStepTime, stepDur, Boolean(step.a), Boolean(prevStep && prevStep.s));
+        } else if (voice === "sh101") {
+          scheduleSh101Step(freq, acidNextStepTime, stepDur, Boolean(step.a), Boolean(prevStep && prevStep.s));
         } else if (voice === "pad") {
           schedulePadNote(freq * 2, acidNextStepTime, Math.max(1.2, stepDur * 4), 0.14, 0);
         } else {
@@ -1208,28 +1372,28 @@ const DRUM_PATTERNS = {
     cb: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0],
   },
   electro808: {
-    bd: [2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0],
-    sd: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 1],
-    cp: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
-    ch: [2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 0, 1],
+    bd: [2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0],
+    sd: [0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 1],
+    cp: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
+    ch: [2, 0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1, 2, 1, 0, 1],
     oh: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0],
-    cb: [1, 0, 0, 1, 0, 0, 2, 0, 0, 1, 0, 0, 1, 0, 1, 0],
+    cb: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   },
   detroit: {
-    bd: [2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 1, 2, 0, 0, 0],
-    sd: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0],
+    bd: [2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0],
+    sd: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     cp: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
-    ch: [0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1],
-    oh: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1],
-    cb: [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+    ch: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
+    oh: [0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0],
+    cb: [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1],
   },
   hardgroove: {
-    bd: [2, 0, 0, 1, 2, 0, 0, 0, 2, 0, 1, 0, 2, 0, 0, 1],
-    sd: [0, 0, 1, 0, 2, 0, 0, 1, 0, 1, 0, 0, 2, 0, 1, 0],
-    cp: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0],
-    ch: [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2],
+    bd: [2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 1, 0],
+    sd: [0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0],
+    cp: [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
+    ch: [1, 1, 0, 2, 1, 1, 0, 2, 1, 1, 0, 2, 1, 1, 0, 2],
     oh: [0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0],
-    cb: [0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0],
+    cb: [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
   },
 };
 
@@ -1449,7 +1613,7 @@ function scheduleDrumVoice(voice, when, accent = false) {
 
   if (voice === "cb") {
     // 808 dual-square cowbell / 909 woody rimshot
-    const dur = is808 ? 0.16 + decayNorm * 0.18 : 0.045;
+    const dur = is808 ? 0.11 + decayNorm * 0.12 : 0.045;
     const freqs = is808 ? [540, 800] : [460, 1680];
     const bp = ctx.createBiquadFilter();
     bp.type = "bandpass";
@@ -1458,7 +1622,7 @@ function scheduleDrumVoice(voice, when, accent = false) {
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.001, when);
-    env.gain.linearRampToValueAtTime(0.24 * vel, when + 0.002);
+    env.gain.linearRampToValueAtTime((is808 ? 0.13 : 0.18) * vel, when + 0.002);
     env.gain.exponentialRampToValueAtTime(0.0008, when + dur);
 
     bp.connect(env);
@@ -1492,7 +1656,7 @@ function randomizeDrumPattern() {
     cp: steps.map((i) => (i === 4 || i === 12 ? (Math.random() < 0.85 ? 2 : 0) : Math.random() < 0.08 ? 1 : 0)),
     ch: steps.map((i) => (i % 2 === 0 ? (Math.random() < 0.75 ? 1 : 0) : Math.random() < 0.65 ? (Math.random() < 0.35 ? 2 : 1) : 0)),
     oh: steps.map((i) => (i % 4 === 2 && Math.random() < 0.7 ? 2 : 0)),
-    cb: steps.map((i) => (Math.random() < (is808 ? 0.28 : 0.16) ? (Math.random() < 0.4 ? 2 : 1) : 0)),
+    cb: steps.map((i) => (Math.random() < (is808 ? 0.08 : 0.10) ? (Math.random() < 0.35 ? 2 : 1) : 0)),
   };
 }
 
@@ -2602,11 +2766,22 @@ async function init() {
       if (acidVoice && state.ctx) {
         acidVoice.vca.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.02);
       }
+      if (sh101Voice && state.ctx) {
+        sh101Voice.vca.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.02);
+      }
     } else {
       const p = ACID_PATTERNS[val];
       if (p) currentAcidPattern = p.map((s) => ({ ...s }));
-      if ($("synthVoiceSelect").value === "pad") {
+      if (val === "sh101") {
+        $("synthVoiceSelect").value = "sh101";
+        if (acidVoice && state.ctx) {
+          acidVoice.vca.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.02);
+        }
+      } else if ($("synthVoiceSelect").value === "pad" || $("synthVoiceSelect").value === "sh101") {
         $("synthVoiceSelect").value = "acid_saw";
+        if (sh101Voice && state.ctx) {
+          sh101Voice.vca.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.02);
+        }
       }
       fadeOutActivePads();
     }
@@ -2718,7 +2893,7 @@ async function init() {
     const grp = $("acidEnvGroup");
     if (!grp) return;
     const pat = $("acidPatternSelect")?.value;
-    grp.hidden = !(pat === "acid1" || pat === "acid2");
+    grp.hidden = !(pat === "acid1" || pat === "acid2" || pat === "sh101");
   }
   updateAcidEnvVisibility();
   $("acidRandBtn").addEventListener("click", () => {

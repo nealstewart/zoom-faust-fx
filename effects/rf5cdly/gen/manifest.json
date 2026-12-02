@@ -6,7 +6,7 @@
   "display": "RF5C DLY",
   "badge": "RF",
   "description": "Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4-32.55 kHz clock and random S&H clock jitter.",
-  "dspload": 20,
+  "dspload": 17.16,
   "kernel": "rf5cdly.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -55,19 +55,13 @@
       "name": "Rate",
       "max": 29,
       "default": 18,
-      "explanation": "Ricoh RF5C164 PCM clock rate (4..33 kHz; 33 = max 32.55 kHz)."
+      "explanation": "Ricoh RF5C164 PCM clock rate (4..33 kHz). Lower clocks also add S&H clock jitter & tap drift (33 = crystal-locked)."
     },
     {
       "name": "Bits",
       "max": 100,
       "default": 55,
       "explanation": "8-bit sign-magnitude PCM grit (0 = clean 16-bit CD-DA, 55 = authentic 8-bit RF5C164, 100 = crunchy 5-bit)."
-    },
-    {
-      "name": "ClkJit",
-      "max": 100,
-      "default": 20,
-      "explanation": "Random S&H RF5C164 clock jitter & delay-tap drift (0 = crystal-locked, 100 = unstable clock)."
     },
     {
       "name": "Tone",
@@ -88,6 +82,13 @@
       "explanation": "Dry/Wet delay mix (0..100)."
     },
     {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
+    },
+    {
       "name": "ON/OFF",
       "values": [
         "LATCH",
@@ -100,5 +101,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "943fca738221a271cca99f20949cd8420d2d47a400b90b20e67d6d5240534ee8"
+  "source_sha256": "147cf9a08401e85965056808dea20415e92b824b15e323c6383dbc8a6a800791"
 }

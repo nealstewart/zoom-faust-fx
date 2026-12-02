@@ -6,7 +6,7 @@
   "display": "SWED SAW",
   "badge": "SW",
   "description": "High-gain Swedish chainsaw distortion with dual-band resonant mid/high gyrator EQ.",
-  "dspload": 24.71,
+  "dspload": 29.39,
   "kernel": "swedsaw.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -46,5 +46,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "c98c76238794342ffd9983797fce2e9ccdf203c28fbec07a47c3d9a63a672ed9"
+  "source_sha256": "27883aac017cd7bedae1a2d6e9dfade062d02a2c65a1411f4287568581ed6158"
 }

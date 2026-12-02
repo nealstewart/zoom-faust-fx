@@ -44,7 +44,7 @@ g_lo      = (coll_knob - 0.5) * ba.if(coll_knob >= 0.5, 15.2, 5.2);
 g_h1      = (colh_knob - 0.5) * ba.if(colh_knob >= 0.5, 16.8, 5.6);
 g_h2      = (colh_knob - 0.5) * ba.if(colh_knob >= 0.5, 9.6, 4.8);
 eq_comp   = 1.0 - 0.30 * colh_knob;
-makeup    = (1.05 + 0.10 * dist_knob) * eq_comp * level_knob;
+makeup    = (0.48 + 0.04 * dist_knob) * eq_comp * level_knob;
 
 // ---- 2. Semiconductor Junction Temperature Follower (`~` state) ----
 temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);

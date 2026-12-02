@@ -1,0 +1,62 @@
+{
+  "name": "DAT Desk",
+  "filename": "XXDATDSK",
+  "id": "070012c0",
+  "version": "1.00",
+  "display": "DAT DESK",
+  "badge": "DT",
+  "description": "Tascam 424/M-series channel strip into a 1990s DAT front-end (op-amp buffer, steep AA filter, and hard 0 dBFS 16-bit ADC ceiling).",
+  "dspload": 43.33,
+  "kernel": "datdesk.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 184,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Trim",
+      "max": 100,
+      "default": 20,
+      "explanation": "Tascam -10 dBV preamp Trim overload (0 = clean strip, 100 = thick uPC4570/4565 crunch)."
+    },
+    {
+      "name": "Low",
+      "max": 100,
+      "default": 50,
+      "explanation": "100 Hz Tascam Baxandall Low shelf pre-DAT (50 = flat, +/-12 dB)."
+    },
+    {
+      "name": "Mid",
+      "max": 100,
+      "default": 55,
+      "explanation": "1.5 kHz Tascam Mid bell pre-DAT (50 = flat, +/-12 dB)."
+    },
+    {
+      "name": "High",
+      "max": 100,
+      "default": 50,
+      "explanation": "10 kHz Tascam Baxandall High shelf pre-DAT (50 = flat, +/-12 dB)."
+    },
+    {
+      "name": "DAT",
+      "max": 100,
+      "default": 50,
+      "explanation": "1990s DAT Rec Level into tight input op-amp buffer, steep AA filter, and hard 0 dBFS 16-bit ADC ceiling."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Parallel dry/wet blend (100 = full Tascam + DAT chain)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output trim (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "source_sha256": "6db4cd8ff9b4fb35679d9ef3c4b313f0e692f4e2cea3ae6dc7d51e1a67735440"
+}

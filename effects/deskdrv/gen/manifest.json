@@ -6,12 +6,12 @@
   "display": "DESK DRV",
   "badge": "DK",
   "description": "Overdriven compact analog console channel strip preamp with soft clipping and 3-band EQ.",
-  "dspload": 29.57,
+  "dspload": 44.67,
   "kernel": "deskdrv.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 168,
+  "state_bytes": 160,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -24,19 +24,19 @@
       "name": "Low",
       "max": 100,
       "default": 50,
-      "explanation": "100 Hz channel-strip Low shelf (50 = flat, 0 = cut, 100 = +10 dB boost)."
+      "explanation": "80 Hz Mackie channel-strip Low shelf (50 = flat, 0 = -15 dB cut, 100 = +15 dB boost)."
     },
     {
       "name": "Mid",
       "max": 100,
       "default": 60,
-      "explanation": "2.5 kHz channel-strip Mid bell (50 = flat, 0 = scoop, 100 = vocal bite)."
+      "explanation": "2.5 kHz Mackie channel-strip Mid bell (50 = flat, 0 = -15 dB scoop, 100 = +15 dB bite)."
     },
     {
       "name": "High",
       "max": 100,
       "default": 45,
-      "explanation": "6.5 kHz channel-strip High shelf (50 = flat, 0 = dark, 100 = crisp air)."
+      "explanation": "12 kHz Mackie channel-strip High shelf (50 = flat, 0 = -15 dB dark, 100 = +15 dB air)."
     },
     {
       "name": "Mix",
@@ -52,5 +52,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "9c24f7c94cc2c75528f68c8e394bf820e9a22c6c9781c3de623f6c8f18be0819"
+  "source_sha256": "ecbf2dd96f5b18add7bd0d51dc9ae2c417d6183014d9ac994da058fb546540a6"
 }

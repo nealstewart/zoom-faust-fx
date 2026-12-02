@@ -6,12 +6,12 @@
   "display": "YM2612",
   "badge": "YM",
   "description": "16-bit FM-era YM2612 9-bit ladder DAC, Z80 PCM rate/jitter, and analog output stage emulator.",
-  "dspload": 20,
+  "dspload": 14.95,
   "kernel": "ym2612.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 184,
+  "state_bytes": 88,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -75,5 +75,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "9a9aca78d73b186ccbc7074463e02c38c2bb87646fc4342d65bd1865ed68396c"
+  "source_sha256": "083253f6eb9f6f4d2ee4b14efcf09ba32008a147772ba6c1f53f68bae60fc5a8"
 }

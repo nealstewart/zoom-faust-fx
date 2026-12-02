@@ -17,6 +17,7 @@ from .allowlist import (
     FaustAllowlistError,
     validate_expanded_faust,
     validate_faust_allowlist,
+    validate_faust_c_output,
 )
 from .models import (
     MAX_DELAY_LINES,
@@ -50,6 +51,7 @@ __all__ = [
     "FaustAllowlistError",
     "validate_expanded_faust",
     "validate_faust_allowlist",
+    "validate_faust_c_output",
     "MAX_STATE_BYTES",
     "MAX_STATE_WORDS",
     "MAX_SAFE_SDRAM_BYTES",

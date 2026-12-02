@@ -35,18 +35,32 @@ from zoom_faust_fx import benchmark, faust_bridge, find_stomphacks_dir
 
 SR = 44100.0
 TIERS = [
-    ("TapeSat Hi", REPO_ROOT / "effects" / "tapesat_hi" / "tapesat_hi.dsp"),
+    ("Lux Tape", REPO_ROOT / "effects" / "luxtape" / "luxtape.dsp"),
 ]
 
 
-def _set_knobs(h: KernelHarness, drive: float, bias: float, tone: float, bump: float, flutter: float, level_vol: float = 1.0) -> None:
-    """Set the 6 unified knobs on slots 5..10 (normalized 0..1, level_vol=1.0 is knob 80)."""
-    h.coef[5] = drive
-    h.coef[6] = bias
-    h.coef[7] = tone
-    h.coef[8] = bump
-    h.coef[9] = flutter
-    h.coef[10] = level_vol
+def _set_knobs(
+    h: KernelHarness,
+    drive: float,
+    bias: float,
+    tone: float,
+    bump: float,
+    flutter: float,
+    level_vol: float = 1.0,
+    fmt_idx: int = 1,
+    hiss: float = 0.0,
+    mix: float = 1.0,
+) -> None:
+    """Set Format on slot 5 (0..5 -> 0..1, default 1=REEL) and the 8 tape knobs on slots 6..13."""
+    h.coef[5] = float(fmt_idx) / 5.0
+    h.coef[6] = drive
+    h.coef[7] = bias
+    h.coef[8] = tone
+    h.coef[9] = bump
+    h.coef[10] = flutter
+    h.coef[11] = hiss
+    h.coef[12] = mix
+    h.coef[13] = level_vol
 
 
 def _run_mono_as_stereo(h: KernelHarness, sig: list[float], warmup: int = 2048) -> list[float]:

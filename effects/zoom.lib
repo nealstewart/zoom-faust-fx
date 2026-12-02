@@ -57,6 +57,29 @@ zm_quant12(s) = int(s * 2048.0) * 0.00048828125;
 // 16-bit signed fixed-point accumulator saturator (Sony PS1 SPU style)
 zm_sat16(x) = int(zm_soft_clip(x) * 16384.0) * 0.00006103515625;
 
+// Pure-Faust fallback for compile-time inlined Jiles-Atherton hysteresis sub-step
+zm_ja_hyst_step(m_prev, h_prev, h_curr, inv_a, c_inv_a, one_m_c, inv_k, leak) =
+    aa.clip(-1.25, 1.25, leak * (m_prev + dmdh * dh))
+    with {
+        dh        = aa.clip(-6.0, 6.0, h_curr - h_prev);
+        sgn_dh    = aa.clip(-1.0, 1.0, dh * 25.0);
+        h_mid     = 0.5 * (h_prev + h_curr);
+        he        = h_mid + 0.0016 * m_prev;
+        q         = aa.clip(-12.0, 12.0, he * inv_a);
+        aq        = abs(q);
+        q2        = q * q;
+        inv_d     = 1.0 / (4.8 + 2.6 * aq + q2);
+        m_an      = q * (1.6 + aq) * inv_d;
+        dm_rev    = (7.68 + 9.6 * aq + 2.6 * q2) * inv_d * inv_d * c_inv_a;
+        diff      = m_an - m_prev;
+        delta_m   = aa.clip(0.0, 1.0, 0.5 + 8.3333333 * (dh * diff));
+        s_diff    = sgn_dh * diff;
+        eps       = 0.0016 * s_diff;
+        inv_denom = inv_k * (1.0 + eps * inv_k);
+        dm_irrev  = one_m_c * delta_m * s_diff * inv_denom;
+        dmdh      = aa.clip(0.0, 2.5, dm_irrev + dm_rev);
+    };
+
 // ---- 3. Grain Windowing & Phase Accumulators ----
 
 // 20% smoothstep Tukey grain crossfade window on normalized phase `p` in [0, 1):

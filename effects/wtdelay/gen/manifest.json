@@ -6,7 +6,7 @@
   "display": "WT DELAY",
   "badge": "WT",
   "description": "Two-parallel-delay wavetable echo: amplitude feedback delay modulating a live-captured 64-frame ZOH wavetable sequencer.",
-  "dspload": 28,
+  "dspload": 21.16,
   "kernel": "wtdelay.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -98,5 +98,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "9087adbb4b13b95197820aaae46df78522e4fc3ba96cf0df36beb85acf76fe17"
+  "source_sha256": "3144732b0204d4c7cc95086e54622623a531ba79aeac3b9854a003e91ba9481f"
 }

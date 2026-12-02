@@ -6,12 +6,12 @@
   "display": "SVF FLT",
   "badge": "SF",
   "description": "Resonant 2-pole SVF synth filter + tanh saturator for Zoom MS Plus.",
-  "dspload": 10.07,
+  "dspload": 6.08,
   "kernel": "svfflt.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 64,
+  "state_bytes": 48,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -40,5 +40,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "1502f59c63ffcfcabd5d4b700c021f046f072d1e9f08fb657db78d8d04f55835"
+  "source_sha256": "80acd5b7a9905e77b5800c45622930be971149a26c923137f8d25c843e716233"
 }

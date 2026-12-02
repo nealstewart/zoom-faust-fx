@@ -31,7 +31,7 @@ declare zd2_dspload "22";
 import("stdfaust.lib");
 import("zoom.lib");
 
-// ---- 9 Knobs (matching effects/se50pitch/manifest.json) ----
+// ---- 10 Knobs ----
 v1_st = hslider("V1 St[1][values:-24|-23|-22|-21|-20|-19|-18|-17|-16|-15|-14|-13|-12|-11|-10|-9|-8|-7|-6|-5|-4|-3|-2|-1|0|+1|+2|+3|+4|+5|+6|+7|+8|+9|+10|+11|+12|+13|+14|+15|+16|+17|+18|+19|+20|+21|+22|+23|+24][tooltip:Voice 1 pitch shift in semitones (-24 to +24; default -2).]", 22, 0, 48, 1);
 v1_lv = hslider("V1 Lv[2][tooltip:Voice 1 mix level (0..100, scaled for unity 3-voice sum).]", 65, 0, 100, 1) * 0.01 : si.smoo;
 v2_st = hslider("V2 St[3][values:-24|-23|-22|-21|-20|-19|-18|-17|-16|-15|-14|-13|-12|-11|-10|-9|-8|-7|-6|-5|-4|-3|-2|-1|0|+1|+2|+3|+4|+5|+6|+7|+8|+9|+10|+11|+12|+13|+14|+15|+16|+17|+18|+19|+20|+21|+22|+23|+24][tooltip:Voice 2 pitch shift in semitones (-24 to +24; default -5).]", 19, 0, 48, 1);
@@ -40,7 +40,8 @@ v3_st = hslider("V3 St[5][values:-24|-23|-22|-21|-20|-19|-18|-17|-16|-15|-14|-13
 v3_lv = hslider("V3 Lv[6][tooltip:Voice 3 mix level (0..100, scaled for unity 3-voice sum).]", 55, 0, 100, 1) * 0.01 : si.smoo;
 dry_k = hslider("Dry[7][tooltip:Dry vocal level fed with pitch swarm into Drive (100 is unity).]", 75, 0, 100, 1) * 0.01 : si.smoo;
 fdbk_k = hslider("Fdbk[8][tooltip:SE-50 pitch feedback (10-35 metallic halo, 50-90 cascading spirals).]", 10, 0, 100, 1) * 0.01 : si.smoo;
-sprd_k = hslider("Sprd[9][tooltip:SE-50 stereo pan spread, +-8 cent micro-detune, and 0/7/14 ms pre-delay.]", 75, 0, 100, 1) * 0.01 : si.smoo;
+sprd_k     = hslider("Sprd[9][tooltip:SE-50 stereo pan spread, +-8 cent micro-detune, and 0/7/14 ms pre-delay.]", 75, 0, 100, 1) * 0.01 : si.smoo;
+level_knob = hslider("Level[10][curve:stock_vol][tooltip:Master output level (80 is unity).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. Block-Rate Pitch Ratios, Stereo Spread, Pre-Delays & Brownian Wander ----
 white = no.noise;
@@ -142,8 +143,8 @@ se50_tank(inL, inR, fb) = fb_next, outL, outR
         dacPostL = zm_ema(0.58, holdL);
         dacPostR = zm_ema(0.58, holdR);
         fb_next  = 0.5 * (dacPostL + dacPostR);
-        outL     = inL * dry_k + dacPostL;
-        outR     = inR * dry_k + dacPostR;
+        outL     = (inL * dry_k + dacPostL) * level_knob;
+        outR     = (inR * dry_k + dacPostR) * level_knob;
     };
 
 process(xL, xR) = (se50_tank(xL, xR) ~ _) : !, _, _;

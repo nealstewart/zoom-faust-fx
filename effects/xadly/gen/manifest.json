@@ -6,7 +6,7 @@
   "display": "XA DLY",
   "badge": "XA",
   "description": "22.05 kHz half-rate / BBD hybrid stereo echo with 4 modes (Echo, Ping-Pong, Tape, Dark) and beat-synced subdivisions.",
-  "dspload": 30,
+  "dspload": 21.72,
   "kernel": "xadly.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -101,5 +101,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "59c01c6c2716e9f9d63f6ae3609450266e257cafb0e32c542ad37cd604c1b17e"
+  "source_sha256": "5e2ee9a69dea021c5b7a17dc5f70b1701b633887e2d9af1a4170cdee482bffd6"
 }

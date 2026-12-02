@@ -31,7 +31,7 @@ declare zd2_sdram_limit "705600";
 import("stdfaust.lib");
 import("zoom.lib");
 
-// ---- 7 Knobs (Pages of 4 + 3 on MS-70CDR+) + Trailing Footswitch Toggle ----
+// ---- 8 Knobs (Pages of 4 + 4 on MS-70CDR+) + Trailing Footswitch Toggle ----
 decay_knob = hslider("Decay[1][tooltip:FDN reverb tail decay time (0..100).]", 72, 0, 100, 1) * 0.01 : si.smoo;
 pred_ms    = hslider("PreD[2][unit:ms][tooltip:Stereo pre-delay before the diffusion network (0..370 ms).]", 24, 0, 370, 1) : si.smoo;
 damp_knob  = hslider("Damp[3][tooltip:High-frequency air absorption inside the FDN tank (0 = bright, 100 = dark velvet).]", 38, 0, 100, 1) * 0.01 : si.smoo;
@@ -40,7 +40,7 @@ mix_knob   = hslider("Mix[4][tooltip:Equal-power Dry/Wet blend (0 = dry, 50 = ba
 size_knob  = hslider("Size[5][tooltip:Scales all 8 FDN delay lines from tight chamber to vast cathedral (0..100).]", 75, 0, 100, 1) * 0.01 : si.smoo;
 mod_knob   = hslider("Mod[6][tooltip:Quadrature LFO tank modulation depth for lush, ring-free cloud shimmer (0..100).]", 45, 0, 100, 1) * 0.01 : si.smoo;
 freeze_sw  = hslider("Freeze[7][values:OFF|HOLD][tooltip:Infinite cloud hold (OFF = normal decay, HOLD = locks tank and mutes new input).]", 0, 0, 1, 1) : si.smoo;
-level_knob = 1.0; // Level knob removed: output fixed at unity (the old Level = 80)
+level_knob = hslider("Level[8][curve:stock_vol][tooltip:Master output level (80 is unity).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. Block-Rate Tank & Freeze Coefficients ----
 // The smoothed switch only creeps toward 1.0; snap it to an exact 1.0 once settled

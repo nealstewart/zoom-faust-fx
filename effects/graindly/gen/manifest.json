@@ -6,7 +6,7 @@
   "display": "GRAINDLY",
   "badge": "GD",
   "description": "Stereo 4-voice granular delay: 1.48 s shared SDRAM buffer, stepped pitch / reverse grains, spray clouds, and toned DC-safe regenerative feedback.",
-  "dspload": 30,
+  "dspload": 31.61,
   "kernel": "graindly.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -91,5 +91,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "d8a340f2c87448e3c48eefe7874ee2ac05669b2fdc31aa9cee4aaf41576041f5"
+  "source_sha256": "3348a2bfad5a3175932197077953c9a2e3b9e99dff3b17a404789f9511c590bf"
 }

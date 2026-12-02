@@ -18,8 +18,8 @@ from .postprocess import (
     build_manifest_dict,
     convert_faust_c_to_zd2_kernel,
     parse_faust_dsp_metadata,
-    validate_expanded_faust,
     validate_faust_allowlist,
+    validate_faust_c_output,
 )
 
 
@@ -131,28 +131,36 @@ def compile_dsp_to_kernel(
         rewritten_dsp = _rewrite_wavetable_oscs(dsp_text)
         with tempfile.NamedTemporaryFile(
             suffix=".dsp", mode="w", encoding="utf-8", delete=False
-        ) as src_tf, tempfile.NamedTemporaryFile(suffix=".dsp", delete=False) as exp_tf:
+        ) as src_tf:
             cli_dsp_path = Path(src_tf.name)
             src_tf.write(rewritten_dsp)
-            exp_path = Path(exp_tf.name)
         try:
-            exp_cmd = [faust_exe, "-e", "-o", str(exp_path), *inc_args, str(cli_dsp_path)]
+            cmd = [
+                faust_exe,
+                "-t",
+                "30",
+                "-lang",
+                "c",
+                "-cn",
+                "mydsp",
+                *inc_args,
+                str(cli_dsp_path),
+            ]
             try:
-                subprocess.run(exp_cmd, capture_output=True, text=True, check=True)
+                res = subprocess.run(
+                    cmd, capture_output=True, text=True, check=True, timeout=60
+                )
             except subprocess.CalledProcessError as exc:
                 detail = (exc.stderr or exc.stdout or str(exc)).strip()
                 raise RuntimeError(detail) from exc
-            validate_expanded_faust(exp_path.read_text(encoding="utf-8"))
-            cmd = [faust_exe, "-lang", "c", "-cn", "mydsp", *inc_args, str(cli_dsp_path)]
-            try:
-                res = subprocess.run(cmd, capture_output=True, text=True, check=True)
-            except subprocess.CalledProcessError as exc:
-                detail = (exc.stderr or exc.stdout or str(exc)).strip()
-                raise RuntimeError(detail) from exc
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError(
+                    "Faust CLI timed out after 60s compiling DSP."
+                ) from exc
         finally:
             cli_dsp_path.unlink(missing_ok=True)
-            exp_path.unlink(missing_ok=True)
         faust_c_code = res.stdout
+        validate_faust_c_output(faust_c_code)
         kernel_c, state_bytes, params = convert_faust_c_to_zd2_kernel(
             faust_c_code, meta, params
         )

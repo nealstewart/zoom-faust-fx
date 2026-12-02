@@ -173,3 +173,35 @@ def validate_expanded_faust(expanded_dsp: str) -> None:
             raise FaustAllowlistError(
                 f"Transitive disallowed Faust FFI header '<{hdr}>' detected after expansion."
             )
+
+
+_ALLOWED_FAUST_C_HEADERS: frozenset[str] = frozenset(
+    {"math.h", "stdlib.h", "stdint.h", "stddef.h", "string.h", "stdbool.h", "float.h", "limits.h"}
+)
+_BANNED_FAUST_C_UI_CALLS: tuple[tuple[str, str], ...] = (
+    ("addHorizontalBargraph", "hbargraph"),
+    ("addVerticalBargraph", "vbargraph"),
+)
+
+
+def validate_faust_c_output(faust_c_code: str) -> None:
+    """Validate generated `faust -lang c` output for transitive banned UI/FFI constructs.
+
+    Replaces `faust -e` macro-expansion, which flattens shared signal DAGs into an
+    exponentially large text tree and can exhaust RAM on complex oversampled effects.
+    """
+    clean = strip_c_comments(faust_c_code)
+
+    for c_call, ui_elem in _BANNED_FAUST_C_UI_CALLS:
+        if re.search(rf"\b{c_call}\s*\(", clean):
+            raise FaustAllowlistError(
+                f"Transitive unsupported Faust UI element '{ui_elem}(...)' detected in generated C. "
+                "Zoom MS Plus hardware does not support output meters/bargraphs."
+            )
+
+    for m in re.finditer(r"^\s*#\s*include\s*<([^>]+)>", clean, flags=re.MULTILINE):
+        hdr = m.group(1).strip()
+        if hdr not in _ALLOWED_FAUST_C_HEADERS:
+            raise FaustAllowlistError(
+                f"Transitive disallowed Faust FFI header '<{hdr}>' detected in generated C."
+            )

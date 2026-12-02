@@ -162,7 +162,7 @@ _FLOAT_RETURNING_FUNCS = frozenset(
         "sh_minf", "sh_maxf", "sh_clipf", "sh_ceilf", "sh_roundf", "sh_signf",
         "sh_atanf", "sh_atan2f", "sh_asinf", "sh_acosf", "sh_sinhf", "sh_coshf",
         "sh_log2f", "sh_log10f", "sh_dread_3", "sh_dread_2", "sh_dread_1",
-        "sh_dread_1_fast", "sh_dread_i",
+        "sh_dread_1_fast", "sh_dread_i", "sh_ja_hyst_step",
     }
 )
 

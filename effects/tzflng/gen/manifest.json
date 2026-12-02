@@ -6,12 +6,12 @@
   "display": "TZ FLNG",
   "badge": "TZ",
   "description": "Through-zero stereo vocal & tape flanger with external SDRAM delay lines and all-pass feedback dispersion.",
-  "dspload": 29,
+  "dspload": 22.26,
   "kernel": "tzflng.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 112,
+  "state_bytes": 120,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -52,7 +52,14 @@
       ],
       "default": 1,
       "explanation": "Stereo mode (MONO = dual T_mod, WIDE = Eventide T_mod Left / inverted 0.5*T_mod Right)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
     }
   ],
-  "source_sha256": "41b3bffcfba0772c0fc6d34b09a970c80fb3f77c127629171c36860f4f817be7"
+  "source_sha256": "21faee78c33f60923945c2b0aff7bf7135ec540ee28cb340dfc746c2b885e20e"
 }

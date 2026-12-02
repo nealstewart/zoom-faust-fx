@@ -29,7 +29,13 @@ from .models import (
     FaustParam,
     LfoSpec,
 )
-from .rewriter import C674X_FAUST_HEADER, rewrite_c_divisions_and_math
+from .rewriter import (
+    C674X_FAUST_HEADER,
+    collapse_selectn_luts,
+    elide_redundant_clamps_and_floor,
+    hoist_block_rate_smoothers,
+    rewrite_c_divisions_and_math,
+)
 
 
 def _build_lfo_loop1_c(
@@ -379,8 +385,10 @@ def _emit_c674x_kernel_from_parts(
             return code_str
         return _unwrap_emitter_block(apply_edits(cb, edits))
 
-    pre_loop_clean = rewrite_c_divisions_and_math(replace_dsp_refs(pre_loop))
-    loop_inner_clean = rewrite_c_divisions_and_math(replace_dsp_refs(loop_inner))
+    pre_loop_clean = collapse_selectn_luts(rewrite_c_divisions_and_math(replace_dsp_refs(pre_loop)))
+    loop_inner_clean = elide_redundant_clamps_and_floor(
+        rewrite_c_divisions_and_math(replace_dsp_refs(loop_inner))
+    )
 
     coef_load_lines = ["    float fade = coef[SH_COEFF_BYPASS];"]
     coef_check_lines = ["    if (!(fade >= 0.0f && fade <= 1.0f)) ok = 0u;"]
@@ -454,6 +462,10 @@ def _emit_c674x_kernel_from_parts(
             inline_const_decls.append(f"    const {ctype} {clean_line.lstrip()}")
         else:
             remaining_init_consts.append(clean_line)
+
+    pre_loop_clean, loop_inner_clean = hoist_block_rate_smoothers(
+        pre_loop_clean, loop_inner_clean, inline_const_decls
+    )
 
     smoo_lines = list(inline_const_decls)
     if smoo_bindings or remaining_init_consts or sdram_arr_list:

@@ -16,11 +16,11 @@ import("stdfaust.lib");
 import("zoom.lib");
 
 // ---- 6 Knobs (matching effects/ps1spu/manifest.json) ----
-rate_knob   = hslider("Rate[1][tooltip:SPU voice sample clock (0 = 6 kHz dark loop, 50 = 19.6 kHz VAG, 100 = 44.1 kHz).]", 50, 0, 100, 1) * 0.01 : si.smoo;
-adpcm_knob  = hslider("ADPCM[2][tooltip:4-bit XA ADPCM intensity and predictor drive (0 = 16-bit PCM, 50 = 4-bit XA, 100 = slope-overload crunch).]", 55, 0, 100, 1) * 0.01 : si.smoo;
+rate_knob   = hslider("Rate[1][tooltip:SPU voice sample clock (0 = 6 kHz dark loop, 56 = 22.05 kHz VAG, 89 = 37.8 kHz XA, 100 = 44.1 kHz).]", 56, 0, 100, 1) * 0.01 : si.smoo;
+adpcm_knob  = hslider("ADPCM[2][tooltip:4-bit XA ADPCM intensity and predictor drive (0 = 16-bit PCM, 50 = 4-bit XA, 100 = slope-overload crunch).]", 50, 0, 100, 1) * 0.01 : si.smoo;
 pred_sel    = hslider("Pred[3][values:FLAT|XA 1|XA 2|XA 3|XA 4][tooltip:Sony SPU ADPCM differential IIR predictor filter (FLAT, XA 1..4).]", 2, 0, 4, 1);
 gauss_knob  = hslider("Gauss[4][tooltip:DAC reconstruction (0 = ZOH steps, 35 = linear, 75 = PS1 4-point Gaussian, 100 = warm pillow).]", 75, 0, 100, 1) * 0.01 : si.smoo;
-width_knob  = hslider("Width[5][tooltip:Stereo sample width (0 = mono 512KB RAM-saver voice, 100 = full stereo).]", 40, 0, 100, 1) * 0.01 : si.smoo;
+width_knob  = hslider("Width[5][tooltip:Stereo sample width (0 = mono 512KB RAM-saver voice, 100 = full stereo).]", 100, 0, 100, 1) * 0.01 : si.smoo;
 level_knob  = hslider("Level[6][curve:stock_vol][tooltip:Master output level (80 is unity at nominal MS-70CDR+ bus level).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. Sony CXD2922Q Hardware IIR Predictor Coefficients (Exact 64ths) ----

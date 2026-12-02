@@ -16,7 +16,10 @@ from zoom_faust_fx.postprocess.c_backend import (
 )
 from zoom_faust_fx.postprocess.models import FaustMeta
 from zoom_faust_fx.postprocess.rewriter import (
+    collapse_selectn_luts,
+    elide_redundant_clamps_and_floor,
     enforce_float32_literals,
+    hoist_block_rate_smoothers,
     rewrite_c_divisions_and_math,
 )
 
@@ -78,6 +81,125 @@ class TestAstRewriterAndBackend(unittest.TestCase):
         lit = enforce_float32_literals('const char *s = "1.0"; double v = 1.0;')
         self.assertIn('"1.0"', lit)
         self.assertIn("float v = 1.0f;", lit)
+
+    def test_faustpower2_reciprocal_rewrite_and_reassignment_safety(self) -> None:
+        # Pure identifier denominator rewrites ONLY when a sibling sh_fdiv(..., d) exists for CSE
+        pure = """
+        float y1 = a / d;
+        float y2 = b / mydsp_faustpower2_f(d);
+        float y3 = c / mydsp_faustpower2_f(solo);
+        """
+        out_pure = rewrite_c_divisions_and_math(pure)
+        self.assertIn("sh_fdiv(a, d)", out_pure)
+        self.assertIn("((b) * mydsp_faustpower2_f(sh_rcp(d)))", out_pure)
+        self.assertIn("sh_fdiv(c, mydsp_faustpower2_f(solo))", out_pure)
+
+        # Reassignments / side effects inside mydsp_faustpower2_f(...) must NOT be rewritten
+        mutating = """
+        float r1 = a / mydsp_faustpower2_f(d = x + 1.0f);
+        float r2 = a / mydsp_faustpower2_f(d += 1.0f);
+        float r3 = a / mydsp_faustpower2_f(d++);
+        float r4 = a / mydsp_faustpower2_f(foo(d));
+        """
+        out_mut = rewrite_c_divisions_and_math(mutating)
+        self.assertNotIn("mydsp_faustpower2_f(sh_rcp(", out_mut)
+        self.assertIn("sh_fdiv(a, mydsp_faustpower2_f(d = x + 1.0f))", out_mut)
+        self.assertIn("sh_fdiv(a, mydsp_faustpower2_f(d += 1.0f))", out_mut)
+        self.assertIn("sh_fdiv(a, mydsp_faustpower2_f(d++))", out_mut)
+        self.assertIn("sh_fdiv(a, mydsp_faustpower2_f(foo(d)))", out_mut)
+
+        # Intervening reassignment between `a / d` and `b / mydsp_faustpower2_f(d)`:
+        # must remain strictly ordered (no hoisting across the reassignment)
+        reassigned = """
+        float z1 = a / d;
+        d = d + 1.0f;
+        float z2 = b / mydsp_faustpower2_f(d);
+        """
+        out_re = rewrite_c_divisions_and_math(reassigned)
+        idx_z1 = out_re.index("sh_fdiv(a, d)")
+        idx_assign = out_re.index("d = d + 1.0f;")
+        idx_z2 = out_re.index("((b) * mydsp_faustpower2_f(sh_rcp(d)))")
+        self.assertLess(idx_z1, idx_assign)
+        self.assertLess(idx_assign, idx_z2)
+
+    def test_collapse_selectn_luts_and_reassignment_guard(self) -> None:
+        code = """
+        int iSlow1 = (int)(sh_maxf(0.0f, sh_minf(3.0f, sh_floorf((float)(fHslider1) + 0.5f))));
+        int iSlow2 = iSlow1 >= 2;
+        int iSlow3 = iSlow1 >= 1;
+        int iSlow4 = iSlow1 >= 3;
+        float fSlow5 = ((iSlow2) ? ((iSlow4) ? 0.4f : 0.3f) : ((iSlow3) ? 0.2f : 0.1f));
+        float fSlow6 = ((iSlow2) ? ((iSlow4) ? -4.0f : -3.0f) : ((iSlow3) ? -2.0f : -1.0f));
+        """
+        out = collapse_selectn_luts(code)
+        self.assertIn("static const float _sh_lut_0[4] = { 0.1f, 0.2f, 0.3f, 0.4f };", out)
+        self.assertIn("static const float _sh_lut_1[4] = { -1.0f, -2.0f, -3.0f, -4.0f };", out)
+        self.assertIn("_sh_lut_0[iSlow1]", out)
+        self.assertIn("_sh_lut_1[iSlow1]", out)
+
+        # If iSlow1 is ever reassigned, it must NOT collapse into a LUT
+        mutated = code + "\niSlow1 = 0;\n"
+        out_mut = collapse_selectn_luts(mutated)
+        self.assertNotIn("_sh_lut_", out_mut)
+
+    def test_elide_redundant_clamps_and_floor_with_reassignment_guard(self) -> None:
+        code = """
+        float d = sh_maxf(4.0f, sh_minf(248.0f, x));
+        float dm = -0.999995f + d;
+        int id = (int)(dm);
+        float fl = sh_floorf(dm);
+        int idx0 = faustmini(4096, faustmaxi(0, id));
+        int idx3 = faustmini(4096, faustmaxi(0, 3 + id));
+        """
+        out = elide_redundant_clamps_and_floor(code)
+        self.assertNotIn("sh_floorf", out)
+        self.assertNotIn("faustmini", out)
+        self.assertNotIn("faustmaxi", out)
+        self.assertIn("((float)(int)(dm))", out)
+
+        # Negative-possible floor and out-of-bounds clamp must be preserved
+        unsafe = """
+        float neg = sh_maxf(-5.0f, sh_minf(10.0f, x));
+        float fl_neg = sh_floorf(neg);
+        int idx_u = faustmini(4096, faustmaxi(0, (int)(neg)));
+        """
+        out_u = elide_redundant_clamps_and_floor(unsafe)
+        self.assertIn("sh_floorf(neg)", out_u)
+        self.assertIn("faustmaxi(0, (int)(neg))", out_u)
+
+        # Mutated variables must NOT have their clamps or floor elided
+        mut = code + "\ndm = -10.0f;\nid = -5;\n"
+        out_m = elide_redundant_clamps_and_floor(mut)
+        self.assertIn("sh_floorf(dm)", out_m)
+        self.assertIn("faustmaxi(0, id)", out_m)
+
+    def test_hoist_block_rate_smoothers(self) -> None:
+        inline_consts = [
+            "    const float st_fConst1 = sh_fdiv(44.1f, st_fConst0);",
+            "    const float st_fConst2 = 1.0f - st_fConst1;",
+        ]
+        pre = "float fSlow0 = 0.001f * fHslider0;\nfloat fSlow1 = st_fConst1 * fHslider1;"
+        loop = """
+        st_fRec0_0 = fSlow0 + 0.999f * st_fRec0_1;
+        st_fRec1_0 = fSlow1 + st_fConst2 * st_fRec1_1;
+        st_fRec2_0 = 0.5f * in0 + 0.5f * st_fRec2_1;
+        st_fRec3_0 = fSlow0 + 1.0f * st_fRec3_1;
+        out0 = in0 * st_fRec0_0 + st_fRec1_0 + st_fRec2_0 + st_fRec3_0;
+        st_fRec0_1 = st_fRec0_0;
+        st_fRec1_1 = st_fRec1_0;
+        st_fRec2_1 = st_fRec2_0;
+        st_fRec3_1 = st_fRec3_0;
+        """
+        new_pre, new_loop = hoist_block_rate_smoothers(pre, loop, inline_consts)
+        # fRec0 (0.999f) and fRec1 (st_fConst2) must be hoisted to block rate
+        self.assertIn("st_fRec0_1 =", new_pre)
+        self.assertIn("st_fRec1_1 =", new_pre)
+        self.assertNotIn("st_fRec0_0", new_loop)
+        self.assertNotIn("st_fRec1_0", new_loop)
+        self.assertIn("in0 * st_fRec0_1 + st_fRec1_1", new_loop)
+        # Audio filter fRec2 and ramp fRec3 (p == 1.0f) must stay in the sample loop
+        self.assertIn("st_fRec2_0 = 0.5f * in0 + 0.5f * st_fRec2_1;", new_loop)
+        self.assertIn("st_fRec3_0 = fSlow0 + 1.0f * st_fRec3_1;", new_loop)
 
     def test_unwrap_nested_faust_int_ops(self) -> None:
         expr = "int k = faust_wrap_add(faust_wrap_mul(i0, 2), faust_wrap_sub(j0, 1));"

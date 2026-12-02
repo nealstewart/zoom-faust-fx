@@ -6,7 +6,7 @@
   "display": "SOPH WG",
   "badge": "SW",
   "description": "SOPHIE-style 4-point morphing Karplus-Strong + comb + triggered pitch-envelope vocal synthesizer (Rubber, Bubble, Squeaky Plastic, Inharmonic Metal).",
-  "dspload": 32,
+  "dspload": 21.7,
   "kernel": "sophwg.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -58,5 +58,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "7e6a52b1fca07d25acfcc8efcb63b06260912a272208362e8230a5d3d0c8e607"
+  "source_sha256": "dc4b329f0633e32c5ad4184dd32899e464199f2425a0fe9e474a10069f792bdf"
 }

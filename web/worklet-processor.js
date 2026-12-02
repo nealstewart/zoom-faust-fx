@@ -232,9 +232,11 @@ class StomphacksProcessor extends AudioWorkletProcessor {
         let yL = (this.dryL[i] * (1.0 - mix) + this.mainL[i] * mix) * outGain;
         let yR = (this.dryR[i] * (1.0 - mix) + this.mainR[i] * mix) * outGain;
 
-        // Hard safety ceiling at +/- 1.0 (gentle tanh knee above 0.92)
-        if (yL > 0.92 || yL < -0.92) yL = Math.tanh(yL);
-        if (yR > 0.92 || yR < -0.92) yR = Math.tanh(yR);
+        // Hard safety ceiling at +/- 1.0 (C1-continuous tanh soft knee above 0.92)
+        if (yL > 0.92) yL = 0.92 + 0.08 * Math.tanh((yL - 0.92) * 12.5);
+        else if (yL < -0.92) yL = -0.92 + 0.08 * Math.tanh((yL + 0.92) * 12.5);
+        if (yR > 0.92) yR = 0.92 + 0.08 * Math.tanh((yR - 0.92) * 12.5);
+        else if (yR < -0.92) yR = -0.92 + 0.08 * Math.tanh((yR + 0.92) * 12.5);
 
         outL[base + i] = yL;
         if (outR) outR[base + i] = yR;

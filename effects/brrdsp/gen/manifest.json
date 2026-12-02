@@ -6,7 +6,7 @@
   "display": "BRR DSP",
   "badge": "BR",
   "description": "16-bit era 4-bit BRR ADPCM codec (F0-F3 predictors), 4-point Gaussian interpolator, 4-32 kHz voice clock, and 4 output models.",
-  "dspload": 29.06,
+  "dspload": 34.61,
   "kernel": "brrdsp.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -68,5 +68,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "58ebae5a4225d75d2a71616ef7115e2df1cb22c42bd2fe955ffc725864c0e378"
+  "source_sha256": "791e93ab164ff585a6c650ced0ace23b83b290dd6a175d0fba6449115baa13a3"
 }

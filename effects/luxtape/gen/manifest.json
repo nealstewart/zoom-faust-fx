@@ -1,0 +1,81 @@
+{
+  "name": "Lux Tape",
+  "filename": "XXLUXTAP",
+  "id": "070012d0",
+  "version": "1.00",
+  "display": "LUX TAPE",
+  "badge": "LT",
+  "description": "Boutique 4x-oversampled 6-format stereo tape saturation (30 IPS, 15 IPS, 7.5 IPS, CrO2, Ferric, VHS) with nonlinear bias physics, FET bloom, capstan drag, Brownian drift, FM-to-AM dropouts, modulation noise, and parallel mix.",
+  "dspload": 52.7,
+  "kernel": "luxtape.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 176,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Format",
+      "values": [
+        "30IPS",
+        "REEL",
+        "7.5IPS",
+        "CRO2",
+        "FERRIC",
+        "VHS"
+      ],
+      "default": 1,
+      "explanation": "Tape format (30IPS = mastering AES, REEL = 15 IPS studio, 7.5IPS = vintage reel, CRO2 = Type II chrome, FERRIC = Type I warm, VHS = linear video tape)."
+    },
+    {
+      "name": "Drive",
+      "max": 100,
+      "default": 50,
+      "explanation": "Input gain / FET bloom / magnetic flux saturation intensity (0..100)."
+    },
+    {
+      "name": "Bias",
+      "max": 100,
+      "default": 50,
+      "explanation": "AC bias physics: low = under-biased crossover grit, mid = sweet spot, high = warm over-biased HF self-erasure (0..100)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 55,
+      "explanation": "High-frequency loss / playhead gap-spacing FIR / NAB-cassette contour (0..100)."
+    },
+    {
+      "name": "Bump",
+      "max": 100,
+      "default": 45,
+      "explanation": "Low-frequency head bump / body resonance into output transformer saturation (40..125 Hz by format, 0..100)."
+    },
+    {
+      "name": "Flutter",
+      "max": 100,
+      "default": 25,
+      "explanation": "Wow, flutter, Brownian drift, capstan drag, and FM-to-AM dropout depth (0..100)."
+    },
+    {
+      "name": "Hiss",
+      "max": 100,
+      "default": 35,
+      "explanation": "Signal-modulated oxide tape hiss & modulation noise floor (0 = silent, 40 = realistic deck floor, 100 = pushed lo-fi)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Parallel dry/wet blend (0 = dry, 50 = parallel mastering glue / Deco bloom, 100 = 100% wet tape)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output makeup trim (80 is unity at nominal MS-70CDR+ bus).",
+      "curve": "stock_vol"
+    }
+  ],
+  "source_sha256": "6bf320dddfbe7e29e61ee2af152e7ed99f17f9af904f879d93017b877e2dba56"
+}

@@ -6,12 +6,12 @@
   "display": "LUX HALL",
   "badge": "LX",
   "description": "Deluxe full-SDRAM 8x8 Hadamard FDN hall: T60-matched lines, allpass-interpolated tank, early reflections, M/S diffusion, air shelf, and DC-safe infinite freeze.",
-  "dspload": 52.91,
+  "dspload": 45.95,
   "kernel": "luxhall.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 184,
+  "state_bytes": 188,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -60,6 +60,13 @@
       "explanation": "Infinite cloud hold (OFF = normal decay, HOLD = locks tank and mutes new input)."
     },
     {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
+    },
+    {
       "name": "ON/OFF",
       "values": [
         "LATCH",
@@ -72,5 +79,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "f997bed76ec0f2630a69761997384451602daddc26a010f1cc00225de6b5baf2"
+  "source_sha256": "f7156a5b8d5df3fb2ec263b38d9b83322070b48bd4cfc47c8cf2c649a5456058"
 }

@@ -6,6 +6,8 @@ Padé/parabolic approximations) and C expression rewriter (`a / b` -> `sh_fdiv(a
 
 from __future__ import annotations
 
+import math
+import re
 from typing import Optional
 
 from tree_sitter import Node
@@ -66,6 +68,12 @@ C674X_FAUST_HEADER = r"""/* ====================================================
 #pragma FUNC_ALWAYS_INLINE(sh_dread_1)
 #pragma FUNC_ALWAYS_INLINE(sh_dread_1_fast)
 #pragma FUNC_ALWAYS_INLINE(sh_dread_i)
+#pragma FUNC_ALWAYS_INLINE(sh_ja_hyst_step)
+#pragma FUNC_ALWAYS_INLINE(faustmaxi)
+#pragma FUNC_ALWAYS_INLINE(faustmini)
+#pragma FUNC_ALWAYS_INLINE(mydsp_faustpower2_f)
+#pragma FUNC_ALWAYS_INLINE(mydsp_faustpower3_f)
+#pragma FUNC_ALWAYS_INLINE(mydsp_faustpower4_f)
 #endif
 
 #ifndef SH_DELAY_LEN
@@ -420,6 +428,33 @@ static inline float sh_coshf(float x)
     return 0.5f * (e + sh_rcp_pos(e));
 }
 
+/* Compile-time inlined Jiles-Atherton magnetic hysteresis single sub-step
+ * (Chowdhury DAFx-19 Padé Langevin + midpoint integration, 0 libm calls).
+ */
+static inline float sh_ja_hyst_step(
+    float m_prev, float h_prev, float h_curr,
+    float inv_a, float c_inv_a, float one_m_c, float inv_k, float leak)
+{
+    float dh = sh_clipf(h_curr - h_prev, -6.0f, 6.0f);
+    float sgn_dh = sh_clipf(dh * 25.0f, -1.0f, 1.0f);
+    float h_mid = 0.5f * (h_prev + h_curr);
+    float he = h_mid + 0.0016f * m_prev;
+    float q = sh_clipf(he * inv_a, -12.0f, 12.0f);
+    float aq = sh_fabsf(q);
+    float q2 = q * q;
+    float inv_d = sh_rcp_pos(4.8f + 2.6f * aq + q2);
+    float m_an = q * (1.6f + aq) * inv_d;
+    float dm_rev = (7.68f + 9.6f * aq + 2.6f * q2) * inv_d * inv_d * c_inv_a;
+    float diff = m_an - m_prev;
+    float delta_m = sh_clipf(0.5f + 8.3333333f * (dh * diff), 0.0f, 1.0f);
+    float s_diff = sgn_dh * diff;
+    float eps = 0.0016f * s_diff;
+    float inv_denom = inv_k * (1.0f + eps * inv_k);
+    float dm_irrev = one_m_c * delta_m * s_diff * inv_denom;
+    float dmdh = sh_clipf(dm_irrev + dm_rev, 0.0f, 2.5f);
+    return sh_clipf(leak * (m_prev + dmdh * dh), -1.25f, 1.25f);
+}
+
 /* Faust 2.88+ C-backend inline integer & power helpers */
 static inline int faust_wrap_add(int a, int b) { return a + b; }
 static inline int faust_wrap_sub(int a, int b) { return a - b; }
@@ -603,6 +638,27 @@ def rewrite_c_divisions_and_math(code: str, type_env: Optional[CTypeEnv] = None)
                 env.register_declaration(decl, src_bytes)
 
             div_edits: list[Edit] = []
+            # Collect bare-identifier denominators of `/` and existing `sh_fdiv(..., id)` calls
+            # so the `mydsp_faustpower2_f(id)` reciprocal rewrite ONLY fires when a sibling
+            # `sh_fdiv(..., id)` exists for cl6x to CSE with (avoids extra mul latency otherwise).
+            sibling_div_ids: set[str] = set()
+            for be in find_nodes(body, "binary_expression"):
+                b_op = be.child_by_field_name("operator")
+                b_rhs = be.child_by_field_name("right")
+                if b_op is not None and b_rhs is not None and node_text(b_op, src_bytes) == "/":
+                    ru = unwrap_parens(b_rhs)
+                    if ru.type == "identifier":
+                        sibling_div_ids.add(node_text(ru, src_bytes).strip())
+            for ce in find_nodes(body, "call_expression"):
+                c_fn = ce.child_by_field_name("function")
+                c_args = ce.child_by_field_name("arguments")
+                if c_fn is not None and c_args is not None and node_text(c_fn, src_bytes) == "sh_fdiv":
+                    c_named = [c for c in c_args.children if c.is_named]
+                    if len(c_named) == 2:
+                        ru = unwrap_parens(c_named[1])
+                        if ru.type == "identifier":
+                            sibling_div_ids.add(node_text(ru, src_bytes).strip())
+
             for assign in find_nodes(body, "assignment_expression"):
                 op = assign.child_by_field_name("operator")
                 if op is None or node_text(op, src_bytes) != "/=":
@@ -637,9 +693,35 @@ def rewrite_c_divisions_and_math(code: str, type_env: Optional[CTypeEnv] = None)
                     continue
                 lhs_txt = node_text(lhs, src_bytes).strip()
                 rhs_txt = node_text(rhs, src_bytes).strip()
-                div_edits.append(
-                    Edit(bin_expr.start_byte, bin_expr.end_byte, f"sh_fdiv({lhs_txt}, {rhs_txt})")
-                )
+                # Peephole: `lhs / mydsp_faustpower2_f(id)` -> `((lhs) * mydsp_faustpower2_f(sh_rcp(id)))`
+                # Lets cl6x CSE `sh_rcp(id)` with any sibling `sh_fdiv(..., id)` safely via SSA dataflow.
+                rhs_unwrapped = rhs
+                while rhs_unwrapped.type == "parenthesized_expression" and rhs_unwrapped.named_child_count == 1:
+                    rhs_unwrapped = rhs_unwrapped.named_children[0]
+                pow2_id = None
+                if rhs_unwrapped.type == "call_expression":
+                    fn_node = rhs_unwrapped.child_by_field_name("function")
+                    args_node = rhs_unwrapped.child_by_field_name("arguments")
+                    if (
+                        fn_node is not None
+                        and args_node is not None
+                        and node_text(fn_node, src_bytes) == "mydsp_faustpower2_f"
+                        and args_node.named_child_count == 1
+                        and args_node.named_children[0].type == "identifier"
+                    ):
+                        pow2_id = node_text(args_node.named_children[0], src_bytes).strip()
+                if pow2_id is not None and pow2_id in sibling_div_ids:
+                    div_edits.append(
+                        Edit(
+                            bin_expr.start_byte,
+                            bin_expr.end_byte,
+                            f"(({lhs_txt}) * mydsp_faustpower2_f(sh_rcp({pow2_id})))",
+                        )
+                    )
+                else:
+                    div_edits.append(
+                        Edit(bin_expr.start_byte, bin_expr.end_byte, f"sh_fdiv({lhs_txt}, {rhs_txt})")
+                    )
 
             if not div_edits:
                 break
@@ -751,3 +833,459 @@ def rewrite_c_divisions_and_math(code: str, type_env: Optional[CTypeEnv] = None)
             cur = _unwrap_rw_block(apply_edits(src_bytes, pow_edits), added_semi)
 
     return cur
+
+
+def _extract_float_literal(node: Node, src: bytes) -> Optional[str]:
+    """Return canonical C float literal text if `node` is a pure numeric literal (with optional unary +/-)."""
+    n = unwrap_parens(node)
+    if n.type == "number_literal":
+        txt = node_text(n, src).strip()
+        return txt if txt.endswith(("f", "F")) else f"{txt}f"
+    if n.type == "unary_expression":
+        op = n.child_by_field_name("operator")
+        arg = n.child_by_field_name("argument")
+        if op is not None and arg is not None and node_text(op, src) in ("+", "-"):
+            inner = unwrap_parens(arg)
+            if inner.type == "number_literal":
+                txt = node_text(inner, src).strip()
+                lit = txt if txt.endswith(("f", "F")) else f"{txt}f"
+                return f"-{lit}" if node_text(op, src) == "-" else lit
+    return None
+
+
+def collapse_selectn_luts(code: str) -> str:
+    """Collapse constant block-rate `ba.selectn` ternary trees into `static const float` LUTs.
+
+    Faust compiles `ba.selectn(N, idx, c0, c1, ...)` into `N - 1` nested ternaries per table.
+    When an effect has many format/mode tables on the same bounded `idx` (0..N), dozens of
+    nested ternary trees bloat the prologue CFG and can prevent TI `cl6x` from software-
+    pipelining the inner audio loop. Replacing pure-constant trees with `static const float`
+    arrays indexed by `idx` eliminates all prologue branches with bit-identical results.
+    """
+    if "?" not in code or "sh_minf" not in code:
+        return code
+
+    src_bytes, body, added_semi = _parse_rw_block(code)
+
+    # 1. Identify variables that are ever reassigned/mutated so we never touch them.
+    mutated: set[str] = set()
+    for assign in find_nodes(body, "assignment_expression"):
+        lhs = assign.child_by_field_name("left")
+        if lhs is not None and lhs.type == "identifier":
+            mutated.add(node_text(lhs, src_bytes).strip())
+    for upd in find_nodes(body, "update_expression"):
+        arg = upd.child_by_field_name("argument")
+        if arg is not None and arg.type == "identifier":
+            mutated.add(node_text(arg, src_bytes).strip())
+
+    # 2. Collect provably bounded integer indices `0..N` and pure threshold predicates on them.
+    idx_bounds: dict[str, int] = {}
+    pred_map: dict[str, tuple[str, str, int]] = {}
+    bound_re = re.compile(
+        r"^\(\s*int\s*\)\s*\(\s*sh_maxf\s*\(\s*0\.0f\s*,\s*sh_minf\s*\(\s*(\d+)\.0f\s*,"
+    )
+    for decl in find_nodes(body, "declaration"):
+        for child in decl.children:
+            if child.type != "init_declarator":
+                continue
+            d = child.child_by_field_name("declarator")
+            val = child.child_by_field_name("value")
+            if d is None or val is None or d.type != "identifier":
+                continue
+            vname = node_text(d, src_bytes).strip()
+            if vname in mutated:
+                continue
+            val_txt = node_text(val, src_bytes).strip()
+            m_b = bound_re.match(val_txt)
+            if m_b:
+                upper = int(m_b.group(1))
+                if 3 <= upper <= 64:
+                    idx_bounds[vname] = upper
+                continue
+            vn = unwrap_parens(val)
+            if vn.type == "binary_expression":
+                op = vn.child_by_field_name("operator")
+                left = vn.child_by_field_name("left")
+                right = vn.child_by_field_name("right")
+                if (
+                    op is not None
+                    and left is not None
+                    and right is not None
+                    and node_text(op, src_bytes) in (">=", "<=", ">", "<", "==", "!=")
+                    and left.type == "identifier"
+                    and right.type == "number_literal"
+                ):
+                    idx_name = node_text(left, src_bytes).strip()
+                    if idx_name in idx_bounds:
+                        try:
+                            k_val = int(node_text(right, src_bytes).strip())
+                            pred_map[vname] = (idx_name, node_text(op, src_bytes), k_val)
+                        except ValueError:
+                            pass
+
+    if not pred_map:
+        return code
+
+    def _eval_pred(op_s: str, k: int, thresh: int) -> bool:
+        if op_s == ">=":
+            return k >= thresh
+        if op_s == "<=":
+            return k <= thresh
+        if op_s == ">":
+            return k > thresh
+        if op_s == "<":
+            return k < thresh
+        if op_s == "==":
+            return k == thresh
+        return k != thresh
+
+    def _analyze_tree(node: Node) -> Optional[tuple[str, int, dict[int, str]]]:
+        """If `node` is a pure constant ternary tree over one bounded idx, return (idx, depth, table)."""
+        n = unwrap_parens(node)
+        if n.type != "conditional_expression":
+            return None
+        cond = n.child_by_field_name("condition")
+        cons = n.child_by_field_name("consequence")
+        alt = n.child_by_field_name("alternative")
+        if cond is None or cons is None or alt is None:
+            return None
+        cond_u = unwrap_parens(cond)
+        if cond_u.type != "identifier":
+            return None
+        cname = node_text(cond_u, src_bytes).strip()
+        if cname not in pred_map:
+            return None
+        idx_name, op_s, thresh = pred_map[cname]
+        upper = idx_bounds[idx_name]
+
+        def _eval_branch(bnode: Node) -> Optional[tuple[int, dict[int, str]]]:
+            lit = _extract_float_literal(bnode, src_bytes)
+            if lit is not None:
+                return 0, {k: lit for k in range(upper + 1)}
+            sub = _analyze_tree(bnode)
+            if sub is None or sub[0] != idx_name:
+                return None
+            return sub[1], sub[2]
+
+        t_res = _eval_branch(cons)
+        f_res = _eval_branch(alt)
+        if t_res is None or f_res is None:
+            return None
+        depth = 1 + max(t_res[0], f_res[0])
+        table = {
+            k: (t_res[1][k] if _eval_pred(op_s, k, thresh) else f_res[1][k])
+            for k in range(upper + 1)
+        }
+        return idx_name, depth, table
+
+    # 3. Walk top-down so we replace only outermost matching ternary trees (depth >= 2).
+    lut_cache: dict[tuple[str, ...], str] = {}
+    lut_decls: list[str] = []
+    edits: list[Edit] = []
+
+    def _visit(node: Node) -> None:
+        if node.type == "conditional_expression":
+            res = _analyze_tree(node)
+            if res is not None and res[1] >= 2:
+                idx_name, _depth, table = res
+                upper = idx_bounds[idx_name]
+                vals = tuple(table[k] for k in range(upper + 1))
+                lut_name = lut_cache.get(vals)
+                if lut_name is None:
+                    lut_name = f"_sh_lut_{len(lut_decls)}"
+                    lut_cache[vals] = lut_name
+                    lut_decls.append(
+                        f"    static const float {lut_name}[{upper + 1}] = {{ {', '.join(vals)} }};"
+                    )
+                edits.append(Edit(node.start_byte, node.end_byte, f"{lut_name}[{idx_name}]"))
+                return
+        for ch in node.children:
+            _visit(ch)
+
+    _visit(body)
+    if not edits:
+        return code
+
+    rewritten = _unwrap_rw_block(apply_edits(src_bytes, edits), added_semi)
+    return "\n".join(lut_decls) + "\n    " + rewritten.lstrip()
+
+
+def elide_redundant_clamps_and_floor(code: str) -> str:
+    """Eliminate provably redundant `faustmini`/`faustmaxi` clamps and non-negative `sh_floorf` calls.
+
+    Uses sound forward interval analysis over unmutated local SSA declarations:
+      - `faustmaxi(a, b)` -> `b` when `lo(b) >= hi(a)` (and symmetrically for `a`)
+      - `faustmini(a, b)` -> `b` when `hi(b) <= lo(a)` (and symmetrically for `a`)
+      - `sh_floorf(e)`    -> `((float)(int)(e))` when `0.0 <= lo(e)` and `hi(e) < 2^23`
+    Never tracks or elides based on variables that are reassigned/mutated anywhere in `code`.
+    """
+    if "faustmini" not in code and "faustmaxi" not in code and "sh_floorf" not in code:
+        return code
+
+    cur = code
+    for _ in range(8):
+        src_bytes, body, added_semi = _parse_rw_block(cur)
+
+        mutated: set[str] = set()
+        for a_node in find_nodes(body, "assignment_expression"):
+            lhs = a_node.child_by_field_name("left")
+            if lhs is not None and lhs.type == "identifier":
+                mutated.add(node_text(lhs, src_bytes).strip())
+        for u_node in find_nodes(body, "update_expression"):
+            arg = u_node.child_by_field_name("argument")
+            if arg is not None and arg.type == "identifier":
+                mutated.add(node_text(arg, src_bytes).strip())
+
+        intervals: dict[str, tuple[float, float]] = {}
+
+        def _iv(node: Node) -> tuple[float, float]:
+            n = unwrap_parens(node)
+            if n.type == "number_literal":
+                try:
+                    v = float(node_text(n, src_bytes).rstrip("fFuUlL"))
+                    return (v, v)
+                except ValueError:
+                    return (-math.inf, math.inf)
+            if n.type == "unary_expression":
+                op = n.child_by_field_name("operator")
+                arg = n.child_by_field_name("argument")
+                if op is not None and arg is not None:
+                    lo, hi = _iv(arg)
+                    op_s = node_text(op, src_bytes)
+                    if op_s == "-":
+                        return (-hi, -lo)
+                    if op_s == "+":
+                        return (lo, hi)
+                return (-math.inf, math.inf)
+            if n.type == "identifier":
+                return intervals.get(node_text(n, src_bytes).strip(), (-math.inf, math.inf))
+            if n.type == "cast_expression":
+                ty = n.child_by_field_name("type")
+                val = n.child_by_field_name("value")
+                if ty is not None and val is not None:
+                    lo, hi = _iv(val)
+                    ty_s = node_text(ty, src_bytes).strip()
+                    if ty_s == "int":
+                        if math.isfinite(lo) and math.isfinite(hi) and -2147483648.0 < lo and hi < 2147483648.0:
+                            return (float(math.trunc(lo)), float(math.trunc(hi)))
+                        return (-math.inf, math.inf)
+                    if ty_s in ("float", "FAUSTFLOAT"):
+                        return (lo, hi)
+                return (-math.inf, math.inf)
+            if n.type == "binary_expression":
+                op = n.child_by_field_name("operator")
+                left = n.child_by_field_name("left")
+                right = n.child_by_field_name("right")
+                if op is not None and left is not None and right is not None:
+                    la, ha = _iv(left)
+                    lb, hb = _iv(right)
+                    op_s = node_text(op, src_bytes)
+                    if op_s == "+":
+                        return (la + lb, ha + hb)
+                    if op_s == "-":
+                        return (la - hb, ha - lb)
+                return (-math.inf, math.inf)
+            if n.type == "call_expression":
+                fn = n.child_by_field_name("function")
+                args = n.child_by_field_name("arguments")
+                if fn is None or args is None:
+                    return (-math.inf, math.inf)
+                fn_s = node_text(fn, src_bytes)
+                named = [c for c in args.children if c.is_named]
+                if fn_s in ("sh_maxf", "faustmaxi") and len(named) == 2:
+                    la, ha = _iv(named[0])
+                    lb, hb = _iv(named[1])
+                    return (max(la, lb), max(ha, hb))
+                if fn_s in ("sh_minf", "faustmini") and len(named) == 2:
+                    la, ha = _iv(named[0])
+                    lb, hb = _iv(named[1])
+                    return (min(la, lb), min(ha, hb))
+                if fn_s == "sh_floorf" and len(named) == 1:
+                    la, ha = _iv(named[0])
+                    return (
+                        float(math.floor(la)) if math.isfinite(la) else -math.inf,
+                        float(math.floor(ha)) if math.isfinite(ha) else math.inf,
+                    )
+            return (-math.inf, math.inf)
+
+        for decl in find_nodes(body, "declaration"):
+            for ch in decl.children:
+                if ch.type != "init_declarator":
+                    continue
+                d_n = ch.child_by_field_name("declarator")
+                v_n = ch.child_by_field_name("value")
+                if d_n is None or v_n is None or d_n.type != "identifier":
+                    continue
+                nm = node_text(d_n, src_bytes).strip()
+                if nm in mutated:
+                    continue
+                lo, hi = _iv(v_n)
+                if math.isfinite(lo) or math.isfinite(hi):
+                    intervals[nm] = (lo, hi)
+
+        # Bottom-up edits: only replace calls whose children don't also have pending edits.
+        edits: list[Edit] = []
+
+        def _visit(node: Node) -> bool:
+            child_edited = False
+            for ch in node.children:
+                if _visit(ch):
+                    child_edited = True
+            if child_edited or node.type != "call_expression":
+                return child_edited
+            fn = node.child_by_field_name("function")
+            args = node.child_by_field_name("arguments")
+            if fn is None or args is None:
+                return False
+            fn_s = node_text(fn, src_bytes)
+            named = [c for c in args.children if c.is_named]
+            if fn_s == "faustmaxi" and len(named) == 2:
+                la, ha = _iv(named[0])
+                lb, hb = _iv(named[1])
+                if math.isfinite(la) and math.isfinite(hb) and la >= hb:
+                    edits.append(Edit(node.start_byte, node.end_byte, f"({node_text(named[0], src_bytes).strip()})"))
+                    return True
+                if math.isfinite(lb) and math.isfinite(ha) and lb >= ha:
+                    edits.append(Edit(node.start_byte, node.end_byte, f"({node_text(named[1], src_bytes).strip()})"))
+                    return True
+            elif fn_s == "faustmini" and len(named) == 2:
+                la, ha = _iv(named[0])
+                lb, hb = _iv(named[1])
+                if math.isfinite(ha) and math.isfinite(lb) and ha <= lb:
+                    edits.append(Edit(node.start_byte, node.end_byte, f"({node_text(named[0], src_bytes).strip()})"))
+                    return True
+                if math.isfinite(hb) and math.isfinite(la) and hb <= la:
+                    edits.append(Edit(node.start_byte, node.end_byte, f"({node_text(named[1], src_bytes).strip()})"))
+                    return True
+            elif fn_s == "sh_floorf" and len(named) == 1:
+                la, ha = _iv(named[0])
+                if math.isfinite(la) and math.isfinite(ha) and la >= 0.0 and ha < 8388608.0:
+                    edits.append(
+                        Edit(node.start_byte, node.end_byte, f"((float)(int)({node_text(named[0], src_bytes).strip()}))")
+                    )
+                    return True
+            return False
+
+        _visit(body)
+        if not edits:
+            break
+        cur = _unwrap_rw_block(apply_edits(src_bytes, edits), added_semi)
+
+    return cur
+
+
+def hoist_block_rate_smoothers(
+    pre_loop_clean: str,
+    loop_inner_clean: str,
+    inline_const_decls: Optional[list[str]] = None,
+) -> tuple[str, str]:
+    """Hoist pure control-rate 1-pole smoothers (`si.smoo` / `si.smooth(p)`) to block rate (16 frames).
+
+    Matches loop statements of the form:
+        st_fRecK_0 = fSlowM + p * st_fRecK_1;
+        ...
+        st_fRecK_1 = st_fRecK_0;
+    where `fSlowM` is loop-invariant, `p` is a smoothing pole in [0.90, 0.9999] (literal or
+    `1.0f - st_fConst*` from Faust `si.smoo`), `st_fRecK_2` does not exist, and `st_fRecK_1`
+    is not read anywhere else inside the loop.
+
+    Replaces the 16-sample per-sample recurrence with the exact 16-sample closed form once per block:
+        st_fRecK_1 = s16 * fSlowM + p16 * st_fRecK_1;
+    where `p16 = p^16` and `s16 = (1 - p^16)/(1 - p) = (1+p)(1+p^2)(1+p^4)(1+p^8)` (0 divs, 0 powf).
+    """
+    if "st_fRec" not in loop_inner_clean:
+        return pre_loop_clean, loop_inner_clean
+
+    # Identify `st_fConst*` smoothing poles defined as `1.0f - ...` (Faust `si.smoo` expansion)
+    smoo_const_poles: set[str] = set()
+    const_src = "\n".join(inline_const_decls or []) + "\n" + pre_loop_clean
+    for m_p in re.finditer(r"\b(st_fConst\d+)\s*=\s*1\.0f\s*-\s*st_fConst\d+\s*;", const_src):
+        smoo_const_poles.add(m_p.group(1))
+
+    # Match `st_fRecK_0 = <c> + <p> * st_fRecK_1;` or `st_fRecK_0 = <p> * st_fRecK_1 + <c>;`
+    rec_pat_a = re.compile(
+        r"^[ \t]*(st_fRec(\d+))_0\s*=\s*(fSlow\d+|st_fConst\d+|[0-9.eE+-]+f)\s*\+\s*"
+        r"(st_fConst\d+|[0-9.eE+-]+f)\s*\*\s*\1_1\s*;\s*$",
+        re.MULTILINE,
+    )
+    rec_pat_b = re.compile(
+        r"^[ \t]*(st_fRec(\d+))_0\s*=\s*(st_fConst\d+|[0-9.eE+-]+f)\s*\*\s*\1_1\s*\+\s*"
+        r"(fSlow\d+|st_fConst\d+|[0-9.eE+-]+f)\s*;\s*$",
+        re.MULTILINE,
+    )
+
+    candidates: list[tuple[str, str, str, str]] = []  # (base, c_expr, p_expr, match_text)
+    for pat, swap in ((rec_pat_a, False), (rec_pat_b, True)):
+        for m in pat.finditer(loop_inner_clean):
+            base = m.group(1)
+            c_expr = m.group(4 if swap else 3).strip()
+            p_expr = m.group(3 if swap else 4).strip()
+
+            # Validate pole is strictly a smoothing pole in [0.90, 0.9999]
+            if p_expr.startswith("st_fConst"):
+                if p_expr not in smoo_const_poles:
+                    continue
+            else:
+                try:
+                    pv = float(p_expr.rstrip("fF"))
+                except ValueError:
+                    continue
+                if not (0.90 <= pv <= 0.9999):
+                    continue
+
+            # Ensure 2-tap only (no `_2`), single assignment to `_0`, single shift `_1 = _0`,
+            # and no other reads of `_1` inside the loop.
+            if re.search(rf"\b{base}_2\b", loop_inner_clean):
+                continue
+            shift_pat = re.compile(rf"^[ \t]*{base}_1\s*=\s*{base}_0\s*;\s*$", re.MULTILINE)
+            if len(shift_pat.findall(loop_inner_clean)) != 1:
+                continue
+            assign0_pat = re.compile(rf"\b{base}_0\s*=")
+            if len(assign0_pat.findall(loop_inner_clean)) != 1:
+                continue
+            # `_1` must appear exactly twice in the loop: once in the recurrence, once on LHS of shift
+            if len(re.findall(rf"\b{base}_1\b", loop_inner_clean)) != 2:
+                continue
+
+            candidates.append((base, c_expr, p_expr, m.group(0)))
+
+    if not candidates:
+        return pre_loop_clean, loop_inner_clean
+
+    pole_helpers: dict[str, tuple[str, str]] = {}
+    hoist_lines: list[str] = []
+    new_loop = loop_inner_clean
+
+    for base, c_expr, p_expr, rec_line in candidates:
+        if p_expr not in pole_helpers:
+            if p_expr.startswith("st_fConst"):
+                pid = len(pole_helpers)
+                p2 = f"_sh_p2_{pid}"
+                p4 = f"_sh_p4_{pid}"
+                p8 = f"_sh_p8_{pid}"
+                p16 = f"_sh_p16_{pid}"
+                s16 = f"_sh_s16_{pid}"
+                hoist_lines.append(f"    float {p2} = {p_expr} * {p_expr};")
+                hoist_lines.append(f"    float {p4} = {p2} * {p2};")
+                hoist_lines.append(f"    float {p8} = {p4} * {p4};")
+                hoist_lines.append(f"    float {p16} = {p8} * {p8};")
+                hoist_lines.append(
+                    f"    float {s16} = (1.0f + {p_expr}) * (1.0f + {p2}) * (1.0f + {p4}) * (1.0f + {p8});"
+                )
+                pole_helpers[p_expr] = (p16, s16)
+            else:
+                pv = float(p_expr.rstrip("fF"))
+                p16_v = pv ** 16
+                s16_v = (1.0 - p16_v) / (1.0 - pv)
+                pole_helpers[p_expr] = (f"{p16_v:.8g}f", f"{s16_v:.8g}f")
+
+        p16_expr, s16_expr = pole_helpers[p_expr]
+        hoist_lines.append(f"    {base}_1 = {s16_expr} * {c_expr} + {p16_expr} * {base}_1;")
+
+        # Remove recurrence line and shift line, then redirect remaining `_0` reads to `_1`
+        new_loop = new_loop.replace(rec_line, "", 1)
+        new_loop = re.sub(rf"^[ \t]*{base}_1\s*=\s*{base}_0\s*;\s*\r?\n?", "", new_loop, count=1, flags=re.MULTILINE)
+        new_loop = re.sub(rf"\b{base}_0\b", f"{base}_1", new_loop)
+
+    new_pre = pre_loop_clean.rstrip() + "\n" + "\n".join(hoist_lines)
+    return new_pre, new_loop

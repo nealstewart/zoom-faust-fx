@@ -6,7 +6,7 @@
   "display": "FIR ECHO",
   "badge": "FE",
   "description": "32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (RAW, WARM, METAL, CAVE), beat-sync, and 16-bit sat/wrap.",
-  "dspload": 22,
+  "dspload": 33.57,
   "kernel": "firecho.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -95,5 +95,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "e10f35210ec28ca060e6925f0b156100a4a0114d54f98e742218a7652ca6b3df"
+  "source_sha256": "dba915a2e09cbd675c73148e3c2e185691a0808632e8feed06abff382e17a186"
 }

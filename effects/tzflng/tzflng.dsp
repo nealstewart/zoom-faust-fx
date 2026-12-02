@@ -49,13 +49,14 @@ declare zd2_dspload "29";
 import("stdfaust.lib");
 import("zoom.lib");
 
-// ---- 6 Pedal Knobs (Mapped to Zoom MS-70CDR+ Parameter Pages) ----
+// ---- 7 Pedal Knobs (Mapped to Zoom MS-70CDR+ Parameter Pages) ----
 manual_ms   = hslider("ManMs[1][unit:ms][tooltip:Base delay / static comb tuning (0.5..8.0 ms; 2.5 ms is through-zero center).]", 2.5, 0.5, 8.0, 0.1) : si.smoo;
 env_depth   = hslider("Env[2][tooltip:Vocal envelope modulation depth and direction (-100..+100%).]", 35, -100, 100, 1) * 0.01 : si.smoo;
 drift_depth = hslider("Drift[3][tooltip:Non-periodic micro-drift modulation depth (0..100%; 0 for frozen static comb).]", 30, 0, 100, 1) * 0.01 : si.smoo;
 feedback    = hslider("Fdbk[4][tooltip:Bipolar all-pass dispersed feedback (-65..+65%; neg = hollow industrial, pos = metallic bite).]", -45, -65, 65, 1) * 0.01 : si.smoo;
 depth_mix   = hslider("Depth[5][tooltip:Bipolar wet blend (-100..+100%; neg = through-zero phase cancel, pos = additive flange).]", -75, -100, 100, 1) * 0.01 : si.smoo;
 stereo_mode = hslider("Wide[6][values:MONO|WIDE][tooltip:Stereo mode (MONO = dual T_mod, WIDE = Eventide T_mod Left / inverted 0.5*T_mod Right).]", 1, 0, 1, 1);
+level_knob  = hslider("Level[7][curve:stock_vol][tooltip:Master output level (80 is unity).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- Block-Rate Control Scaling ----
 // Normalize manual_ms (0.5..8.0 ms) to unipolar [0..1] on a square-root scale
@@ -108,8 +109,8 @@ flanger_tank_sig(wet_in, t_mod) = (flanger_tank_step(wet_in, t_mod) ~ _);
 // ---- 4. Complete Mono-In / Wide Stereo-Out Process ----
 // Dry path is delayed by a fixed 120 samples (2.5 ms @ 48 kHz) in delay line 0
 // (`de.delay(1024, 120.0, xL)`) so `T_mod` sweeps cleanly through zero at 2.5 ms.
-process(xL, xR) = (dry_aligned + depth_mix * wet_l) * out_trim,
-                  (dry_aligned + depth_mix * r_pol * wet_r) * out_trim
+process(xL, xR) = (dry_aligned + depth_mix * wet_l) * out_trim * level_knob,
+                  (dry_aligned + depth_mix * r_pol * wet_r) * out_trim * level_knob
     with {
         dry_aligned = de.delay(1024, 120.0, xL);
         t_mod       = mod_delay_smps(xL);

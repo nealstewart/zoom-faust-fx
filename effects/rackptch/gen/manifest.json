@@ -6,12 +6,12 @@
   "display": "RACK PTC",
   "badge": "RP",
   "description": "3-voice dual-tap stereo micro-pitch shifter with 32 kHz / 12-bit rack DAC character and feedback.",
-  "dspload": 22,
+  "dspload": 23.13,
   "kernel": "rackptch.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 128,
+  "state_bytes": 136,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -217,7 +217,14 @@
       "max": 100,
       "default": 75,
       "explanation": "SE-50 stereo pan spread, +-8 cent micro-detune, and 0/7/14 ms pre-delay."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
     }
   ],
-  "source_sha256": "c14688b9343a29de4f96f445218450dc0d08589d136315eda0aeaf9d41fea190"
+  "source_sha256": "a57fd6381338ead86f86720907ec5792075c8ac7bb165b66e139e56445519118"
 }
