@@ -12,7 +12,21 @@ function formatDspload(raw) {
   return `DSP ${((v / ZD2_DSP_BUDGET) * 100).toFixed(1)}% (${v} / ${ZD2_DSP_BUDGET})`;
 }
 
+const SAVED_CHAINS_KEY = "zoom_faust_fx_saved_chains_v1";
+
 const PRESETS = {
+  detroit_mv2_lux: [
+    "midivb2",
+    {
+      slug: "datdesk",
+      params: { Trim: 18, Low: 50, Mid: 50, High: 56, DAT: 28, Mix: 70, Level: 86 },
+    },
+    "luxhall",
+    {
+      slug: "luxtape",
+      params: { Format: 0, Drive: 44, Bias: 68, Tone: 86, Bump: 22, Flutter: 8, Hiss: 10, Mix: 100, Level: 82 },
+    },
+  ],
   mastering_dat_tape: [
     {
       slug: "datdesk",
@@ -28,7 +42,7 @@ const PRESETS = {
   xa_dream: ["xachr", "xadly", "xarvb"],
   fm_32bit: ["ym2612", "rf5cdly", "scsprvb"],
   brr_16bit: ["brrdsp", "firecho"],
-  ebm_dirt: ["deskdrv", "slewdrv", "tzflng"],
+  ebm_dirt: ["deskdrv", "gnaw", "tzflng"],
   glitch_pitch: ["cdskip", "rackptch", "sophwg"],
   parallel_split: ["wfsplit", "swedsaw", "wfswap", "xarvb", "wfmerge"],
 };
@@ -72,7 +86,8 @@ const state = {
   // Chain
   chain: [], // [{ id, slug, effect, values: Map<index, int>, bypassed: bool }]
   nextSlotId: 1,
-  expandedSlotId: null, // Only one effect expanded at a time on mobile accordion
+  expandedSlotId: null,
+  activeSavedChainName: null, // Only one effect expanded at a time on mobile accordion
 
   // Web Audio
   ctx: null,
@@ -400,7 +415,13 @@ async function pushSlotToWorklet(slotObj, insertIndex) {
 }
 
 // ---- Chain Management ----
-async function addEffectToChain(slug, replaceAll = false, insertIndex = null, paramOverrides = null) {
+async function addEffectToChain(
+  slug,
+  replaceAll = false,
+  insertIndex = null,
+  paramOverrides = null,
+  bypassedOverride = null
+) {
   const fx = state.effectsBySlug.get(slug);
   if (!fx) return;
 
@@ -432,7 +453,7 @@ async function addEffectToChain(slug, replaceAll = false, insertIndex = null, pa
     bypassed: false,
   };
   // Default-unlatched momentary effects (e.g. STUT RTCH) start bypassed until held
-  slotObj.bypassed = isSlotMomentary(slotObj);
+  slotObj.bypassed = typeof bypassedOverride === "boolean" ? bypassedOverride : isSlotMomentary(slotObj);
 
   const idx =
     typeof insertIndex === "number" && insertIndex >= 0 && insertIndex <= state.chain.length
@@ -495,10 +516,130 @@ function moveSlot(slotId, delta) {
 function clearChain() {
   state.chain = [];
   state.expandedSlotId = null;
+  state.activeSavedChainName = null;
+  updateSavedChainControls();
   if (state.worklet) {
     state.worklet.port.postMessage({ type: "clearSlots" });
   }
   renderPedalboard();
+}
+
+function readSavedChains() {
+  try {
+    const raw = window.localStorage.getItem(SAVED_CHAINS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function writeSavedChains(chains) {
+  try {
+    window.localStorage.setItem(SAVED_CHAINS_KEY, JSON.stringify(chains));
+    return true;
+  } catch (err) {
+    alert(`Could not save chain to browser storage: ${err?.message || err}`);
+    return false;
+  }
+}
+
+function updateSavedChainControls() {
+  const delBtn = $("deleteChainBtn");
+  if (delBtn) {
+    delBtn.hidden = !state.activeSavedChainName;
+    if (state.activeSavedChainName) {
+      delBtn.title = `Delete saved chain "${state.activeSavedChainName}"`;
+    }
+  }
+}
+
+function renderSavedChainsOptions() {
+  const group = $("savedChainsGroup");
+  if (!group) return;
+  const chains = readSavedChains();
+  group.innerHTML = "";
+  group.hidden = chains.length === 0;
+  for (const ch of chains) {
+    if (!ch || typeof ch.name !== "string" || !Array.isArray(ch.slots)) continue;
+    const opt = document.createElement("option");
+    opt.value = `saved:${ch.name}`;
+    const summary = ch.slots.map((s) => state.effectsBySlug.get(s.slug)?.display || s.slug).join(" → ");
+    opt.textContent = `${ch.name} (${summary})`;
+    group.appendChild(opt);
+  }
+  updateSavedChainControls();
+}
+
+function saveCurrentChain() {
+  if (state.chain.length === 0) {
+    alert("Add at least one effect to the chain before saving.");
+    return;
+  }
+  const defaultName =
+    state.activeSavedChainName ||
+    state.chain.map((s) => s.effect.display || s.slug).join(" → ");
+  const input = window.prompt("Save signal chain as:", defaultName);
+  if (input === null) return;
+  const name = input.trim();
+  if (!name) return;
+
+  const slots = state.chain.map((slotObj) => {
+    const params = {};
+    for (const p of slotObj.effect.params) {
+      const val = slotObj.values.get(p.index);
+      if (val !== undefined) params[p.name] = val;
+    }
+    return {
+      slug: slotObj.slug,
+      bypassed: Boolean(slotObj.bypassed),
+      params,
+    };
+  });
+
+  const chains = readSavedChains().filter((c) => c && c.name !== name);
+  chains.unshift({ name, savedAt: Date.now(), slots });
+  if (!writeSavedChains(chains)) return;
+
+  state.activeSavedChainName = name;
+  renderSavedChainsOptions();
+
+  const btn = $("saveChainBtn");
+  if (btn) {
+    const orig = btn.textContent;
+    btn.textContent = "✓ Saved";
+    setTimeout(() => {
+      if (btn.textContent === "✓ Saved") btn.textContent = orig;
+    }, 1200);
+  }
+}
+
+async function loadSavedChain(name) {
+  const found = readSavedChains().find((c) => c && c.name === name);
+  if (!found || !Array.isArray(found.slots)) return;
+  clearChain();
+  for (const entry of found.slots) {
+    if (entry && state.effectsBySlug.has(entry.slug)) {
+      await addEffectToChain(entry.slug, false, null, entry.params || null, Boolean(entry.bypassed));
+    }
+  }
+  state.activeSavedChainName = name;
+  updateSavedChainControls();
+  if (state.chain.length > 0) {
+    state.expandedSlotId = state.chain[0].id;
+    renderPedalboard();
+  }
+}
+
+function deleteActiveSavedChain() {
+  const name = state.activeSavedChainName;
+  if (!name) return;
+  if (!window.confirm(`Delete saved chain "${name}"?`)) return;
+  const chains = readSavedChains().filter((c) => c && c.name !== name);
+  writeSavedChains(chains);
+  state.activeSavedChainName = null;
+  renderSavedChainsOptions();
 }
 
 async function loadPreset(presetKey) {
@@ -845,24 +986,24 @@ function ensureSh101Voice() {
   oscSub.frequency.value = 24.5;
 
   const sawGain = ctx.createGain();
-  sawGain.gain.value = 0.68;
+  sawGain.gain.value = 0.58;
   const subGain = ctx.createGain();
-  subGain.gain.value = 0.48;
+  subGain.gain.value = 0.52;
 
-  // Warm IR3109-style 24 dB/oct resonant lowpass (liquid, rubbery, round)
+  // Clean SH-101 24 dB/oct lowpass (restrained resonance on f1, flat Butterworth f2 — no laser chirp)
   const f1 = ctx.createBiquadFilter();
   f1.type = "lowpass";
-  f1.frequency.value = 240;
-  f1.Q.value = 5.0;
+  f1.frequency.value = 260;
+  f1.Q.value = 1.6;
 
   const f2 = ctx.createBiquadFilter();
   f2.type = "lowpass";
-  f2.frequency.value = 280;
-  f2.Q.value = 1.8;
+  f2.frequency.value = 260;
+  f2.Q.value = 0.707;
 
-  // Very gentle analog rounding (keeps rubbery bounce without 303 buzz)
+  // Very gentle analog peak rounding
   const shaper = ctx.createWaveShaper();
-  shaper.curve = makeSoftClipCurve(1.25);
+  shaper.curve = makeSoftClipCurve(1.05);
   shaper.oversample = "2x";
 
   const vca = ctx.createGain();
@@ -884,6 +1025,14 @@ function ensureSh101Voice() {
   return sh101Voice;
 }
 
+function holdParamAt(param, when) {
+  if (typeof param.cancelAndHoldAtTime === "function") {
+    param.cancelAndHoldAtTime(when);
+  } else {
+    param.cancelScheduledValues(when);
+  }
+}
+
 function scheduleSh101Step(freq, when, stepDur, accent, slide) {
   const v = ensureSh101Voice();
   const cutNorm = Number($("acidCutoffSlider")?.value ?? 38) / 100;
@@ -893,67 +1042,74 @@ function scheduleSh101Step(freq, when, stepDur, accent, slide) {
   const fltEnvNorm = useEnvSliders ? Number($("acidFltEnvSlider")?.value ?? 55) / 100 : 0.55;
   const ampEnvNorm = useEnvSliders ? Number($("acidAmpEnvSlider")?.value ?? 55) / 100 : 0.55;
 
-  // Round rubbery filter sweep: low base (70..900 Hz) + snappy liquid zap
-  const baseCut = 70 * Math.pow(13, cutNorm);
-  const envMult = 1.8 + fltEnvNorm * (accent ? 9.5 : 5.2);
-  const peakCut = Math.min(5800, baseCut * envMult);
-  // Moderate-high liquid resonance (round rubber bounce, not thin 303 whistle)
-  const q1 = 1.4 + resNorm * 7.2 + (accent ? 1.6 : 0.0);
-  const q2 = 0.9 + resNorm * 2.4;
-  const dec = (0.045 + fltEnvNorm * fltEnvNorm * 0.22) * (accent ? 0.85 : 1.0);
-  const gateFrac = 0.28 + ampEnvNorm * 0.62;
-  const gate = slide ? stepDur * 1.04 : stepDur * gateFrac;
-  const ampRel = 0.012 + ampEnvNorm * ampEnvNorm * 0.065;
+  // Simple SH-101 filter: warm body (110..990 Hz) + minimal, restrained filter envelope (no laser zap)
+  const baseCut = 110 * Math.pow(9, cutNorm);
+  const envHz = (70 + fltEnvNorm * 480) * (accent ? 1.35 : 1.0);
+  const peakCut = Math.min(1800, baseCut + envHz);
+  // Restrained single-stage resonance (f2 stays flat 0.707 Butterworth)
+  const q1 = 0.7 + resNorm * 2.2 + (accent ? 0.45 : 0.0);
+  const q2 = 0.707;
+  // Gentle, natural filter decay
+  const fltTau = (0.035 + fltEnvNorm * fltEnvNorm * 0.095) * (accent ? 0.92 : 1.0);
+  // Full SH-101 VCA decay + gate (always leave >= 14 ms release margin on non-slide steps)
+  const ampDecTau = (0.065 + ampEnvNorm * ampEnvNorm * 0.16) * (accent ? 1.1 : 1.0);
+  const gateFrac = 0.35 + ampEnvNorm * 0.50;
+  const gate = slide ? stepDur * 1.04 : Math.max(0.02, Math.min(stepDur * gateFrac, stepDur - 0.014));
+  const ampRel = 0.012 + ampEnvNorm * ampEnvNorm * 0.028;
 
   // Keep sub-oscillator musical (avoid sub-25 Hz mud on lowest notes by tracking octave when < 55 Hz)
   const subFreq = freq < 55.0 ? freq : freq * 0.5;
-  const lastSub = v.lastFreq < 55.0 ? v.lastFreq : v.lastFreq * 0.5;
 
-  v.f1.Q.setValueAtTime(q1, when);
+  // Smooth Q update (no 1-sample step)
+  holdParamAt(v.f1.Q, when);
+  v.f1.Q.setTargetAtTime(q1, when, 0.003);
   v.f2.Q.setValueAtTime(q2, when);
 
+  // Click-free frequency scheduling via cancelAndHoldAtTime (no instantaneous 1-sample jumps)
+  holdParamAt(v.oscSaw.frequency, when);
+  holdParamAt(v.oscSub.frequency, when);
   if (slide) {
     const glide = Math.min(0.055, stepDur * 0.45);
-    v.oscSaw.frequency.cancelScheduledValues(when);
-    v.oscSaw.frequency.setValueAtTime(v.lastFreq, when);
     v.oscSaw.frequency.exponentialRampToValueAtTime(freq, when + glide);
-    v.oscSub.frequency.cancelScheduledValues(when);
-    v.oscSub.frequency.setValueAtTime(lastSub, when);
     v.oscSub.frequency.exponentialRampToValueAtTime(subFreq, when + glide);
   } else {
-    v.oscSaw.frequency.cancelScheduledValues(when);
-    v.oscSaw.frequency.setValueAtTime(freq, when);
-    v.oscSub.frequency.cancelScheduledValues(when);
-    v.oscSub.frequency.setValueAtTime(subFreq, when);
+    // Subtle (~7 ms) percussive pitch transient blended into the SH-101 body
+    const snapRatio = accent ? 1.24 : 1.15;
+    v.oscSaw.frequency.exponentialRampToValueAtTime(freq * snapRatio, when + 0.0015);
+    v.oscSaw.frequency.exponentialRampToValueAtTime(freq, when + 0.0085);
+    v.oscSub.frequency.exponentialRampToValueAtTime(subFreq * snapRatio, when + 0.0015);
+    v.oscSub.frequency.exponentialRampToValueAtTime(subFreq, when + 0.0085);
   }
   v.lastFreq = freq;
 
-  // Snappy rubbery filter envelope
-  v.f1.frequency.cancelScheduledValues(when);
-  v.f2.frequency.cancelScheduledValues(when);
+  // Click-free minimal filter envelope (ramps from held cutoff — never teleports to floorCut)
+  holdParamAt(v.f1.frequency, when);
+  holdParamAt(v.f2.frequency, when);
+  const floorCut = Math.max(85, baseCut);
   if (!slide) {
-    v.f1.frequency.setValueAtTime(baseCut, when);
-    v.f1.frequency.linearRampToValueAtTime(peakCut, when + 0.003);
-    v.f1.frequency.exponentialRampToValueAtTime(Math.max(60, baseCut), when + dec);
+    v.f1.frequency.linearRampToValueAtTime(peakCut, when + 0.005);
+    v.f1.frequency.setTargetAtTime(floorCut, when + 0.005, fltTau);
 
-    v.f2.frequency.setValueAtTime(baseCut * 1.25, when);
-    v.f2.frequency.linearRampToValueAtTime(Math.min(7200, peakCut * 1.25), when + 0.003);
-    v.f2.frequency.exponentialRampToValueAtTime(Math.max(70, baseCut * 1.25), when + dec);
+    v.f2.frequency.linearRampToValueAtTime(peakCut, when + 0.005);
+    v.f2.frequency.setTargetAtTime(floorCut, when + 0.005, fltTau);
   } else {
-    v.f1.frequency.exponentialRampToValueAtTime(Math.max(60, baseCut * (accent ? 2.1 : 1.3)), when + dec);
-    v.f2.frequency.exponentialRampToValueAtTime(Math.max(70, baseCut * (accent ? 2.3 : 1.4)), when + dec);
+    const slideTarget = Math.max(90, baseCut * (accent ? 1.45 : 1.15));
+    v.f1.frequency.setTargetAtTime(slideTarget, when, fltTau * 1.1);
+    v.f2.frequency.setTargetAtTime(slideTarget, when, fltTau * 1.1);
   }
 
-  // Punchy rubbery VCA
-  const peakAmp = accent ? 0.62 : 0.46;
-  v.vca.gain.cancelScheduledValues(when);
+  // Click-free VCA (ramps smoothly from held release tail — never teleports to 0.001)
+  const peakAmp = accent ? 0.62 : 0.48;
+  const sustainAmp = peakAmp * (0.42 + ampEnvNorm * 0.30);
+  holdParamAt(v.vca.gain, when);
   if (!slide) {
-    v.vca.gain.setValueAtTime(0.001, when);
-    v.vca.gain.linearRampToValueAtTime(peakAmp, when + 0.0025);
+    v.vca.gain.linearRampToValueAtTime(peakAmp, when + 0.0045);
+    v.vca.gain.setTargetAtTime(sustainAmp, when + 0.005, ampDecTau);
     v.vca.gain.setTargetAtTime(0.0001, when + gate, ampRel);
   } else {
-    v.vca.gain.linearRampToValueAtTime(peakAmp, when + 0.012);
-    v.vca.gain.setTargetAtTime(0.0001, when + gate, ampRel * 1.25);
+    v.vca.gain.linearRampToValueAtTime(peakAmp * 0.85, when + 0.008);
+    v.vca.gain.setTargetAtTime(sustainAmp, when + 0.01, ampDecTau * 1.2);
+    v.vca.gain.setTargetAtTime(0.0001, when + gate, ampRel * 1.2);
   }
 }
 
@@ -1179,6 +1335,69 @@ function schedulePadNote(freq, when, holdDur = 2.4, peakAmp = 0.14, pan = 0) {
   };
 }
 
+// Simple mono-centered dual-detuned sawtooth pad (ideal for auditioning stereo choruses & reverbs)
+function scheduleSimpleSawPadNote(freq, when, holdDur, peakAmp = 0.14) {
+  const ctx = state.ctx;
+  const synthBus = ensureSynthMasterGain();
+  if (!ctx || !synthBus) return;
+
+  const cutNorm = Number($("acidCutoffSlider")?.value ?? 38) / 100;
+  const resNorm = Number($("acidResSlider")?.value ?? 72) / 100;
+  // Smooth warm low-pass cutoff (280 Hz .. 8200 Hz) & gentle resonance (0.7 .. 4.5)
+  const cutoff = 280 * Math.pow(29.3, cutNorm);
+  const q = 0.7 + resNorm * 3.8;
+
+  const attack = 0.32;
+  const release = 0.55;
+  const releaseStart = when + attack + Math.max(0.25, holdDur);
+  const endTime = releaseStart + release;
+  const stopAt = endTime + 0.06;
+
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  osc1.type = "sawtooth";
+  osc2.type = "sawtooth";
+  osc1.frequency.setValueAtTime(freq, when);
+  osc2.frequency.setValueAtTime(freq, when);
+  osc1.detune.setValueAtTime(-7, when);
+  osc2.detune.setValueAtTime(7, when);
+
+  const filt = ctx.createBiquadFilter();
+  filt.type = "lowpass";
+  filt.frequency.setValueAtTime(cutoff, when);
+  filt.Q.setValueAtTime(q, when);
+
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0, when);
+  env.gain.linearRampToValueAtTime(peakAmp, when + attack);
+  env.gain.setValueAtTime(peakAmp, releaseStart);
+  env.gain.exponentialRampToValueAtTime(0.0001, endTime);
+  env.gain.linearRampToValueAtTime(0.0, stopAt - 0.01);
+
+  osc1.connect(filt);
+  osc2.connect(filt);
+  filt.connect(env);
+  env.connect(synthBus);
+
+  activePadEnvs.add(env);
+
+  osc1.start(when);
+  osc2.start(when);
+  osc1.stop(stopAt);
+  osc2.stop(stopAt);
+
+  osc1.onended = () => {
+    activePadEnvs.delete(env);
+    try {
+      env.disconnect();
+    } catch (_) {}
+  };
+}
+
+function isPadPattern(val) {
+  return val === "dreamy_pad" || val === "detuned_saw_pad";
+}
+
 function fadeOutActivePads() {
   if (!state.ctx) return;
   const now = state.ctx.currentTime;
@@ -1207,6 +1426,11 @@ async function triggerSynthNote(freq, duration = 0.45) {
   if (voice === "sh101") {
     // Play one octave down on keyboard for punchy SH-101 bass register
     scheduleSh101Step(freq * 0.5, now, duration, true, false);
+    return;
+  }
+
+  if (voice === "saw_pad") {
+    scheduleSimpleSawPadNote(freq, now, Math.max(0.85, duration), 0.22);
     return;
   }
 
@@ -1243,7 +1467,7 @@ async function triggerSynthNote(freq, duration = 0.45) {
 }
 
 function randomizeAcidPattern() {
-  if ($("acidPatternSelect")?.value === "dreamy_pad") {
+  if (isPadPattern($("acidPatternSelect")?.value)) {
     // Generate an 8-chord lush dreamy ambient progression in C minor / Dorian
     const pool = [
       [48, 55, 58, 62], // Cm9
@@ -1279,7 +1503,7 @@ function randomizeAcidPattern() {
 
 function updateSeqButtonLabel() {
   const btn = $("autoRiffBtn");
-  const isPadSeq = $("acidPatternSelect")?.value === "dreamy_pad";
+  const isPadSeq = isPadPattern($("acidPatternSelect")?.value);
   const running = Boolean(state.autoRiffTimer);
   if (btn) {
     btn.textContent = running
@@ -1316,7 +1540,7 @@ async function toggleAutoRiff() {
 
   await ensureAudio();
   // Phase-lock tightly to the 808/909 drum grid if drums are already running
-  const isPadSeq = $("acidPatternSelect")?.value === "dreamy_pad";
+  const isPadSeq = isPadPattern($("acidPatternSelect")?.value);
   if (state.drumTimer && drumNextStepTime > state.ctx.currentTime - 0.05) {
     if (isPadSeq) {
       state.autoRiffStep = 0;
@@ -1345,22 +1569,28 @@ async function toggleAutoRiff() {
       }
       return;
     }
-    const isPadSeq = patVal === "dreamy_pad";
+    const isPadSeq = isPadPattern(patVal);
     if (isPadSeq) {
-      // Each dreamy chord spans 2 full bars (8 beats), overlapping with >1s attack & release
+      const voice = $("synthVoiceSelect").value;
+      const useSimpleSaw = patVal === "detuned_saw_pad" || voice === "saw_pad";
+      // Each chord spans 2 full bars (8 beats)
       const chordDur = (60.0 / state.bpm) * 8.0;
-      const holdDur = Math.max(1.8, chordDur - 0.8);
+      const holdDur = useSimpleSaw ? Math.max(1.2, chordDur - 0.55) : Math.max(1.8, chordDur - 0.8);
       const pans = [-0.45, -0.15, 0.15, 0.45];
       while (acidNextStepTime < state.ctx.currentTime + 0.25) {
         const chord = currentPadChords[state.autoRiffStep % currentPadChords.length];
         chord.forEach((midi, i) => {
-          schedulePadNote(
-            midiToFreq(midi),
-            acidNextStepTime + i * 0.06,
-            holdDur,
-            0.125,
-            pans[i % pans.length]
-          );
+          if (useSimpleSaw) {
+            scheduleSimpleSawPadNote(midiToFreq(midi), acidNextStepTime, holdDur, 0.11);
+          } else {
+            schedulePadNote(
+              midiToFreq(midi),
+              acidNextStepTime + i * 0.06,
+              holdDur,
+              0.125,
+              pans[i % pans.length]
+            );
+          }
         });
         acidNextStepTime += chordDur;
         state.autoRiffStep++;
@@ -1380,6 +1610,8 @@ async function toggleAutoRiff() {
           scheduleAcidStep(freq, acidNextStepTime, stepDur, Boolean(step.a), Boolean(prevStep && prevStep.s));
         } else if (voice === "sh101") {
           scheduleSh101Step(freq, acidNextStepTime, stepDur, Boolean(step.a), Boolean(prevStep && prevStep.s));
+        } else if (voice === "saw_pad") {
+          scheduleSimpleSawPadNote(freq * 2, acidNextStepTime, Math.max(0.6, stepDur * 3), 0.13);
         } else if (voice === "pad") {
           schedulePadNote(freq * 2, acidNextStepTime, Math.max(1.2, stepDur * 4), 0.14, 0);
         } else {
@@ -1442,7 +1674,7 @@ function cloneDrumPattern(pat) {
   };
 }
 
-let currentDrumPattern = cloneDrumPattern(DRUM_PATTERNS.techno909);
+let currentDrumPattern = cloneDrumPattern(DRUM_PATTERNS.detroit);
 let drumNextStepTime = 0;
 let drumNoiseBuffer = null;
 let drumMasterGain = null;
@@ -1774,7 +2006,7 @@ async function toggleDrumMachine() {
 
   await ensureAudio();
   // Phase-lock tightly to the 303 synth grid if the 16th-note synth is already running
-  const isPadSeq = $("acidPatternSelect")?.value === "dreamy_pad";
+  const isPadSeq = isPadPattern($("acidPatternSelect")?.value);
   if (state.autoRiffTimer && !isPadSeq && acidNextStepTime > state.ctx.currentTime - 0.05) {
     state.drumStep = state.autoRiffStep % 16;
     drumNextStepTime = acidNextStepTime;
@@ -1912,6 +2144,7 @@ function renderSidebarEffects() {
       fx.display.toLowerCase().includes(q) ||
       fx.slug.toLowerCase().includes(q) ||
       fx.description.toLowerCase().includes(q) ||
+      (fx.credits && fx.credits.toLowerCase().includes(q)) ||
       (fx.zd2 && fx.zd2.toLowerCase().includes(q))
     );
   });
@@ -1922,7 +2155,8 @@ function renderSidebarEffects() {
   for (const fx of filtered) {
     const item = document.createElement("div");
     item.className = "effect-item";
-    item.title = `${fx.description}\n\nTip: Drag onto the pedalboard to insert into the chain.`;
+    const creditTip = fx.credits ? `\nCredits: ${fx.credits}` : "";
+    item.title = `${fx.description}${creditTip}\n\nTip: Drag onto the pedalboard to insert into the chain.`;
     item.draggable = true;
 
     item.addEventListener("dragstart", (e) => {
@@ -2439,12 +2673,24 @@ function renderPedalboard() {
       artFrame.textContent = fx.badge;
     }
 
+    const heroText = document.createElement("div");
+    heroText.className = "pedal-hero-text";
+
     const desc = document.createElement("div");
     desc.className = "pedal-desc";
     desc.textContent = fx.description;
     desc.title = fx.description;
+    heroText.appendChild(desc);
 
-    hero.append(artFrame, desc);
+    if (fx.credits) {
+      const creditsEl = document.createElement("div");
+      creditsEl.className = "pedal-credits";
+      creditsEl.textContent = `Thanks: ${fx.credits}`;
+      creditsEl.title = `Credits & Thanks: ${fx.credits}`;
+      heroText.appendChild(creditsEl);
+    }
+
+    hero.append(artFrame, heroText);
 
     // Footswitch footer (created early so ON/OFF selector can update label)
     const footer = document.createElement("div");
@@ -2685,13 +2931,19 @@ async function init() {
   renderCategories();
   renderSidebarEffects();
   buildMiniKeyboard();
+  renderSavedChainsOptions();
+  updateSeqButtonLabel();
 
-  // Default starter effect: XARVB (or first effect)
-  const starter = state.effectsBySlug.has("xarvb")
-    ? "xarvb"
-    : state.catalog.effects[0]?.slug;
-  if (starter) {
-    await addEffectToChain(starter, true);
+  // Default starter chain: MidiVerb II -> DAT Desk -> Lux Hall -> Lux Tape
+  if (state.effectsBySlug.has("midivb2")) {
+    await loadPreset("detroit_mv2_lux");
+  } else {
+    const starter = state.effectsBySlug.has("xarvb")
+      ? "xarvb"
+      : state.catalog.effects[0]?.slug;
+    if (starter) {
+      await addEffectToChain(starter, true);
+    }
   }
 
   // Search
@@ -2794,8 +3046,8 @@ async function init() {
   });
   $("acidPatternSelect").addEventListener("change", (e) => {
     const val = e.target.value;
-    if (val === "dreamy_pad") {
-      $("synthVoiceSelect").value = "pad";
+    if (isPadPattern(val)) {
+      $("synthVoiceSelect").value = val === "detuned_saw_pad" ? "saw_pad" : "pad";
       currentPadChords = DREAMY_PAD_CHORDS.map((c) => [...c]);
       if (acidVoice && state.ctx) {
         acidVoice.vca.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.02);
@@ -2811,7 +3063,11 @@ async function init() {
         if (acidVoice && state.ctx) {
           acidVoice.vca.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.02);
         }
-      } else if ($("synthVoiceSelect").value === "pad" || $("synthVoiceSelect").value === "sh101") {
+      } else if (
+        $("synthVoiceSelect").value === "pad" ||
+        $("synthVoiceSelect").value === "saw_pad" ||
+        $("synthVoiceSelect").value === "sh101"
+      ) {
         $("synthVoiceSelect").value = "acid_saw";
         if (sh101Voice && state.ctx) {
           sh101Voice.vca.gain.setTargetAtTime(0.0, state.ctx.currentTime, 0.02);
@@ -3014,13 +3270,20 @@ async function init() {
     }
   });
 
-  // Presets & clear
+  // Presets, saved chains & clear
   $("presetSelect").addEventListener("change", (e) => {
-    if (e.target.value) {
-      loadPreset(e.target.value);
+    const val = e.target.value;
+    if (val) {
+      if (val.startsWith("saved:")) {
+        loadSavedChain(val.slice("saved:".length));
+      } else {
+        loadPreset(val);
+      }
       e.target.value = "";
     }
   });
+  $("saveChainBtn")?.addEventListener("click", saveCurrentChain);
+  $("deleteChainBtn")?.addEventListener("click", deleteActiveSavedChain);
   $("clearChainBtn").addEventListener("click", clearChain);
 
   // Scope mode toggle

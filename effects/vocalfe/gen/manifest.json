@@ -1,12 +1,12 @@
 {
   "name": "Vocal FE",
   "filename": "XXVOCLFE",
-  "id": "07001180",
+  "id": "01001180",
   "version": "1.00",
   "display": "VOCAL FE",
   "badge": "VF",
-  "description": "All-in-One Vocal Front-End: 2-pole Butterworth HPF, sidechain-filtered smart gate with hold and floor clamp, zero-latency relative split-band de-esser, and Pade tanh peak catcher.",
-  "dspload": 34.27,
+  "description": "All-in-One Vocal Front-End (male-vocal calibrated): 2-pole Butterworth HPF, sidechain-filtered smart gate with hold and floor clamp, 5.2 kHz LR2 relative de-esser, and Pade tanh peak catcher.",
+  "dspload": 24,
   "kernel": "vocalfe.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -16,14 +16,14 @@
   "params": [
     {
       "name": "HPF",
-      "max": 70,
+      "max": 100,
       "default": 20,
-      "explanation": "2-pole Butterworth high-pass cutoff (80..150 Hz)."
+      "explanation": "2-pole Butterworth high-pass cutoff (60..160 Hz; 80 Hz preserves male chest warmth)."
     },
     {
       "name": "Gate",
       "max": 40,
-      "default": 17,
+      "default": 15,
       "explanation": "Smart vocal gate open threshold (-55..-15 dBFS; close is 5 dB lower + 100 ms hold)."
     },
     {
@@ -35,14 +35,14 @@
     {
       "name": "DeEss",
       "max": 100,
-      "default": 55,
-      "explanation": "Relative split-band de-esser sensitivity (0..100; capped at -10 dB max cut)."
+      "default": 50,
+      "explanation": "5.2 kHz relative split-band de-esser sensitivity (0..100; capped at -10 dB max cut)."
     },
     {
       "name": "Drive",
       "max": 24,
       "default": 4,
-      "explanation": "Pre-clipper vocal drive / peak catcher ceiling push (0..12 dB)."
+      "explanation": "Pre-clipper vocal drive / peak catcher saturation (0..12 dB; 0 dB is unity)."
     },
     {
       "name": "Level",
@@ -52,5 +52,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "494c23f5804e7bbe6d5c645534bb9c01ee806b475e47864f5496599be73bec25"
+  "source_sha256": "c4b8435c1cd907d94e97b11fc55d6a0be8585f2cf77aeb72e1e2531c3ee6e007"
 }

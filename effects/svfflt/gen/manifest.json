@@ -1,12 +1,12 @@
 {
   "name": "SVF Filter",
   "filename": "XXSVFFLT",
-  "id": "07001160",
+  "id": "02001160",
   "version": "2.20",
   "display": "SVF FLT",
   "badge": "SF",
-  "description": "2x-oversampled 6-type ZDF analog filter (CLEAN SVF, Korg35 MS-20, Moog 24 dB Ladder, TB-303 Diode Ladder, Wasp CMOS, Sherman) with LP/BP/HP modes.",
-  "dspload": 40.39,
+  "description": "2x-oversampled 6-type ZDF analog filter (CLEAN SVF, Korg35 MS-20, Moog 24 dB Ladder, TB-303 Diode Ladder, Wasp CMOS, Sherman) with LP/BP/HP modes. Thanks to Vadim Zavalishin (ZDF theory), Will Pirkle (Korg35/diode ZDF), Andy Simper (Cytomic SVF), Lorenzo Della Cioppa (ladder ZDF fix), Bob Moog (ladder), Fumio Mieda (MS-20), Tadao Kikumoto (TB-303), Chris Huggett (Wasp), and Herman Gillis (Sherman).",
+  "dspload": 38,
   "kernel": "svfflt.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -53,7 +53,7 @@
       "name": "Drive",
       "max": 100,
       "default": 30,
-      "explanation": "Pre-filter input drive (0..100)."
+      "explanation": "Linear input drive (1x..12x) into the filter's fixed analog rails (0..100)."
     },
     {
       "name": "Level",
@@ -63,5 +63,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "50e96c6e44334d545b9b911a7c888cca2fe8199f4f6869ec316a0af0737745e8"
+  "credits": "Vadim Zavalishin (TPT/ZDF filter theory); Will Pirkle (Korg35 & diode-ladder ZDF models); Andy Simper (Cytomic SVF); Lorenzo Della Cioppa (ZDF ladder feedback correction); Bob Moog (24 dB transistor ladder); Fumio Mieda (Korg35 MS-20); Tadao Kikumoto (TB-303 diode ladder); Chris Huggett (EDP Wasp CMOS filter); Herman Gillis (Sherman Filterbank)",
+  "source_sha256": "7b6d2f5efef192ace95e3012890b343484a5311fea4669c76271c109a2f966d9"
 }

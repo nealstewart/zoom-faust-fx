@@ -1,17 +1,17 @@
 {
   "name": "WT Delay",
   "filename": "XXWTDLY",
-  "id": "07001270",
+  "id": "08001270",
   "version": "1.00",
   "display": "WT DELAY",
   "badge": "WT",
-  "description": "Two-parallel-delay wavetable echo: amplitude feedback delay modulating a live-captured 64-frame ZOH wavetable sequencer.",
-  "dspload": 21.16,
+  "description": "Two-parallel-delay wavetable echo: amplitude feedback delay modulating a live-captured 64-frame ZOH wavetable sequencer. Thanks to Wolfgang Palm (PPG wavetable synthesis).",
+  "dspload": 28,
   "kernel": "wtdelay.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 88,
+  "state_bytes": 96,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -88,7 +88,7 @@
       "name": "Mix",
       "max": 100,
       "default": 50,
-      "explanation": "Dry/Wet delay mix (0 = dry, 50 = balanced blend, 100 = 100% wet stereo send)."
+      "explanation": "Dry/Wet delay mix (0 = dry, 50 = unity dry + wet, 100 = 100% wet)."
     },
     {
       "name": "Level",
@@ -98,5 +98,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "7a7d00ed5b0d0c60a9bb7c9a848bdac62e20658a03d44792f91df28c25baabd6"
+  "credits": "Wolfgang Palm (PPG wavetable synthesis)",
+  "source_sha256": "7a86222230c905cb702e10ea3c0f517d83acc94b0f8e10355ac856554c4abbe1"
 }

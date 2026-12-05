@@ -20,6 +20,8 @@
 //   4. 1.00 METAL (Crashing Inharmonic Bell/Plate):
 //      - Pitch Mul: 1.25x | P.Env: +0.35 oct | P.Env Decay: 35 ms
 //      - KS Feedback: 0.992 | KS LPF: 14,500 Hz | Comb: +0.65 (at 0.4142 * T0) | Crash: 3.20
+//
+// Credits & Thanks: SOPHIE (hyper-tactile rubber/bubble/plastic/metal sound design); Kevin Karplus & Alex Strong (Karplus-Strong plucked-string synthesis).
 
 declare name "Soph WG";
 declare zd2_filename "XXSOPHWG";
@@ -27,7 +29,8 @@ declare zd2_id "070011c0";
 declare version "1.00";
 declare zd2_display "SOPH WG";
 declare zd2_badge "SW";
-declare description "SOPHIE-style 4-point morphing Karplus-Strong + comb + triggered pitch-envelope vocal synthesizer (Rubber, Bubble, Squeaky Plastic, Inharmonic Metal).";
+declare description "SOPHIE-style 4-point morphing Karplus-Strong + comb + triggered pitch-envelope vocal synthesizer (Rubber, Bubble, Squeaky Plastic, Inharmonic Metal). Thanks to SOPHIE (hyper-tactile sound design) and Kevin Karplus & Alex Strong (Karplus-Strong synthesis).";
+declare credits "SOPHIE (hyper-tactile rubber/bubble/plastic/metal sound design); Kevin Karplus & Alex Strong (Karplus-Strong plucked-string synthesis)";
 declare zd2_dspload "32";
 
 import("stdfaust.lib");

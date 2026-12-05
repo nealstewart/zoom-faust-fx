@@ -5,8 +5,8 @@
   "version": "1.00",
   "display": "YM2612",
   "badge": "YM",
-  "description": "16-bit FM-era YM2612 9-bit ladder DAC, Z80 PCM rate/jitter, and analog output stage emulator.",
-  "dspload": 14.95,
+  "description": "16-bit FM-era YM2612 9-bit ladder DAC, Z80 PCM rate/jitter, and analog output stage emulator. Thanks to Nemesis & Alexey Khokholov (Nuke.YKT) (YM2612 ladder DAC reverse-engineering).",
+  "dspload": 20,
   "kernel": "ym2612.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -75,5 +75,6 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "311e37a966a68c9d46b0ec2b59969ff5ca2449b60e1c1be497963511aaece698"
+  "credits": "Nemesis & Alexey Khokholov (Nuke.YKT) (Sega Genesis YM2612 ladder DAC & silicon reverse-engineering)",
+  "source_sha256": "ba0ff0318515d1cb9373d1e2e2272dbf20f1bef957d0e3d43c0ac5d00639002e"
 }

@@ -108,7 +108,7 @@
           <button class="tab-btn" data-source="mic">Live Mic / Guitar</button>
         </div>
         <div class="audio-status">
-          <button id="quickSynthToggle" type="button" class="status-pill status-pill-btn layer-pill" title="Toggle Test Synth (can run together with 808/909 Beat)">▶ 303</button>
+          <button id="quickSynthToggle" type="button" class="status-pill status-pill-btn layer-pill" title="Toggle Test Synth (can run together with 808/909 Beat)">▶ Pad</button>
           <button id="quickDrumToggle" type="button" class="status-pill status-pill-btn layer-pill" title="Toggle 808/909 Beat (phase-locked to Test Synth)">▶ 909</button>
           <button id="audioCtxState" type="button" class="status-pill status-pill-btn" title="Tap to start or resume audio">Audio: Tap to Start</button>
         </div>
@@ -132,7 +132,7 @@
       <!-- Test Synth (TB-303 Acid Sequencer & Keyboard) -->
       <div id="panel-synth" class="source-panel active">
         <div class="synth-primary">
-          <button id="autoRiffBtn" class="btn btn-primary">▶ 303 Loop</button>
+          <button id="autoRiffBtn" class="btn btn-primary">▶ Pad Loop</button>
           <button id="acidRandBtn" class="btn btn-ghost btn-sm" title="Generate a new random 16-step acid bassline">🎲</button>
           <button id="toggleSynthExtrasBtn" type="button" class="btn btn-ghost btn-sm mobile-only" aria-expanded="false" title="Show/hide synth voice, filter & keyboard">Tone ▾</button>
         </div>
@@ -143,6 +143,7 @@
               <option value="acid_sqr">TB-303 Acid Square</option>
               <option value="sh101">SH-101 Rubbery Bass</option>
               <option value="pluck">Pluck</option>
+              <option value="saw_pad" selected>Detuned Saw Pad</option>
               <option value="pad">Dreamy Pad</option>
             </select>
             <select id="acidPatternSelect" class="select-input" title="Synth sequence pattern (synced to toolbar BPM)">
@@ -151,6 +152,7 @@
               <option value="sh101">SH-101 Electro Funk</option>
               <option value="ebm">EBM Octave</option>
               <option value="minimal">Dark Minimal</option>
+              <option value="detuned_saw_pad" selected>Detuned Saw Pad</option>
               <option value="dreamy_pad">Dreamy Pad (Long)</option>
               <option value="whole_saw">Whole Note Saw (A2)</option>
             </select>
@@ -190,7 +192,7 @@
             <select id="drumPatternSelect" class="select-input" title="16-step drum pattern (synced to toolbar BPM)">
               <option value="techno909">909 Techno (4/4)</option>
               <option value="electro808">808 Electro Break</option>
-              <option value="detroit">Detroit Minimal</option>
+              <option value="detroit" selected>Detroit Minimal</option>
               <option value="hardgroove">Hardgroove 16ths</option>
             </select>
           </div>
@@ -260,19 +262,25 @@
               <input id="bpmInput" type="number" class="bpm-input mono" min="60" max="200" value="120" />
               <button id="tapTempoBtn" class="btn btn-ghost btn-sm" title="Tap repeatedly to set BPM">TAP</button>
             </div>
-            <span class="muted">Presets:</span>
+            <span class="muted">Chains:</span>
             <select id="presetSelect" class="select-input select-sm">
-              <option value="">Load preset chain…</option>
-              <option value="mastering_dat_tape">Mastering: DAT Desk → 30 IPS Tape (DAT Desk → Lux Tape)</option>
-              <option value="xa_lofi">32-Bit XA Lo-Fi Space (XA SPU → XA Reverb)</option>
-              <option value="xa_dub">32-Bit XA BBD Dub (XA SPU → XA Delay → XA Reverb)</option>
-              <option value="xa_dream">32-Bit XA Dream Pad (XA Chorus → XA Delay → XA Reverb)</option>
-              <option value="fm_32bit">FM / PCM / SCSP (YM2612 → RF5C Delay → SCSP Rvb)</option>
-              <option value="brr_16bit">16-Bit BRR Echo (BRR DSP → FIR Echo)</option>
-              <option value="ebm_dirt">Industrial EBM (Desk Drive → Slew Drive → TZ Flanger)</option>
-              <option value="glitch_pitch">Glitch Pitch (CD Skip → Rack Pitch → Soph WG)</option>
-              <option value="parallel_split">Parallel Split/Merge (WfSplit → Swed Saw → WfSwap → XA Reverb → WfMerge)</option>
+              <option value="">Load preset / saved chain…</option>
+              <optgroup id="savedChainsGroup" label="Saved Chains" hidden></optgroup>
+              <optgroup label="Built-in Presets">
+                <option value="detroit_mv2_lux">Detroit Pad Space (MV2 → DAT Desk → Lux Hall → Lux Tape)</option>
+                <option value="mastering_dat_tape">Mastering: DAT Desk → 30 IPS Tape (DAT Desk → Lux Tape)</option>
+                <option value="xa_lofi">32-Bit XA Lo-Fi Space (XA SPU → XA Reverb)</option>
+                <option value="xa_dub">32-Bit XA BBD Dub (XA SPU → XA Delay → XA Reverb)</option>
+                <option value="xa_dream">32-Bit XA Dream Pad (XA Chorus → XA Delay → XA Reverb)</option>
+                <option value="fm_32bit">FM / PCM / SCSP (YM2612 → RF5C Delay → SCSP Rvb)</option>
+                <option value="brr_16bit">16-Bit BRR Echo (BRR DSP → FIR Echo)</option>
+                <option value="ebm_dirt">Industrial EBM (Desk Drive → Slew Drive → TZ Flanger)</option>
+                <option value="glitch_pitch">Glitch Pitch (CD Skip → Rack Pitch → Soph WG)</option>
+                <option value="parallel_split">Parallel Split/Merge (WfSplit → Swed Saw → WfSwap → XA Reverb → WfMerge)</option>
+              </optgroup>
             </select>
+            <button id="saveChainBtn" type="button" class="btn btn-primary btn-sm" title="Save current pedalboard chain to browser storage">Save Chain</button>
+            <button id="deleteChainBtn" type="button" class="btn btn-ghost btn-sm" title="Delete the currently loaded saved chain" hidden>Delete</button>
             <button id="clearChainBtn" class="btn btn-ghost btn-sm">Clear Chain</button>
           </div>
         </div>
@@ -288,6 +296,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=14"></script>
+  <script type="module" src="app.js?v=15"></script>
 </body>
 </html>

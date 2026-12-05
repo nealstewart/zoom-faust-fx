@@ -5,8 +5,8 @@
   "version": "1.00",
   "display": "LUX TAPE",
   "badge": "LT",
-  "description": "Boutique 4x-oversampled 6-format stereo tape saturation (30 IPS, 15 IPS, 7.5 IPS, CrO2, Ferric, VHS) with nonlinear bias physics, FET bloom, capstan drag, Brownian drift, FM-to-AM dropouts, modulation noise, and parallel mix.",
-  "dspload": 52.7,
+  "description": "Boutique 4x-oversampled 6-format stereo tape saturation (30 IPS, 15 IPS, 7.5 IPS, CrO2, Ferric, VHS) with nonlinear bias physics, FET bloom, capstan drag, Brownian drift, FM-to-AM dropouts, modulation noise, and Strymon Deco-inspired parallel mix bloom. Thanks to Jatin Chowdhury (CHOW Tape Jiles-Atherton hysteresis).",
+  "dspload": 53,
   "kernel": "luxtape.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -77,5 +77,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "f31da8887e4c2b75144aed349eecaa35efc4d5fae9db82c983d664e0b207df41"
+  "credits": "Jatin Chowdhury (CHOW Tape Jiles-Atherton hysteresis model)",
+  "source_sha256": "8ebd701d86c7120c16fc4888cab3d724a95e384d82baf7871b49f7aee78b9951"
 }

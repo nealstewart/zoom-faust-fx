@@ -166,6 +166,7 @@ class FaustMeta:
     description: str = "Compiled from FAUST DSP to bare-metal Zoom MS Plus C674x."
     dspload: int = 12
     author: Optional[str] = None
+    credits: Optional[str] = None
     footswitch: Optional[dict] = None
     footswitch_default: int = 0
     reads_bpm: bool = False
@@ -204,6 +205,8 @@ def parse_faust_dsp_metadata(dsp_text: str) -> Tuple[FaustMeta, List[FaustParam]
             meta.dspload = int(float(val))
         elif key in ("author", "zd2_author"):
             meta.author = val
+        elif key in ("credits", "zd2_credits"):
+            meta.credits = val
         elif key == "zd2_footswitch":
             vlow = val.strip().lower()
             meta.footswitch = {} if vlow in ("true", "1", "{}", "unlatch", "latch") else {"sub_word": 256, "slot": 0}

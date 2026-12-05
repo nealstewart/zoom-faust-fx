@@ -1,12 +1,12 @@
 {
   "name": "Lux Hall",
   "filename": "XXLUXRVB",
-  "id": "070012a0",
+  "id": "090012a0",
   "version": "2.00",
   "display": "LUX HALL",
   "badge": "LX",
-  "description": "Deluxe full-SDRAM 8x8 Hadamard FDN hall: T60-matched lines, allpass-interpolated tank, early reflections, M/S diffusion, air shelf, and DC-safe infinite freeze.",
-  "dspload": 45.95,
+  "description": "Deluxe full-SDRAM 8x8 Hadamard FDN hall: T60-matched lines, allpass-interpolated tank, early reflections, M/S diffusion, air shelf, and DC-safe infinite freeze. Thanks to Manfred Schroeder (all-pass diffusion), Michael Gerzon (FDN reverb), and Jean-Marc Jot (T60-matched FDN damping).",
+  "dspload": 53,
   "kernel": "luxhall.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -23,20 +23,20 @@
     {
       "name": "PreD",
       "max": 100,
-      "default": 6,
-      "explanation": "Stereo pre-delay before the diffusion network (0..370 ms)."
+      "default": 8,
+      "explanation": "Stereo pre-delay before the diffusion network (0..310 ms)."
     },
     {
       "name": "Damp",
       "max": 100,
       "default": 38,
-      "explanation": "High-frequency air absorption inside the FDN tank (0 = bright, 100 = dark velvet)."
+      "explanation": "High-frequency air absorption across the wet bus and FDN tank (0 = bright, 100 = dark velvet)."
     },
     {
       "name": "Mix",
       "max": 100,
       "default": 48,
-      "explanation": "Equal-power Dry/Wet blend (0 = dry, 50 = balanced, 100 = 100% wet)."
+      "explanation": "Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet)."
     },
     {
       "name": "Size",
@@ -79,5 +79,6 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "fba910a2eeda17f3dd63f063e07e2ae2f30eaad41168ebf4d52facfed9caf1fb"
+  "credits": "Manfred Schroeder (all-pass diffuser & comb reverberator); Michael Gerzon (unitary FDN reverb); Jean-Marc Jot (T60-matched FDN damping)",
+  "source_sha256": "756664ecc52c8519635f9350a09fb9f193cca91ea4ee3b16060a2a0f34297b4f"
 }

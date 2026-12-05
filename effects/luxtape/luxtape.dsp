@@ -30,6 +30,8 @@
 //      - Signal-envelope-modulated oxide grain (modulation noise) rather than static hiss.
 //      - Phase-aligned parallel Dry/Wet `Mix` knob (zero comb-filtering at Flutter=0,
 //        subtle Deco-style doubletracker bloom when Mix < 100 and Flutter > 0).
+//
+// Credits & Thanks: Jatin Chowdhury (CHOW Tape Jiles-Atherton hysteresis model).
 
 declare name "Lux Tape";
 declare zd2_filename "XXLUXTAP";
@@ -37,7 +39,8 @@ declare zd2_id "070012d0";
 declare version "1.00";
 declare zd2_display "LUX TAPE";
 declare zd2_badge "LT";
-declare description "Boutique 4x-oversampled 6-format stereo tape saturation (30 IPS, 15 IPS, 7.5 IPS, CrO2, Ferric, VHS) with nonlinear bias physics, FET bloom, capstan drag, Brownian drift, FM-to-AM dropouts, modulation noise, and parallel mix.";
+declare description "Boutique 4x-oversampled 6-format stereo tape saturation (30 IPS, 15 IPS, 7.5 IPS, CrO2, Ferric, VHS) with nonlinear bias physics, FET bloom, capstan drag, Brownian drift, FM-to-AM dropouts, modulation noise, and Strymon Deco-inspired parallel mix bloom. Thanks to Jatin Chowdhury (CHOW Tape Jiles-Atherton hysteresis).";
+declare credits "Jatin Chowdhury (CHOW Tape Jiles-Atherton hysteresis model)";
 declare zd2_dspload "53";
 
 import("stdfaust.lib");

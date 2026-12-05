@@ -1,12 +1,12 @@
 {
   "name": "FIR Echo",
   "filename": "XXFIRECH",
-  "id": "07001250",
+  "id": "08001250",
   "version": "1.00",
   "display": "FIR ECHO",
   "badge": "FE",
-  "description": "32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (RAW, WARM, METAL, CAVE), beat-sync, and 16-bit sat/wrap.",
-  "dspload": 33.57,
+  "description": "32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (RAW, WARM, METAL, CAVE), beat-sync, and 16-bit sat/wrap. Thanks to Ken Kutaragi (SNES S-DSP FIR echo) and Near (byuu) & Shay Green (blargg) (S-DSP docs).",
+  "dspload": 22,
   "kernel": "firecho.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -73,7 +73,7 @@
       "name": "Mix",
       "max": 100,
       "default": 45,
-      "explanation": "Dry/Wet echo blend (EVOL, 0..100)."
+      "explanation": "Dry/Wet echo blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet)."
     },
     {
       "name": "Level",
@@ -95,5 +95,6 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "9421db06657839fea8696d962b5c5c30dab0f3f7bc136d46b3ca3d0249f3c14b"
+  "credits": "Ken Kutaragi (SNES Sony S-DSP 8-tap FIR echo); Near (byuu) & Shay Green (blargg) (S-DSP echo documentation)",
+  "source_sha256": "d5063907a6a723979325d8b0d39764c9c8f617c25a88f0a9d7f00215496f87cf"
 }

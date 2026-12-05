@@ -132,9 +132,9 @@ class TestPedalSafetyAndMockPedal(unittest.TestCase):
             self.skipTest("stomphacks checkout not found")
         self.sh_dir = find_stomphacks_dir()
         self.mock_pedal, self.zoomzt2 = _load_mock_pedal(self.sh_dir)
-        self.zd2_fixture = ROOT / "effects" / "anlgdrv" / "gen" / "build" / "XXANLGDR.ZD2"
+        self.zd2_fixture = ROOT / "effects" / "gnaw" / "build" / "XXGNAW.ZD2"
         if not self.zd2_fixture.is_file():
-            self.skipTest("XXANLGDR.ZD2 fixture not built")
+            self.skipTest("XXGNAW.ZD2 fixture not built")
 
         self._tmp = tempfile.TemporaryDirectory()
         tmp_p = Path(self._tmp.name)
@@ -143,7 +143,7 @@ class TestPedalSafetyAndMockPedal(unittest.TestCase):
             session_dir=tmp_p / "session",
             backup_dir=tmp_p / "backup",
         )
-        # Seed a valid FLST_SEQ.ZT2 containing group 7 (SFX) so XXANLGDR (group 7 or 2) fits cleanly
+        # Seed a valid FLST_SEQ.ZT2 containing group 7 (SFX) so XXGNAW (group 7 or 2) fits cleanly
         flst_init = _make_flst(
             self.zoomzt2,
             [
@@ -182,7 +182,7 @@ class TestPedalSafetyAndMockPedal(unittest.TestCase):
         self.assertTrue(res["autosave_off_confirmed"])
         self.assertEqual(self.pedal.autosave, 0)
 
-        tok = self.pm.issue_confirmation_token("install", "XXANLGDR.ZD2")
+        tok = self.pm.issue_confirmation_token("install", "XXGNAW.ZD2")
         # 1. Backup gate blocks install before backup
         with self.assertRaises(SafetyGateError):
             self.pm.install(
@@ -223,7 +223,7 @@ class TestPedalSafetyAndMockPedal(unittest.TestCase):
         self.pm.connect(transport=self.pedal)
         self.pm.backup(transport=self.pedal)
 
-        tok_in = self.pm.issue_confirmation_token("install", "XXANLGDR.ZD2")
+        tok_in = self.pm.issue_confirmation_token("install", "XXGNAW.ZD2")
         in_res = self.pm.install(
             zd2_path=self.zd2_fixture,
             report_path=self.zd2_fixture.parent / "REPORT.md",
@@ -232,10 +232,10 @@ class TestPedalSafetyAndMockPedal(unittest.TestCase):
             transport=self.pedal,
         )
         self.assertTrue(in_res["installed"])
-        self.assertIn("XXANLGDR.ZD2", self.pedal.files)
-        self.assertIn("XXANLGDR.ZIC", self.pedal.files)
+        self.assertIn("XXGNAW.ZD2", self.pedal.files)
+        self.assertIn("XXGNAW.ZIC", self.pedal.files)
 
-        tok_un = self.pm.issue_confirmation_token("uninstall", "XXANLGDR.ZD2")
+        tok_un = self.pm.issue_confirmation_token("uninstall", "XXGNAW.ZD2")
         un_res = self.pm.uninstall(
             zd2_path=self.zd2_fixture,
             checklist=self._valid_checklist(),
@@ -243,8 +243,8 @@ class TestPedalSafetyAndMockPedal(unittest.TestCase):
             transport=self.pedal,
         )
         self.assertTrue(un_res["uninstalled"])
-        self.assertNotIn("XXANLGDR.ZD2", self.pedal.files)
-        self.assertNotIn("XXANLGDR.ZIC", self.pedal.files)
+        self.assertNotIn("XXGNAW.ZD2", self.pedal.files)
+        self.assertNotIn("XXGNAW.ZIC", self.pedal.files)
 
     def test_single_flight_mutex_rejects_concurrent_operation(self) -> None:
         self.pm._acquire_mutex("install")
@@ -260,7 +260,7 @@ class TestPedalSafetyAndMockPedal(unittest.TestCase):
 
         # Inject a dead fault during FLST_SEQ.ZT2 write block (60 23) so replace_flst fails unverified
         self.pedal.fault = self.mock_pedal.Fault("dead", sub=0x23, name="FLST_SEQ.ZT2")
-        tok = self.pm.issue_confirmation_token("install", "XXANLGDR.ZD2")
+        tok = self.pm.issue_confirmation_token("install", "XXGNAW.ZD2")
         with self.assertRaises(PedalTransferError) as ctx:
             self.pm.install(
                 zd2_path=self.zd2_fixture,
@@ -336,7 +336,7 @@ class TestFastAPIAppOptional(unittest.TestCase):
 
             tok = client.post(
                 "/api/pedal/confirm-token",
-                json={"action": "install", "target": "XXANLGDR.ZD2"},
+                json={"action": "install", "target": "XXGNAW.ZD2"},
             )
             self.assertEqual(tok.status_code, 200)
             self.assertIn("confirmation_token", tok.json())

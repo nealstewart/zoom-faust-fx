@@ -2,6 +2,8 @@
 //
 // Sony PlayStation 1 CXD2922Q SPU 4-Bit XA ADPCM Voice Codec & 4-Point
 // Gaussian DAC implemented in FAUST
+//
+// Credits & Thanks: Ken Kutaragi (PS1 CXD2922Q SPU XA-ADPCM & Gaussian DAC); Martin Korth (nocash) & Neill Corlett (PS1 SPU documentation).
 
 declare name "XA SPU";
 declare zd2_filename "XXXASPU";
@@ -9,7 +11,8 @@ declare zd2_id "070011a0";
 declare version "1.00";
 declare zd2_display "XA SPU";
 declare zd2_badge "XA";
-declare description "32-bit era 4-bit XA ADPCM codec and 4-point Gaussian DAC interpolator lo-fi processor.";
+declare description "32-bit era 4-bit XA ADPCM codec and 4-point Gaussian DAC interpolator lo-fi processor. Thanks to Ken Kutaragi (PS1 SPU XA-ADPCM) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).";
+declare credits "Ken Kutaragi (PS1 CXD2922Q SPU XA-ADPCM & Gaussian DAC); Martin Korth (nocash) & Neill Corlett (PS1 SPU documentation)";
 declare zd2_dspload "23";
 
 import("stdfaust.lib");

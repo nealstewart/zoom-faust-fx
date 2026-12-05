@@ -788,7 +788,7 @@ float fSlow32 = st_fConst12 * (float)(fHslider10);
 			st_fRec18_0 = 2.0f * fTemp40 - st_fRec18_1;
 			st_fRec19_0 = fSlow30 * fTemp39 - st_fRec19_1;
 			float fTemp41 = ((iSlow16) ? fTemp38 - (fTemp40 + fSlow31 * fTemp39) : fTemp38) * sh_maxf(0.0f, sh_minf(1.0f, 0.0416667f * fTemp19)) * sh_maxf(0.0f, sh_minf(1.0f, 0.0416667f * (fTemp18 - fTemp19))) * st_fRec7_1;
-			st_fRec20_0 = 0.009f * ((iTemp6) ? 1.0f : 0.0f) + 0.991f * st_fRec20_1;
+			st_fRec20_0 = 0.991f * st_fRec20_1 + 0.009f * ((iTemp6) ? 1.0f : 0.0f);
 
 			float fTemp42 = st_fRec21_1 * st_fRec20_0;
 			out0 = (FAUSTFLOAT)(fTemp0 + fTemp42 * (sh_fdiv(fTemp41 * (1.0f + fTemp11), fTemp12) - fTemp0));

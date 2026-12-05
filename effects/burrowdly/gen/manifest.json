@@ -1,0 +1,121 @@
+{
+  "name": "BurrowDly",
+  "filename": "XXBRWDLY",
+  "id": "080012f0",
+  "version": "1.00",
+  "display": "BURROW DL",
+  "badge": "BW",
+  "description": "True-stereo dual digital delay inspired by the Strymon DIG: 24/96, ADM, and 12-bit voicings; Series, Ping-Pong, and Parallel routings with Off/Light/Deep modulation; Golden Ratio & musical subdivisions; and bipolar repeat tone.",
+  "dspload": 35,
+  "kernel": "burrowdly.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 188,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Voice",
+      "values": [
+        "24/96",
+        "ADM",
+        "12BIT"
+      ],
+      "default": 0,
+      "explanation": "Digital delay voicing (24/96 = crisp studio, ADM = early-80s adaptive delta modulation, 12BIT = mid-80s 12-bit PCM)."
+    },
+    {
+      "name": "Route",
+      "values": [
+        "SER",
+        "SER+L",
+        "SER+D",
+        "PNG",
+        "PNG+L",
+        "PNG+D",
+        "PAR",
+        "PAR+L",
+        "PAR+D"
+      ],
+      "default": 1,
+      "explanation": "Dual-delay routing (SER = Series, PNG = Ping-Pong, PAR = Parallel) + modulation depth (Off, +L = Light, +D = Deep)."
+    },
+    {
+      "name": "Time",
+      "max": 687,
+      "default": 360,
+      "explanation": "Delay 1 master time: 20..700 ms (clicks 0..680), then 1/16..1/4. synced to pedal BPM.",
+      "bpm_sync": true,
+      "time_sync": {
+        "min_ms": 20,
+        "max_ms": 700,
+        "notes": [
+          "1/16",
+          "1/8T",
+          "1/8",
+          "1/4T",
+          "1/8.",
+          "1/4",
+          "1/4."
+        ]
+      }
+    },
+    {
+      "name": "Sub",
+      "values": [
+        "1/3",
+        "1/2",
+        "GOLD",
+        "3/4",
+        "1/1",
+        "3/2"
+      ],
+      "default": 2,
+      "explanation": "Delay 2 time ratio relative to Delay 1 (GOLD = 0.618 Golden Ratio ambient wash)."
+    },
+    {
+      "name": "Fdbk",
+      "max": 95,
+      "default": 45,
+      "explanation": "Master repeat feedback / regeneration (0..95%; saturates smoothly near max)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50,
+      "explanation": "Bipolar repeat filter (0 = dark warm LPF, 50 = neutral, 100 = airy HPF for pad washes)."
+    },
+    {
+      "name": "D2 Lv",
+      "max": 100,
+      "default": 70,
+      "explanation": "Delay 2 wet output level (0 = Delay 1 solo, 70 = balanced dual, 100 = Delay 2 prominent)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 45,
+      "explanation": "Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "source_sha256": "c7fd6b9910f0ffe07254cb1e199ca05107c813c03b4c213e45ad60dca9a6a662"
+}

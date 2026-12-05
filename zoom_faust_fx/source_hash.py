@@ -12,10 +12,12 @@ Kept dependency-free so the CI check needs nothing beyond the Python stdlib.
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 SHADOW_ZOOM_LIB = PACKAGE_DIR / "lib_c674x" / "zoom.lib"
+_IMPORT_RE = re.compile(r'import\s*\(\s*"([^"]+\.lib)"\s*\)')
 
 
 def source_inputs(dsp_path: Path) -> list[Path]:
@@ -31,6 +33,17 @@ def source_inputs(dsp_path: Path) -> list[Path]:
     ):
         if lib.is_file() and lib not in inputs:
             inputs.append(lib)
+    # Track any additional local `.lib` files imported by the `.dsp` (e.g. `burrow.lib`)
+    # without altering hashes for effects that do not import them.
+    dsp_text = dsp_path.read_text(encoding="utf-8", errors="ignore")
+    for lib_name in sorted(set(_IMPORT_RE.findall(dsp_text))):
+        if lib_name in ("stdfaust.lib", "zoom.lib", "helpers.lib"):
+            continue
+        for search_dir in (dsp_path.parent, dsp_path.parent.parent):
+            cand = search_dir / lib_name
+            if cand.is_file() and cand not in inputs:
+                inputs.append(cand)
+                break
     return inputs
 
 

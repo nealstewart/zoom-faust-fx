@@ -1,0 +1,80 @@
+{
+  "name": "Solina Ens",
+  "filename": "XXSOLINA",
+  "id": "06001340",
+  "version": "1.10",
+  "display": "SOLINA",
+  "badge": "SO",
+  "description": "ARP/Eminent Solina-inspired 3-phase dual-LFO (0.6 Hz + 6 Hz) TDA1022 BBD string ensemble with Sallen-Key filters. Thanks to Freek Sangster (BBD invention) and Jurgen Haible (Solina Triple Chorus analysis & stereo expansion).",
+  "dspload": 20,
+  "kernel": "solina.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 112,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Mode",
+      "values": [
+        "SOLNA",
+        "VP330",
+        "WIDE",
+        "MONO"
+      ],
+      "default": 0,
+      "explanation": "Ensemble voicing (SOLNA = stereo Solina, VP330 = dark vocal strings, WIDE = Haible wide, MONO = 1974 mono sum)."
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 50,
+      "explanation": "Dual-LFO rate scale (50 = authentic 0.60 Hz slow + 6.0 Hz fast Solina speeds; S-curve fine control around 35..65)."
+    },
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 65,
+      "explanation": "3-phase TDA1022 BBD sweep depth (65 = classic Solina string swirl; 45..85 is lush sweet spot)."
+    },
+    {
+      "name": "Shimm",
+      "max": 100,
+      "default": 50,
+      "explanation": "Fast 6 Hz vibrato shimmer balance (0 = pure slow 3-phase chorus, 50 = authentic Solina, 100 = intense bowed shimmer)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50,
+      "explanation": "12 dB/oct Sallen-Key BBD LPF & asymmetric saturation (0 = 14.5 kHz open, 50 = classic 11 kHz TDA1022, 100 = dark 4.2 kHz)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 85,
+      "explanation": "Dry/Wet blend (50 = classic chorus, 85 = lush Solina wash, 100 = authentic 100% wet hardware Solina)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "credits": "Freek Sangster (Bucket-Brigade Device invention); Jurgen Haible (Solina Triple Chorus analysis & stereo expansion)",
+  "source_sha256": "f68ef44a94bccdaa738af70526462b24975d5cc683c55f0413e2255bf4b8a33b"
+}

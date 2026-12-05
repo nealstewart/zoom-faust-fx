@@ -5,8 +5,8 @@
   "version": "1.00",
   "display": "BRR DSP",
   "badge": "BR",
-  "description": "16-bit era 4-bit BRR ADPCM codec (F0-F3 predictors), 4-point Gaussian interpolator, 4-32 kHz voice clock, and 4 output models.",
-  "dspload": 34.61,
+  "description": "16-bit era 4-bit BRR ADPCM codec (F0-F3 predictors), 4-point Gaussian interpolator, 4-32 kHz voice clock, and 4 output models. Thanks to Ken Kutaragi (SNES S-DSP) and Near (byuu) & Shay Green (blargg) (BRR/Gaussian docs).",
+  "dspload": 20,
   "kernel": "brrdsp.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -68,5 +68,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "180d33fc39a9ad282f8d16945c14b97efb0d997a7156106538f7a9b116d168f8"
+  "credits": "Ken Kutaragi (SNES Sony S-DSP chip); Near (byuu) & Shay Green (blargg) (SPC700/BRR & Gaussian ROM documentation)",
+  "source_sha256": "21b8e237bdd200198e1b6143264d6a23ef52d87182e5b37a09ee9e27841704c9"
 }

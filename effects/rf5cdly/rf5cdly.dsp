@@ -12,14 +12,17 @@
 //   3. Dual 32,768-sample external SDRAM stereo delay buffers (~512 KB, up to
 //      740 ms per side) with 4 stereo routing modes (`PING`, `DUAL`, `MONO`, `WIDE`).
 //   4. Stock-curve `Level` and momentary footswitch support (`ON/OFF = LATCH / UNLATCH`).
+//
+// Credits & Thanks: Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation).
 
 declare name "RF5C Delay";
 declare zd2_filename "XXRF5CDL";
-declare zd2_id "07001230";
+declare zd2_id "08001230";
 declare version "1.00";
 declare zd2_display "RF5C DLY";
 declare zd2_badge "RF";
-declare description "Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4-32.55 kHz clock and random S&H clock jitter.";
+declare description "Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4-32.55 kHz clock and random S&H clock jitter. Thanks to Charles MacDonald & Genesis Plus GX / MAME contributors (RF5C164 PCM docs).";
+declare credits "Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation)";
 declare zd2_dspload "20";
 declare zd2_footswitch "true";
 
@@ -37,7 +40,7 @@ rate_khz    = hslider("Rate[4][unit:kHz][tooltip:Ricoh RF5C164 PCM clock rate (4
 bits_knob   = hslider("Bits[5][tooltip:8-bit sign-magnitude PCM grit (0 = clean 16-bit CD-DA, 55 = authentic 8-bit RF5C164, 100 = crunchy 5-bit).]", 55, 0, 100, 1) * 0.01;
 tone_knob   = hslider("Tone[6][tooltip:Sega CD analog output low-pass filter (0 = dark, 100 = bright).]", 62, 0, 100, 1) * 0.01;
 attack_knob = hslider("Attack[7][tooltip:BBD-style transient softening on echo repeats (0 = crisp digital attack, 100 = soft compander clamp & smear).]", 0, 0, 100, 1) * 0.01;
-mix_knob    = hslider("Mix[8][tooltip:Dry/Wet delay mix (0..100).]", 42, 0, 100, 1) * 0.01;
+mix_knob    = hslider("Mix[8][tooltip:Dry/Wet delay mix (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 42, 0, 100, 1) * 0.01;
 level_knob  = hslider("Level[9][curve:stock_vol][tooltip:Master output level (80 is unity).]", 80, 0, 100, 1) : si.smoo;
 
 // Clock jitter is folded into Rate: a stressed, underclocked RF5C164 drifts more.
@@ -106,13 +109,13 @@ rf5c_sh_step(x_in, ph, hold) = next_ph, next_hold, next_hold
 
 rf5c_sh(x) = (rf5c_sh_step(x) ~ (_, _)) : !, !, _;
 
-// ---- 2. Equal-Power Dry/Wet Mix & Dual 32,768-Sample Stereo SDRAM Delay Tank (~512 KB) ----
+// ---- 2. Constant-Dry Mix & Dual 32,768-Sample Stereo SDRAM Delay Tank (~512 KB) ----
 // Mode 0 (PING): L feeds R, R feeds L (classic stepped-pan ping-pong)
 // Mode 1 (DUAL): independent L/R with 1:0.75 time ratio
 // Mode 2 (MONO): summed mono PCM delay
 // Mode 3 (WIDE): cross-fed inverted-polarity stereo echo
-dry_g   = sqrt(max(0.0, 1.0 - mix_knob)) : si.smoo;
-wet_g   = sqrt(max(0.0, mix_knob)) : si.smoo;
+dry_g   = min(1.0, 2.0 * (1.0 - mix_knob)) : si.smoo;
+wet_g   = min(1.0, 2.0 * mix_knob) : si.smoo;
 
 // Single unified stereo tank: feedback state (wL, wR) is LAST so `(segacd_step(xL, xR) ~ (_, _))`
 // routes `nwL, nwR` back into `wL, wR` (feeding the 32,768-sample delay lines!).
@@ -149,6 +152,6 @@ process(xL, xR) = (segacd_step(inL, inR) ~ (_, _)) : !, !, mixL, mixR
         in_att   = zm_bbd_attack_st(attack_knob, xL, xR);
         inL      = in_att : _, !;
         inR      = in_att : !, _;
-        mixL(wL) = (xL * dry_g + wL * wet_g) * level_knob;
-        mixR(wR) = (xR * dry_g + wR * wet_g) * level_knob;
+        mixL(wL) = (xL * dry_g + zm_soft_clip(wL * 1.16) * wet_g) * level_knob;
+        mixR(wR) = (xR * dry_g + zm_soft_clip(wR * 1.16) * wet_g) * level_knob;
     };

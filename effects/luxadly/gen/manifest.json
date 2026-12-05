@@ -1,0 +1,118 @@
+{
+  "name": "LUXADLY",
+  "filename": "XXLUXADL",
+  "id": "08001300",
+  "version": "1.00",
+  "display": "LUXA DLY",
+  "badge": "LX",
+  "description": "PlayStation 1 SPU dual digital delay (Strymon DIG-inspired Burrower engine): 4-bit XA ADPCM + inverse sample clock macro, bipolar 4-point Gaussian/ZOH+HPF DAC, Golden Ratio & rhythmic subdivisions, and Series/Ping-Pong/Parallel routing. Thanks to Ken Kutaragi (PS1 SPU) and Martin Korth (nocash) & Neill Corlett (SPU docs).",
+  "dspload": 38,
+  "kernel": "luxadly.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 184,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Route",
+      "values": [
+        "SER",
+        "SER+L",
+        "SER+D",
+        "PNG",
+        "PNG+L",
+        "PNG+D",
+        "PAR",
+        "PAR+L",
+        "PAR+D"
+      ],
+      "default": 1,
+      "explanation": "Dual-delay routing (SER = Series, PNG = Ping-Pong, PAR = Parallel) + modulation depth (Off, +L = Light, +D = Deep)."
+    },
+    {
+      "name": "Time",
+      "max": 687,
+      "default": 360,
+      "explanation": "Delay 1 master time: 20..700 ms (clicks 0..680), then 1/16..1/4. synced to pedal BPM.",
+      "bpm_sync": true,
+      "time_sync": {
+        "min_ms": 20,
+        "max_ms": 700,
+        "notes": [
+          "1/16",
+          "1/8T",
+          "1/8",
+          "1/4T",
+          "1/8.",
+          "1/4",
+          "1/4."
+        ]
+      }
+    },
+    {
+      "name": "Sub",
+      "values": [
+        "1/3",
+        "1/2",
+        "GOLD",
+        "3/4",
+        "1/1",
+        "3/2"
+      ],
+      "default": 2,
+      "explanation": "Delay 2 time ratio relative to Delay 1 (GOLD = 0.618 Golden Ratio ambient wash)."
+    },
+    {
+      "name": "Fdbk",
+      "max": 95,
+      "default": 48,
+      "explanation": "Master repeat feedback / regeneration (0..95%; decays cleanly through PS1 SPU codec)."
+    },
+    {
+      "name": "SPU",
+      "max": 100,
+      "default": 50,
+      "explanation": "PlayStation 1 SPU degradation macro (0 = clean 44.1 kHz, 50 = classic 22.05 kHz 4-bit XA ADPCM, 100 = 6 kHz slope-overload crunch)."
+    },
+    {
+      "name": "Gauss",
+      "max": 100,
+      "default": 50,
+      "explanation": "Bipolar PS1 Gaussian DAC (0 = dark warm pillow LPF, 50 = authentic 4-pt Gaussian, 100 = crunchy ZOH + airy HPF pad wash)."
+    },
+    {
+      "name": "D2 Lv",
+      "max": 100,
+      "default": 70,
+      "explanation": "Delay 2 wet output level (0 = Delay 1 solo, 70 = balanced dual, 100 = Delay 2 prominent)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 45,
+      "explanation": "Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "credits": "Ken Kutaragi (PS1 CXD2922Q SPU); Martin Korth (nocash) & Neill Corlett (PS1 SPU/XA-ADPCM docs)",
+  "source_sha256": "bf42f277bc0c49acfd1f73465da0887a3984b54aa6248a151adc11e36fe00025"
+}

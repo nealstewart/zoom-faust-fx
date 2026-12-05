@@ -1,0 +1,126 @@
+// effects/burrow.lib
+//
+// Shared True-Stereo 4-Buffer Dual Digital Delay Engine (inspired by the Strymon DIG)
+// for Zoom MS Plus Pedals (44.1 kHz, 4 x 32,768 floats = 524 KB SDRAM <= 705.6 KB cap).
+//
+// Usage:
+//   import("stdfaust.lib");
+//   import("zoom.lib");
+//   import("burrow.lib");
+//
+//   // tap_proc(tap_idx, x) processes one delay tap output (tap_idx = 0..3 for 1L, 1R, 2L, 2R).
+//   process(xL, xR) = burrow_dual_delay(
+//       tap_proc, route_sel, time_click, sub_sel, fdbk_k, d2_lv_k, mix_k, level_k, xL, xR
+//   );
+//
+// Architecture:
+//   - Delay 1 (L/R): Master time (20..700 ms or BPM-synced 1/16..1/4.)
+//   - Delay 2 (L/R): Synchronized subdivision ratio of Delay 1:
+//       1/3 (Triplet), 1/2 (Eighth), GOLD (0.618 Golden Ratio),
+//       3/4 (Dotted Eighth), 1/1 (Unison), 3/2 (Dotted Quarter, clamped <= 735 ms)
+//   - 3 Dual-Delay Topologies x 3 Modulation Depths (`route_sel` in 0..8):
+//       0..2: SER / SER+L / SER+D (True-stereo Series cascade: Delay 1 -> Delay 2)
+//       3..5: PNG / PNG+L / PNG+D (Stereo criss-cross Ping-Pong: L <-> R)
+//       6..8: PAR / PAR+L / PAR+D (True-stereo Parallel: Delay 1 || Delay 2)
+//   - Dual wavetable-free quadrature Q31 modulation LFOs (0.41 Hz & 0.57 Hz)
+//   - Independent Delay 2 wet level (`d2_lv_k`), constant-dry Dry/Wet (`mix_k`),
+//     and unity-calibrated stock `level_k` (passed already smoothed via `si.smoo`).
+
+burrow_dual_delay(tap_proc, route_sel, time_click, sub_sel, fdbk_k, d2_lv_k, mix_k, level_k, xL, xR) =
+    (xL, xR, (burrow_tank(xL, xR) ~ (_, _, _, _) : !, !, !, !, _, _)) : mix_out
+    with {
+        BUF_N = 32768;
+        D_MIN = 4.0;
+        D_MAX = 32550.0;  // ~738 ms ceiling (leaves headroom for +-62 sample modulation)
+
+        // Decode Route (0=SER, 1=PNG, 2=PAR) and Mod depth (0=Off, 1=Light, 2=Deep)
+        route_i = int(min(2.0, max(0.0, floor((route_sel + 0.1) * 0.33333334))));
+        mod_i   = int(min(2.0, max(0.0, floor(route_sel + 0.1) - 3.0 * route_i)));
+        sub_i   = int(min(5.0, max(0.0, floor(sub_sel + 0.5))));
+
+        // Routing flags (smoothed lightly for click-free switching; is_par derived to save 1 smoother)
+        is_ser  = ba.if(route_i < 0.5, 1.0, 0.0) : si.smoo;
+        is_png  = ba.if((route_i > 0.5) & (route_i < 1.5), 1.0, 0.0) : si.smoo;
+        is_par  = max(0.0, 1.0 - is_ser - is_png);
+
+        // Modulation depth in samples: Off=0, Light=16 (~0.36 ms), Deep=62 (~1.4 ms)
+        mod_smps = ba.selectn(3, mod_i, 0.0, 16.0, 62.0) : si.smoo;
+
+        // Delay 1 & Delay 2 times in samples
+        time1_ms = zm_time_sync_ms(time_click, 20.0, 700.0, zm_bpm);
+        sub_mul  = ba.selectn(6, sub_i, 0.33333333, 0.5, 0.61803399, 0.75, 1.0, 1.5);
+        time1_s  = aa.clip(441.0, 30870.0, zm_ms2samp(time1_ms)) : si.smoo;
+        time2_s  = aa.clip(220.0, 32400.0, zm_ms2samp(time1_ms * sub_mul)) : si.smoo;
+
+        // Feedback gains
+        fb_g     = (fdbk_k * 0.01) * 0.96 : si.smoo;
+        fb_ser2  = fb_g * 0.76;   // gentle scaling on Delay 2 in Series so cascaded tails stay lush
+
+        // Delay 2 wet level & normalization so overall wet bus stays balanced near 0 dB
+        d2_g     = (d2_lv_k * 0.01) : si.smoo;
+        wet_norm = 1.18 / (1.0 + 0.55 * (d2_lv_k * 0.01));
+
+        // Constant-dry Zoom / Strymon Dry/Wet mix (0..50: unity dry + 0..1 wet; 50..100: 1..0 dry + unity wet)
+        mix_m    = mix_k * 0.01;
+        dry_g    = min(1.0, 2.0 * (1.0 - mix_m)) : si.smoo;
+        wet_g    = min(1.0, 2.0 * mix_m) : si.smoo;
+
+        // Dual Quadrature Modulation LFOs (Wavetable-Free Q31)
+        lfo1_s = zm_osc(0.41);
+        lfo1_c = zm_osccos(0.41);
+        lfo2_s = zm_osc(0.57);
+        lfo2_c = zm_osccos(0.57);
+
+        mod1_l =  lfo1_s * mod_smps;
+        mod1_r =  lfo1_c * mod_smps;
+        mod2_l = -lfo2_c * mod_smps;
+        mod2_r =  lfo2_s * mod_smps;
+
+        // True-Stereo 4-Buffer Dual Delay Tank
+        burrow_tank(inL, inR, w1L, w1R, w2L, w2R) = nw1L, nw1R, nw2L, nw2R, wetL, wetR
+            with {
+                d1L = aa.clip(D_MIN, D_MAX, time1_s + mod1_l);
+                d1R = aa.clip(D_MIN, D_MAX, (1.0 - is_png) * time1_s + is_png * time2_s + mod1_r);
+                d2L = aa.clip(D_MIN, D_MAX, (1.0 - is_png) * time2_s + is_png * time1_s + mod2_l);
+                d2R = aa.clip(D_MIN, D_MAX, time2_s + mod2_r);
+
+                // 3-point quadratic Lagrange interpolation (smooth modulation, low SDRAM load)
+                raw1L = de.fdelay2(BUF_N, d1L, w1L);
+                raw1R = de.fdelay2(BUF_N, d1R, w1R);
+                raw2L = de.fdelay2(BUF_N, d2L, w2L);
+                raw2R = de.fdelay2(BUF_N, d2R, w2R);
+
+                // Apply effect-specific chip / tone processor to each tap
+                t1L = tap_proc(0, raw1L);
+                t1R = tap_proc(1, raw1R);
+                t2L = tap_proc(2, raw2L);
+                t2R = tap_proc(3, raw2R);
+
+                // Routing matrix for the 4 ring buffer write inputs:
+                //   SER: w1 = in + fb*t1,       w2 = t1 + fb_ser2*t2
+                //   PNG: w1L = inL + fb*t2R,    w1R = inR + fb*t2L,
+                //        w2R = t1L,             w2L = t1R
+                //   PAR: w1 = in + fb*t1,       w2 = in + fb*t2
+                nw1L = zm_soft_clip(inL + (is_ser + is_par) * fb_g * t1L + is_png * fb_g * t2R);
+                nw1R = zm_soft_clip(inR + (is_ser + is_par) * fb_g * t1R + is_png * fb_g * t2L);
+
+                nw2L = zm_soft_clip(
+                    is_ser * (t1L + fb_ser2 * t2L)
+                    + is_png * t1R
+                    + is_par * (inL + fb_g * t2L)
+                );
+                nw2R = zm_soft_clip(
+                    is_ser * (t1R + fb_ser2 * t2R)
+                    + is_png * t1L
+                    + is_par * (inR + fb_g * t2R)
+                );
+
+                // Stereo wet mix with independent Delay 2 level and level normalization
+                wetL = (t1L + d2_g * t2L) * wet_norm;
+                wetR = (t1R + d2_g * t2R) * wet_norm;
+            };
+
+        mix_out(dL, dR, wL, wR) =
+            (dL * dry_g + zm_soft_clip(wL) * wet_g) * level_k,
+            (dR * dry_g + zm_soft_clip(wR) * wet_g) * level_k;
+    };

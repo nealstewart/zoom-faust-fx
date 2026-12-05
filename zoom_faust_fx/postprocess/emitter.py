@@ -883,4 +883,6 @@ def build_manifest_dict(
         m["footswitch"] = meta.footswitch
     if meta.author:
         m["author"] = meta.author
+    if meta.credits:
+        m["credits"] = meta.credits
     return m

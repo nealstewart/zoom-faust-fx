@@ -1,8 +1,9 @@
 // effects/svfflt/svfflt.dsp
 //
 // 2x-Oversampled 6-Type Circuit-Accurate ZDF Analog Filter for Zoom MS Plus (C674x).
-// Faust handles UI, metadata, smoothing, HPF, pre-drive, DC-blocking, and gain staging;
-// `effects/svfflt/helpers.h` executes ONLY the selected filter topology per sample:
+// Physical gain-staging: linear Drive gain (1x..12x) feeds fixed physical diode /
+// transistor / CMOS rails inside the active topology in `effects/svfflt/helpers.h`,
+// followed by post-filter makeup trim so self-oscillation and overload interact naturally:
 //   - CLEAN  : Linear 12 dB/oct Cytomic/TPT SVF (k in [0.04, 2.0])
 //   - MS20   : Exact Will Pirkle / Zavalishin Korg35 Sallen-Key (K in [0.01, 1.96], diode clip)
 //   - LADDER : Exact Moog 24 dB/oct 4-pole ZDF Ladder (Lorenzo Della Cioppa (1-G) fix, k in [0, 3.90])
@@ -11,15 +12,18 @@
 //   - SHERMN : Sherman Filterbank / Polivoks-style hot asymmetric nonlinear SVF
 //
 // Focused 6-knob layout: Type, Mode (LP/BP/HP), Freq, Res, Drive, Level.
+//
+// Credits & Thanks: Vadim Zavalishin (TPT/ZDF filter theory); Will Pirkle (Korg35 & diode-ladder ZDF models); Andy Simper (Cytomic SVF); Lorenzo Della Cioppa (ZDF ladder feedback correction); Bob Moog (24 dB transistor ladder); Fumio Mieda (Korg35 MS-20); Tadao Kikumoto (TB-303 diode ladder); Chris Huggett (EDP Wasp CMOS filter); Herman Gillis (Sherman Filterbank).
 
 declare name "SVF Filter";
 declare zd2_filename "XXSVFFLT";
-declare zd2_id "07001160";
+declare zd2_id "02001160";
 declare version "2.20";
 declare zd2_display "SVF FLT";
 declare zd2_badge "SF";
-declare description "2x-oversampled 6-type ZDF analog filter (CLEAN SVF, Korg35 MS-20, Moog 24 dB Ladder, TB-303 Diode Ladder, Wasp CMOS, Sherman) with LP/BP/HP modes.";
-declare zd2_dspload "25";
+declare description "2x-oversampled 6-type ZDF analog filter (CLEAN SVF, Korg35 MS-20, Moog 24 dB Ladder, TB-303 Diode Ladder, Wasp CMOS, Sherman) with LP/BP/HP modes. Thanks to Vadim Zavalishin (ZDF theory), Will Pirkle (Korg35/diode ZDF), Andy Simper (Cytomic SVF), Lorenzo Della Cioppa (ladder ZDF fix), Bob Moog (ladder), Fumio Mieda (MS-20), Tadao Kikumoto (TB-303), Chris Huggett (Wasp), and Herman Gillis (Sherman).";
+declare credits "Vadim Zavalishin (TPT/ZDF filter theory); Will Pirkle (Korg35 & diode-ladder ZDF models); Andy Simper (Cytomic SVF); Lorenzo Della Cioppa (ZDF ladder feedback correction); Bob Moog (24 dB transistor ladder); Fumio Mieda (Korg35 MS-20); Tadao Kikumoto (TB-303 diode ladder); Chris Huggett (EDP Wasp CMOS filter); Herman Gillis (Sherman Filterbank)";
+declare zd2_dspload "38";
 
 import("stdfaust.lib");
 import("zoom.lib");
@@ -30,7 +34,7 @@ type_sel   = hslider("Type[1][values:CLEAN|MS20|LADDER|DIODE|WASP|SHERMN][toolti
 mode_sel   = hslider("Mode[2][values:LP|BP|HP][tooltip:Filter response (LP = low-pass, BP = band-pass, HP = high-pass).]", 0, 0, 2, 1);
 freq_knob  = hslider("Freq[3][unit:Hz][tooltip:Filter cutoff frequency (80..12000 Hz).]", 1400, 80, 12000, 1);
 res_knob   = hslider("Res[4][tooltip:Resonance amount (0..100; >75 pushes into self-oscillation).]", 35, 0, 100, 1);
-drive_knob = hslider("Drive[5][tooltip:Pre-filter input drive (0..100).]", 30, 0, 100, 1);
+drive_knob = hslider("Drive[5][tooltip:Linear input drive (1x..12x) into the filter's fixed analog rails (0..100).]", 30, 0, 100, 1);
 level_knob = hslider("Level[6][curve:stock_vol][tooltip:Master output level (80 is unity gain).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- Control-Rate Maps (nonlinear math hoisted ahead of si.smoo) ----
@@ -43,23 +47,18 @@ g_2x       = tan(ma.PI * fc_clamped / (2.0 * ma.SR)) : si.smoo;
 res_n      = res_knob * 0.01;
 res_curve  = (1.0 - (1.0 - res_n) * (1.0 - res_n)) : si.smoo;
 
+// Physical linear input drive (1x..12x) + gentle post-filter output trim
 drv_n      = drive_knob * 0.01;
-drv_s      = drv_n : si.smoo;
-pre_scale  = ba.selectn(6, type_i, 0.80, 1.15, 1.00, 1.20, 1.35, 1.75);
-drv_g_raw  = 1.0 + (16.0 * pre_scale) * drv_n * drv_n;
+drv_g_raw  = 1.0 + 11.0 * drv_n * drv_n;
 drv_gain   = drv_g_raw : si.smoo;
-// Partial makeup so high Drive pushes ~2x hotter into the filter's internal nonlinearities
-drv_makeup = ((0.24 + 0.30 * drv_n) / ma.tanh(0.24 * drv_g_raw)) : si.smoo;
+post_trim  = (1.0 / (1.0 + 0.55 * (drv_g_raw - 1.0))) : si.smoo;
 
 // ---- Stereo Orchestration ----
-pre_drive(x) = ma.tanh(x * drv_gain) * drv_makeup;
-
-flt_ch(ch, x) = y : fi.dcblocker : zm_soft_clip : *(level_knob)
+flt_ch(ch, x) = y : *(post_trim) : fi.dcblocker : zm_soft_clip : *(level_knob)
     with {
-        xh = fi.highpass(1, 30.0, x);
-        xm = pre_drive(0.5 * (xh' + xh));
-        xc = pre_drive(xh);
-        y  = zm_vafilt(ch, xm, xc, g_2x, res_curve, drv_s, type_i, mode_i);
+        xh = fi.highpass(1, 30.0, x) * drv_gain;
+        xm = 0.5 * (xh' + xh);
+        y  = zm_vafilt(ch, xm, xh, g_2x, res_curve, type_i, mode_i);
     };
 
 process(xL, xR) = flt_ch(0, xL), flt_ch(1, xR);

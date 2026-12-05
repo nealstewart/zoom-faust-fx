@@ -17,14 +17,17 @@
 //        CAVE   : [ 16,  16,  16,  32,  32,  16,  16,  16] (stability-normalized)
 //   5. Selectable 16-bit fixed-point saturation vs. classic SNES S-DSP signed
 //      16-bit integer overflow wraparound (`SatWrap`).
+//
+// Credits & Thanks: Ken Kutaragi (SNES Sony S-DSP 8-tap FIR echo); Near (byuu) & Shay Green (blargg) (S-DSP echo documentation).
 
 declare name "FIR Echo";
 declare zd2_filename "XXFIRECH";
-declare zd2_id "07001250";
+declare zd2_id "08001250";
 declare version "1.00";
 declare zd2_display "FIR ECHO";
 declare zd2_badge "FE";
-declare description "32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (RAW, WARM, METAL, CAVE), beat-sync, and 16-bit sat/wrap.";
+declare description "32 kHz stereo echo with 8-tap signed 1.7 fixed-point FIR filter (RAW, WARM, METAL, CAVE), beat-sync, and 16-bit sat/wrap. Thanks to Ken Kutaragi (SNES S-DSP FIR echo) and Near (byuu) & Shay Green (blargg) (S-DSP docs).";
+declare credits "Ken Kutaragi (SNES Sony S-DSP 8-tap FIR echo); Near (byuu) & Shay Green (blargg) (S-DSP echo documentation)";
 declare zd2_dspload "22";
 declare zd2_footswitch "true";
 
@@ -38,7 +41,7 @@ fdbk_knob   = hslider("Fdbk[3][tooltip:S-DSP EFB echo feedback (0..95).]", 62, 0
 wrap_knob   = hslider("SatWrap[4][tooltip:0 = clean 16-bit saturation, 100 = classic SNES S-DSP signed 16-bit overflow wraparound.]", 30, 0, 100, 1) * 0.01 : si.smoo;
 hpf_raw     = hslider("HPF[5][tooltip:Echo feedback low-cut filter (0 = 80 Hz tight floor, 35 = 150 Hz default, 100 = 650 Hz thin dub repeats).]", 35, 0, 100, 1) * 0.01;
 attack_knob = hslider("Attack[6][tooltip:BBD-style transient softening on echo repeats (0 = crisp digital attack, 100 = soft compander clamp & smear).]", 0, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob    = hslider("Mix[7][tooltip:Dry/Wet echo blend (EVOL, 0..100).]", 45, 0, 100, 1) * 0.01 : si.smoo;
+mix_knob    = hslider("Mix[7][tooltip:Dry/Wet echo blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 45, 0, 100, 1) * 0.01;
 level_knob  = hslider("Level[8][curve:stock_vol][tooltip:Master output level (80 is unity gain).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. SNES S-DSP 8-Tap Signed 1.7 FIR & Beat-Sync Tables (Hoisted to Block-Rate) ----
@@ -84,8 +87,8 @@ t32      = 1.378125;
 
 // EFB feedback gain (capped safely at 0.94)
 efb      = min(0.94, fdbk_knob);
-dry_g    = sqrt(max(0.0, 1.0 - mix_knob));
-wet_g    = sqrt(max(0.0, mix_knob));
+dry_g    = min(1.0, 2.0 * (1.0 - mix_knob)) : si.smoo;
+wet_g    = min(1.0, 2.0 * mix_knob) : si.smoo;
 
 // Feedback-loop 1-pole HPF (80 Hz .. 650 Hz; control-rate exp ahead of si.smoo)
 hpf_hz   = 80.0 + hpf_raw * hpf_raw * 570.0;

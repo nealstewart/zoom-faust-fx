@@ -10,6 +10,8 @@
 //      `ClkJit`) to the delayed quantized signal, wrapping across +-1.0 and latching
 //      previous states on wrap crossings for variable bit-crushed rhythmic accenting.
 //   4. Sega CD analog reconstruction LPF (`Tone`), DC blocker, and equal-power `Mix`.
+//
+// Credits & Thanks: Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation).
 
 declare name "RF5C Crush";
 declare zd2_filename "XXRF5CRS";
@@ -17,7 +19,8 @@ declare zd2_id "07001290";
 declare version "1.00";
 declare zd2_display "RF5C CSH";
 declare zd2_badge "RC";
-declare description "Delayed Ricoh RF5C164 sign-magnitude phase-wrap bit-crusher for variable bit-crushed rhythmic accenting.";
+declare description "Delayed Ricoh RF5C164 sign-magnitude phase-wrap bit-crusher for variable bit-crushed rhythmic accenting. Thanks to Charles MacDonald & Genesis Plus GX / MAME contributors (RF5C164 PCM docs).";
+declare credits "Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation)";
 declare zd2_dspload "14";
 
 import("stdfaust.lib");

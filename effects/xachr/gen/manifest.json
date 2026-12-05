@@ -1,12 +1,12 @@
 {
   "name": "XA Chorus",
   "filename": "XXXACHR",
-  "id": "07001200",
+  "id": "06001200",
   "version": "1.00",
   "display": "XA CHR",
   "badge": "XA",
-  "description": "22.05 kHz 3-voice stereo modulation chorus with 16-bit saturation and warm low-pass rolloff.",
-  "dspload": 12.95,
+  "description": "22.05 kHz 3-voice stereo modulation chorus with 16-bit saturation and warm low-pass rolloff. Thanks to Ken Kutaragi (PS1 SPU) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).",
+  "dspload": 26,
   "kernel": "xachr.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -70,7 +70,7 @@
       "name": "Mix",
       "max": 100,
       "default": 50,
-      "explanation": "Dry/Wet blend (0 = dry, 50 = classic chorus, 100 = 100% wet vibrato/ensemble)."
+      "explanation": "Dry/Wet blend (0 = dry, 50 = classic chorus, 100 = 100% wet vibrato)."
     },
     {
       "name": "Level",
@@ -92,5 +92,6 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "ed3ddba5783f7becfb09129a297467a571bb9d3e8b6b4eb9787c95644e0ead76"
+  "credits": "Ken Kutaragi (PS1 CXD2922Q SPU architecture); Martin Korth (nocash) & Neill Corlett (PS1 SPU documentation)",
+  "source_sha256": "098701c69783bd5c5eebc963a9df7b8bf1e7fb5b0de06f0ec34752e2e987f091"
 }

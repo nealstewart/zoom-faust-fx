@@ -42,6 +42,7 @@ DRY_SAMPLES = [
     ("formant_blips_0_dry.wav", "Formant Blips (Dry)"),
     ("formant_rubs_0_dry.wav", "Formant Rubs (Dry)"),
     ("saw_whole_note_dry.wav", "Whole Note Saw (A2, Dry)"),
+    ("detuned_saw_pad_dry.wav", "Detuned Saw Pad (Dry)"),
 ]
 
 
@@ -510,7 +511,7 @@ def compile_effect(zig_exe: Path, effect_dir: Path, tmp_dir: Path) -> Optional[d
         category = "Utility / Routing"
     elif slug in ("xarvb", "xaspu", "xadly", "scsprvb", "rf5cfx", "rf5cdly", "brrdsp", "firecho", "sophwg"):
         category = "Reverb / Space"
-    elif slug in ("slewdrv", "anlgdrv", "swedsaw", "deskdrv", "datdesk", "ym2612", "luxtape", "rf5ccrsh"):
+    elif slug in ("gnaw", "swedsaw", "deskdrv", "datdesk", "ym2612", "luxtape", "rf5ccrsh"):
         category = "Drive / Dirt"
     elif slug in ("cdskip", "stutrtch", "rackptch"):
         category = "Glitch / Pitch"
@@ -528,6 +529,7 @@ def compile_effect(zig_exe: Path, effect_dir: Path, tmp_dir: Path) -> Optional[d
         "version": manifest.get("version", "1.00"),
         "author": manifest.get("author", "stomphacks"),
         "description": manifest.get("description", ""),
+        "credits": manifest.get("credits", ""),
         "dspload": manifest.get("dspload", 0),
         "category": category,
         "usesSdram": needs_sdram,

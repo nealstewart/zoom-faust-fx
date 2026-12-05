@@ -1,12 +1,12 @@
 {
   "name": "TZ Flanger",
   "filename": "XXTZFLNG",
-  "id": "07001190",
+  "id": "06001190",
   "version": "1.00",
   "display": "TZ FLNG",
   "badge": "TZ",
-  "description": "Through-zero stereo vocal & tape flanger with external SDRAM delay lines and all-pass feedback dispersion.",
-  "dspload": 22.26,
+  "description": "Through-zero stereo vocal & tape flanger with external SDRAM delay lines and all-pass feedback dispersion. Thanks to Richard Factor & Tony Agnello (Instant Flanger / H910) and Geordie Walker / Killing Joke (comb-flange sound).",
+  "dspload": 29,
   "kernel": "tzflng.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -16,32 +16,32 @@
   "params": [
     {
       "name": "ManMs",
-      "max": 75,
-      "default": 20,
-      "explanation": "Base delay / static comb tuning (0.5..8.0 ms; 2.5 ms is through-zero center)."
+      "max": 55,
+      "default": 12,
+      "explanation": "Base delay / static comb tuning (0.5..6.0 ms; 2.5 ms is exact through-zero, 1.7 ms sweeps across TZ on speech)."
     },
     {
       "name": "Env",
       "max": 200,
-      "default": 135,
-      "explanation": "Vocal envelope modulation depth and direction (-100..+100%)."
+      "default": 165,
+      "explanation": "Speech/vocal envelope modulation depth and direction (-100..+100%)."
     },
     {
       "name": "Drift",
       "max": 100,
-      "default": 30,
+      "default": 40,
       "explanation": "Non-periodic micro-drift modulation depth (0..100%; 0 for frozen static comb)."
     },
     {
       "name": "Fdbk",
-      "max": 130,
+      "max": 150,
       "default": 20,
-      "explanation": "Bipolar all-pass dispersed feedback (-65..+65%; neg = hollow industrial, pos = metallic bite)."
+      "explanation": "Bipolar all-pass dispersed feedback (-75..+75%; neg = hollow tape flange, pos = metallic bite)."
     },
     {
       "name": "Depth",
       "max": 200,
-      "default": 25,
+      "default": 15,
       "explanation": "Bipolar wet blend (-100..+100%; neg = through-zero phase cancel, pos = additive flange)."
     },
     {
@@ -61,5 +61,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "71fa5ccda7ede41381ad4c81397fa6d1f61910a146e8a936f8225ba52c80cec2"
+  "credits": "Richard Factor & Tony Agnello (Eventide Instant Flanger / H910); Geordie Walker / Killing Joke (post-punk comb-flange sound)",
+  "source_sha256": "ce5284aab045fab691e8b1d4a5e64a6d730767a54acc9ae8f5799e9d1e6584c2"
 }

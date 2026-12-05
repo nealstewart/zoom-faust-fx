@@ -20,14 +20,14 @@
 //        filter (`si.smooth(0.42)`), tapped for the soft-limited pitch feedback loop.
 //      - NOTE: The resulting 32 kHz ZOH aliasing & 12.1 kHz beat imaging are
 //        intentional — this effect targets metallic 1990s EBM vocal shimmer/grit.
-
+//
 declare name "Rack Pitch";
 declare zd2_filename "XXRCKPTC";
-declare zd2_id "07001110";
+declare zd2_id "06001110";
 declare version "1.00";
 declare zd2_display "RACK PTC";
 declare zd2_badge "RP";
-declare description "3-voice dual-tap stereo micro-pitch shifter with 32 kHz / 12-bit rack DAC character and feedback.";
+declare description "Boss SE-50 Alg.12-inspired 3-voice dual-tap stereo micro-pitch shifter with 32 kHz / 12-bit rack DAC character and feedback.";
 declare zd2_dspload "22";
 
 import("stdfaust.lib");

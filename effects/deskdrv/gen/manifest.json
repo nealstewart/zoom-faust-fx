@@ -5,13 +5,13 @@
   "version": "1.00",
   "display": "DESK DRV",
   "badge": "DK",
-  "description": "Overdriven compact analog console channel strip preamp with soft clipping and 3-band EQ.",
-  "dspload": 44.67,
+  "description": "Overdriven compact analog console channel strip preamp with soft clipping and 3-band EQ. Thanks to Greg Mackie (1202/CR-1604 console preamp circuit).",
+  "dspload": 35,
   "kernel": "deskdrv.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 160,
+  "state_bytes": 184,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -52,5 +52,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "03ce2272628ad99d95df0a9f5ba2aaefdd12901d69bada62bcd2901e8f07b675"
+  "credits": "Greg Mackie (Mackie 1202/CR-1604 console preamp circuit)",
+  "source_sha256": "be2440745bdfc1efc3b1788f5c46b5c17f182a95f5f9d713dfa17824af9d7b8b"
 }

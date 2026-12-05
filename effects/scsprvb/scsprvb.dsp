@@ -12,14 +12,17 @@
 //      Hadamard FDN tank in external SDRAM with gentle LFO tail modulation.
 //   4. 5 Saturn reverb presets (`ROOM`, `HALL`, `CATH`, `GLSS`, `CAVE`) +
 //      momentary footswitch throw (`ON/OFF = LATCH / UNLATCH`).
+//
+// Credits & Thanks: R. Belmont, ElSemi & Kingshriek (Sega Saturn YMF292 SCSP DSP documentation); Manfred Schroeder (all-pass diffusers); Michael Gerzon (Hadamard FDN reverb).
 
 declare name "SCSP Rvb";
 declare zd2_filename "XXSCSPRV";
-declare zd2_id "07001220";
+declare zd2_id "09001220";
 declare version "1.00";
 declare zd2_display "SCSP RVB";
 declare zd2_badge "SC";
-declare description "YMF292 SCSP 44.1 kHz programmable DSP reverb with PACK/UNPACK floating-point delay RAM compression, Hadamard FDN tank, and 5 presets.";
+declare description "YMF292 SCSP 44.1 kHz programmable DSP reverb with PACK/UNPACK floating-point delay RAM compression, Hadamard FDN tank, and 5 presets. Thanks to R. Belmont, ElSemi & Kingshriek (SCSP DSP docs), Manfred Schroeder (all-pass diffusers), and Michael Gerzon (FDN reverb).";
+declare credits "R. Belmont, ElSemi & Kingshriek (Sega Saturn YMF292 SCSP DSP documentation); Manfred Schroeder (all-pass diffusers); Michael Gerzon (Hadamard FDN reverb)";
 declare zd2_dspload "30";
 declare zd2_footswitch "true";
 
@@ -32,7 +35,7 @@ decay_knob = hslider("Decay[2][tooltip:SCSP FDN reverb decay time (0..100).]", 6
 pred_ms    = hslider("PreD[3][unit:ms][tooltip:Pre-delay before the SCSP reverb tank (0..85 ms).]", 18, 0, 85, 1) : si.smoo;
 damp_knob  = hslider("Damp[4][tooltip:High-frequency absorption inside the SCSP feedback matrix (0 = bright, 100 = dark).]", 42, 0, 100, 1) * 0.01 : si.smoo;
 pack_knob  = hslider("Pack[5][tooltip:SCSP PACK/UNPACK floating-point delay RAM quantization grit (0 = clean 24-bit, 50 = authentic 11-bit mantissa, 100 = crushed 6-bit).]", 50, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob   = hslider("Mix[6][tooltip:Dry/Wet blend (0 = dry, 50 = balanced, 100 = 100% wet SCSP tank).]", 45, 0, 100, 1) * 0.01 : si.smoo;
+mix_knob   = hslider("Mix[6][tooltip:Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 45, 0, 100, 1) * 0.01;
 level_knob = hslider("Level[7][curve:stock_vol][tooltip:Master output level (80 is unity gain).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. Saturn SCSP Preset Tables (44.1 kHz Prime Delay Lengths, <= 4096) ----
@@ -63,8 +66,8 @@ h_fb     = fb_gain * 0.70710678;
 // 1-pole LP damping coefficient inside the FDN loop
 damp_a   = max(damp_min, 0.92 - damp_knob * (0.92 - damp_min));
 pre_samp = zm_ms2samp(pred_ms);
-dry_g    = sqrt(max(0.0, 1.0 - mix_knob));
-wet_g    = sqrt(max(0.0, mix_knob));
+dry_g    = min(1.0, 2.0 * (1.0 - mix_knob)) : si.smoo;
+wet_g    = min(1.0, 2.0 * mix_knob) : si.smoo;
 
 // SCSP PACK/UNPACK mantissa resolution:
 // Pack=0 -> bypassed (clean), Pack=50 -> ~1024 levels/octave (11-bit signed mantissa),
@@ -124,8 +127,8 @@ scsp_tank_r(inR, inL) = (scsp_fdn_r_step(inR, inL) ~ (_, _)) : !, !, _;
 
 // ---- 4. Full Stereo Signal Chain ----
 process(xL, xR) =
-    zm_soft_clip(xL * dry_g + wetL * wet_g * 1.15) * level_knob,
-    zm_soft_clip(xR * dry_g + wetR * wet_g * 1.15) * level_knob
+    (xL * dry_g + zm_soft_clip(wetL * 1.15) * wet_g) * level_knob,
+    (xR * dry_g + zm_soft_clip(wetR * 1.15) * wet_g) * level_knob
     with {
         // Pre-delay (4096 samples = up to 92 ms @ 44.1 kHz)
         preL = de.delay(4096, pre_samp, xL);

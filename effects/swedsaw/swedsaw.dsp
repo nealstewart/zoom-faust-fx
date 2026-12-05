@@ -15,6 +15,8 @@
 //               + ~3.0 kHz upper razor grit (`fi.svf_peak(3000, 1.05, g_h2)`)
 //   5. Dynamic diode-conductance ~6.0 kHz cab/fizz tamer (`dyn_fizz_lpf ~ _`)
 //      and unity-calibrated makeup gain.
+//
+// Credits & Thanks: Yoshinori Ikegami (Boss HM-2 Heavy Metal gyrator-EQ distortion circuit).
 
 declare name "Swed Saw";
 declare zd2_filename "XXSWDSAW";
@@ -22,10 +24,12 @@ declare zd2_id "07001140";
 declare version "1.00";
 declare zd2_display "SWED SAW";
 declare zd2_badge "SW";
-declare description "High-gain Swedish chainsaw distortion with dual-band resonant mid/high gyrator EQ.";
+declare description "High-gain Swedish chainsaw distortion with dual-band resonant mid/high gyrator EQ. Thanks to Yoshinori Ikegami (Boss HM-2 gyrator-EQ distortion circuit).";
+declare credits "Yoshinori Ikegami (Boss HM-2 Heavy Metal gyrator-EQ distortion circuit)";
 declare zd2_dspload "27";
 
 import("stdfaust.lib");
+import("zoom.lib");
 
 // ---- 5 Knobs (matching effects/hm2saw/manifest.json) ----
 dist_knob = hslider("Dist[1][tooltip:Cascaded dual-stage chainsaw clipping gain (0..100; dime it for Swedish buzz!).]", 75, 0, 100, 1) * 0.01 : si.smoo;
@@ -50,15 +54,18 @@ makeup    = (0.48 + 0.04 * dist_knob) * eq_comp * level_knob;
 temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
 junction_temp(pwr) = (temp_step(pwr) ~ _);
 
-// ---- 3. 4x Oversampled Coupling-Cap + Dual-Stage HM-2 Clipper (`~` state) ----
+// ---- 3. 4x Oversampled Coupling-Cap + Dual-Stage HM-2 Clipper + 4-Pole Butterworth Decimation ----
+// C1-smooth cubic saturation with asymmetric pos/neg rails (tangent=0 at saturation, no hard corner)
 hm2_clip(x, asym, pos_lim, neg_lim) =
-    aa.clip(neg_lim, pos_lim, xc * (2.1375 - 0.7125 * xc * xc) + 0.08)
+    ba.if(xc >= 0.0, pos_lim * s, (0.0 - neg_lim) * s) + 0.05
     with {
         xw = x + asym * x * abs(x);
-        xc = aa.clip(-1.0, 1.0, xw);
+        xc = aa.clip(-1.0, 1.0, xw * 1.35);
+        s  = xc * (1.5 - 0.5 * xc * xc);
     };
 
-hm2_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) = next_cap, wet4
+hm2_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) =
+    next_cap, c0, c1, c2, c3
     with {
         stp      = 0.25 * (t_in - p_in);
         b        = n_bias - cap;
@@ -67,12 +74,12 @@ hm2_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) = next_cap, wet4
         c2       = hm2_clip(t_in - stp + b,       asym_k, pos_lim, neg_lim);
         u3       = t_in + b;
         c3       = hm2_clip(u3,                   asym_k, pos_lim, neg_lim);
-        wet4     = 0.125 * (c0 + 3.0 * (c1 + c2) + c3);
         i_cap    = aa.clip(-1.5, 1.5, u3 - c3);
         next_cap = aa.clip(-0.38, 0.38, 0.9988 * cap + 0.0035 * i_cap);
     };
 coupled_hm2(x_scaled, asym_k, pos_lim, neg_lim) =
-    (hm2_cap_step(x_scaled', x_scaled, asym_k, pos_lim, neg_lim) ~ _) : !, _;
+    (hm2_cap_step(x_scaled', x_scaled, asym_k, pos_lim, neg_lim) ~ _)
+    : !, zm_decim4_butter;
 
 // ---- 4. Dynamic Diode-Conductance ~6 kHz Fizz Tamer (`~` state) ----
 fizz_step(x_eq, fk, prev_y) = prev_y + fk * (x_eq - prev_y);
@@ -95,11 +102,11 @@ hm2_channel(x_hp) =
     with {
         inst_pwr  = min(1.0, 0.29 * abs(x_hp) * base_gain);
         temp      = junction_temp(inst_pwr);
-        gain_t    = base_gain * (1.0 - 0.173 * temp + 0.171 * drift + 0.019 * white);
+        gain_t    = base_gain * (1.0 - 0.173 * temp + 0.171 * drift);
         asym_t    = (0.74 * temp + 0.18 * drift) * dist_knob;
         pos_lim_t = max(0.25, 0.88 * (1.0 - 0.58 * temp + 0.07 * drift));
         neg_lim_t = min(-0.25, -0.96 * (1.0 - 0.203 * temp - 0.07 * drift));
-        fizz_k_t  = 0.46 * (1.0 - 0.14 * inst_pwr);
+        fizz_k_t  = 0.46 * (1.0 - 0.14 * temp);
     };
 
 process(x) = x + mix_knob * (hm2_channel(fi.highpass(1, 160.0, x)) - x);

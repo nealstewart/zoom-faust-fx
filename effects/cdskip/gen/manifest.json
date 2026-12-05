@@ -5,7 +5,7 @@
   "version": "1.00",
   "display": "CD SKIP",
   "badge": "CD",
-  "description": "Scratched-CD / failing Discman tracking-skip & CIRC read-error burst looper (UNLATCH=retro grab, LATCH=auto transient) with laser-hunt, stereo desync, and clean Butterworth LPF.",
+  "description": "Scratched-CD / failing Discman tracking-skip & CIRC read-error burst looper (UNLATCH=retro grab, LATCH=auto transient) with laser-hunt, stereo desync, and clean Butterworth LPF. Thanks to Markus Popp / Oval (scratched-CD skip aesthetic).",
   "dspload": 27,
   "kernel": "cdskip.c",
   "kernel_section": "text",
@@ -104,5 +104,6 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "f731e9e87035139620913459eb420d6bd4f7489c61190a26f10c34ccad61b7b5"
+  "credits": "Markus Popp / Oval (scratched-CD skip & read-error aesthetic)",
+  "source_sha256": "36ee04a2fde01d3bf7d8fa4cd1e312551102ae22915741bcdc3a6e39ed14fdb0"
 }

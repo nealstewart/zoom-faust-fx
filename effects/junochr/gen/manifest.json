@@ -1,0 +1,80 @@
+{
+  "name": "JunoChorus",
+  "filename": "XXJNOCHR",
+  "id": "06001310",
+  "version": "1.10",
+  "display": "JUNO CHR",
+  "badge": "JN",
+  "description": "Roland Juno-60/106/Alpha analog MN3009 BBD stereo chorus with Sallen-Key filters, pre/de-emphasis, and I/II/I+II/Alpha modes. Thanks to Hideki Izuchi, Kazuhisa Takahashi & Akira Matsui (Juno-60/106 chorus) and Freek Sangster (BBD invention).",
+  "dspload": 17,
+  "kernel": "junochr.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 128,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Mode",
+      "values": [
+        "I",
+        "II",
+        "I+II",
+        "ALPHA"
+      ],
+      "default": 0,
+      "explanation": "Juno chorus mode (I = 0.51 Hz wide, II = 0.86 Hz swirl, I+II = 9.75 Hz rotary, ALPHA = variable 0.35..9.75 Hz)."
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 50,
+      "explanation": "Fine rate trim around hardware speed in I/II/I+II (50 = authentic), or 0.35..9.75 Hz sweep in ALPHA."
+    },
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 65,
+      "explanation": "MN3009 BBD sweep depth (65 = measured Juno-60 hardware excursion, 0..100%)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50,
+      "explanation": "Sallen-Key BBD filter & asymmetric saturation (0 = 14.5 kHz open, 50 = classic 10.2 kHz Juno-60, 100 = dark 4.2 kHz)."
+    },
+    {
+      "name": "Noise",
+      "max": 100,
+      "default": 15,
+      "explanation": "Pre-de-emphasis MN3009 BBD hiss floor (0 = silent, 15 = subtle vintage air, 100 = dusty hardware)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 50,
+      "explanation": "Dry/Wet blend (0 = dry, 50 = classic 1:1 Juno stereo chorus, 100 = 100% wet BBD vibrato)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "credits": "Hideki Izuchi, Kazuhisa Takahashi & Akira Matsui (Roland Juno-60/106 BBD chorus); Freek Sangster (Bucket-Brigade Device invention)",
+  "source_sha256": "758f83b50e48b010542bb33c64a06e9d6198aa4a8f054a99353f961b64ec0f21"
+}

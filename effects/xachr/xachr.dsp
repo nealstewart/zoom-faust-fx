@@ -16,14 +16,17 @@
 //      fundamentals stay solid.
 //   4. Dry/Wet `Mix` (up to 100% wet vibrato/ensemble), `stock_vol` `Level`, and
 //      trailing `ON/OFF` (`LATCH | UNLATCH`) footswitch.
+//
+// Credits & Thanks: Ken Kutaragi (PS1 CXD2922Q SPU architecture); Martin Korth (nocash) & Neill Corlett (PS1 SPU documentation).
 
 declare name "XA Chorus";
 declare zd2_filename "XXXACHR";
-declare zd2_id "07001200";
+declare zd2_id "06001200";
 declare version "1.00";
 declare zd2_display "XA CHR";
 declare zd2_badge "XA";
-declare description "22.05 kHz 3-voice stereo modulation chorus with 16-bit saturation and warm low-pass rolloff.";
+declare description "22.05 kHz 3-voice stereo modulation chorus with 16-bit saturation and warm low-pass rolloff. Thanks to Ken Kutaragi (PS1 SPU) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).";
+declare credits "Ken Kutaragi (PS1 CXD2922Q SPU architecture); Martin Korth (nocash) & Neill Corlett (PS1 SPU documentation)";
 declare zd2_dspload "26";
 declare zd2_footswitch "true";
 
@@ -36,7 +39,7 @@ rate_hz    = hslider("Rate[2][zoom:lfo_sync][tooltip:Modulation speed (0.1..5.5 
 depth_knob = hslider("Depth[3][tooltip:Chorus pitch/delay sweep depth (0..100%).]", 55, 0, 100, 1) * 0.01 : si.smoo;
 delay_knob = hslider("Delay[4][tooltip:Base voice delay offset (4..24 ms; tight doubler to wide ensemble).]", 35, 0, 100, 1) * 0.01 : si.smoo;
 tone_knob  = hslider("Tone[5][tooltip:PS1 4-point Gaussian interpolation darkening (0 = bright, 100 = warm hazy 90s ROMpler).]", 45, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob   = hslider("Mix[6][tooltip:Dry/Wet blend (0 = dry, 50 = classic chorus, 100 = 100% wet vibrato/ensemble).]", 50, 0, 100, 1) * 0.01 : si.smoo;
+mix_knob   = hslider("Mix[6][tooltip:Dry/Wet blend (0 = dry, 50 = classic chorus, 100 = 100% wet vibrato).]", 50, 0, 100, 1) * 0.01;
 level_knob = hslider("Level[7][curve:stock_vol][tooltip:Master output level (80 is unity).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. Mode Tables (Hoisted to Block-Rate) ----
@@ -59,10 +62,12 @@ mod_smps  = depth_knob * (0.35 + 0.65 * depth_knob) * 240.0;
 // Gaussian interpolation LPF alpha (0.85 bright -> 0.16 warm hazy)
 tone_eff  = aa.clip(0.0, 1.0, tone_knob + tone_bias);
 g_alpha   = max(0.15, 0.85 - tone_eff * 0.68);
-// Output gain compensation when 3 voices are active
-wet_norm  = 1.0 / (1.0 + 0.52 * v3_gain);
-dry_gain  = sqrt(max(0.0, 1.0 - mix_knob));
-wet_gain  = sqrt(max(0.0, mix_knob));
+// Output gain compensation when 3 voices are active (calibrated to ~0 dB unity wet)
+wet_norm  = 1.36 / (1.0 + 0.52 * v3_gain);
+// Quarter-sine equal-power chorus/vibrato curve (hoisted ahead of si.smoo so trig runs at block rate)
+mix_rad   = mix_knob * (ma.PI * 0.5);
+dry_gain  = cos(mix_rad) : si.smoo;
+wet_gain  = sin(mix_rad) : si.smoo;
 
 // ---- 3. Tri-Phase LFOs (0, 120, 240 deg) ----
 // Construct 120-degree and 240-degree phase-shifted sines from shared Q31 Loop 1 sin/cos pair

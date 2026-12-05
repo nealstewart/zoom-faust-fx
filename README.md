@@ -185,9 +185,9 @@ pip install "git+https://github.com/nealstewart/zoom-faust-fx.git"
 
 ## Tested Effects
 
-Hardware verification on a Zoom MS-70CDR+ (firmware `1.20`) across all `26` effects in `zoom-faust-fx`. See [effects.md](effects.md) for the full categorized catalog and [docs/hardware-testing-checklist.md](docs/hardware-testing-checklist.md) for the per-effect test log.
+Hardware verification on a Zoom MS-70CDR+ (firmware `1.20`) across all `37` effects in `zoom-faust-fx` (automated SysEx + LiveTrak L6 audio-loopback QA covering harmonic/sine sweeps, transient drum patterns, all mode selectors/knobs, and bypass checks). See [effects.md](effects.md) for the full categorized catalog and [docs/hardware-testing-checklist.md](docs/hardware-testing-checklist.md) for the per-effect test log.
 
-- **Verified working on hardware (`26/26`):** `anlgdrv`, `brrdsp`, `cdskip`, `deskdrv`, `firecho`, `luxhall`, `octring`, `rackptch`, `rf5ccrsh`, `rf5cdly`, `rf5cfx`, `scsprvb`, `slewdrv`, `sophwg`, `stutrtch`, `svfflt`, `swedsaw`, `tapesat_hi`, `tzflng`, `vocalfe`, `wtdelay`, `xachr` (`VBLNK` removed), `xadly`, `xarvb`, `xaspu`, `ym2612`
+- **Verified working on hardware (`37/37`):** `brrdsp`, `burrowdly`, `busglue`, `bussat`, `cdskip`, `datdesk`, `deskdrv`, `disruptor`, `firecho`, `gnaw`, `graindly`, `junochr`, `luxadly`, `luxhall`, `luxtape`, `midivb2`, `octring`, `rackptch`, `rf5ccrsh`, `rf5cdly`, `rf5cfx`, `scsprvb`, `solina`, `sophwg`, `stutrtch`, `svfflt`, `swedsaw`, `symph90`, `tzflng`, `vocalfe`, `wavefold`, `wtdelay`, `xachr`, `xadly`, `xarvb`, `xaspu`, `ym2612`
 
 ---
 

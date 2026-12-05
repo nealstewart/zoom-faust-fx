@@ -13,6 +13,8 @@
 //      valid clock range for organic clock-drift and jitter grit.
 //   4. 4 hardware revision output stages (`M1CD`, `M2CD`, `CDX`, `RAW8B`) with
 //      analog reconstruction filtering and pre-PCM overdrive.
+//
+// Credits & Thanks: Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation).
 
 declare name "RF5C FX";
 declare zd2_filename "XXRF5CFX";
@@ -20,7 +22,8 @@ declare zd2_id "07001240";
 declare version "1.00";
 declare zd2_display "RF5C FX";
 declare zd2_badge "RF";
-declare description "Ricoh RF5C164 8-bit sign-magnitude PCM lo-fi processor with 4-32.55 kHz clock, random S&H clock jitter, and 4 output stages.";
+declare description "Ricoh RF5C164 8-bit sign-magnitude PCM lo-fi processor with 4-32.55 kHz clock, random S&H clock jitter, and 4 output stages. Thanks to Charles MacDonald & Genesis Plus GX / MAME contributors (RF5C164 PCM docs).";
+declare credits "Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation)";
 declare zd2_dspload "14";
 
 import("stdfaust.lib");

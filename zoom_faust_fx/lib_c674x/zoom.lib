@@ -10,6 +10,25 @@
 zm_ema(a, x) = (x * a) : + ~ *(1.0 - a);
 zm_allpass1(g, x) = fi.tf1(g, 1.0, g, x);
 
+// 4x-oversampled (176.4 kHz -> 44.1 kHz) 4-pole 14.5 kHz Butterworth TPT decimation filter.
+zm_decim4_butter(c0, c1, c2, c3) =
+    (c0, c1, c2, c3)
+    : stage4(0.7862082, 0.2076653, 0.0548517)
+    : stage4(0.6419204, 0.1695538, 0.0447851)
+    : !, !, !, _
+    with {
+        b_sub(a1, a2, a3, s1, s2, x) = (2.0 * v1 - s1), (2.0 * v2 - s2), v2
+            with {
+                v3 = x - s2;
+                v1 = a1 * s1 + a2 * v3;
+                v2 = s2 + a2 * s1 + a3 * v3;
+            };
+        rot6 = route(6, 6, 1,1, 2,2, 4,3, 5,4, 6,5, 3,6);
+        stage4(a1, a2, a3, x0, x1, x2, x3) =
+            (((_, _, x0, x1, x2, x3) : seq(i, 4, (b_sub(a1, a2, a3), _, _, _) : rot6)) ~ (_, _))
+            : !, !, _, _, _, _;
+    };
+
 zm_bbd_attack_st(amt, xL, xR) = yL, yR
     with {
         peak     = max(abs(xL), abs(xR));
@@ -28,6 +47,13 @@ zm_bbd_attack_st(amt, xL, xR) = yL, yR
 zm_soft_clip(x) = xc - 0.14814815 * xc * xc * xc
     with {
         xc = aa.clip(-1.5, 1.5, x);
+    };
+
+// Division-free 1st-order ADAA cubic soft clipper on [-1.5, +1.5] -> [-1.0, +1.0]
+zm_soft_clip_adaa(x) = (xc + xp) * (0.5 - 0.037037037 * (xc * xc + xp * xp))
+    with {
+        xc = aa.clip(-1.5, 1.5, x);
+        xp = xc';
     };
 
 zm_quant12(s) = int(s * 2048.0) * 0.00048828125;

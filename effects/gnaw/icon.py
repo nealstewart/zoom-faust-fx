@@ -1,4 +1,4 @@
-"""Pixel-art icon for anlgrat (RAT-style distortion)."""
+"""Pixel-art icon for gnaw (RAT-style distortion)."""
 
 import math
 from typing import Tuple

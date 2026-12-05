@@ -1,35 +1,35 @@
 {
-  "name": "Anlg Drive",
-  "filename": "XXANLGDR",
-  "id": "07001170",
+  "name": "Gnaw",
+  "filename": "XXGNAW",
+  "id": "07001120",
   "version": "1.00",
-  "display": "ANLG DRV",
-  "badge": "AD",
-  "description": "Analog-modeled op-amp slew distortion with diode clipping and passive low-pass filter.",
-  "dspload": 26.35,
-  "kernel": "anlgdrv.c",
+  "display": "GNAW",
+  "badge": "GN",
+  "description": "4x oversampled ProCo RAT-style LM308 op-amp slew-rate limiter, silicon diode clipper, thermal sag, and backwards tone filter. Thanks to Scott Burnham & Steve Kiraly (ProCo RAT circuit).",
+  "dspload": 21,
+  "kernel": "gnaw.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 104,
+  "state_bytes": 120,
   "scaffold": "cleanroom",
   "params": [
     {
       "name": "Dist",
       "max": 100,
-      "default": 77,
+      "default": 65,
       "explanation": "LM308 gain + silicon diode distortion amount (0..100)."
     },
     {
       "name": "Fltr",
       "max": 100,
-      "default": 23,
+      "default": 30,
       "explanation": "Classic RAT backwards Filter tone control (0 = bright, 100 = dark)."
     },
     {
       "name": "Tight",
       "max": 100,
-      "default": 50,
+      "default": 45,
       "explanation": "Pre-clip bass cut / Ruetz mod (0 = fat 60 Hz, 100 = tight 320 Hz)."
     },
     {
@@ -46,5 +46,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "439cd1513285dd799451bba70fa822cef16d62916dc0b8b6d0bf8b1266772d44"
+  "credits": "Scott Burnham & Steve Kiraly (ProCo RAT LM308/diode circuit)",
+  "source_sha256": "efeed5a4d3f15c39c363b92ae0b0bff50dd1d757a1f638a29c8f295f5a529c28"
 }

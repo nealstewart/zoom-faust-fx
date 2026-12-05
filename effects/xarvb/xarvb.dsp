@@ -11,14 +11,17 @@
 //   3. Two cascaded Schroeder all-pass diffusers per channel (`dAPF1`, `dAPF2`).
 //   4. All 5 Sony PS1 BIOS presets (`ROOM`, `STDO`, `HALL`, `SPCE`, `PIPE`)
 //      plus momentary footswitch throw support (`ON/OFF = LATCH / UNLATCH`).
+//
+// Credits & Thanks: Ken Kutaragi (PS1 CXD2922Q SPU hardware reverb engine); Martin Korth (nocash) & Neill Corlett (PS1 SPU reverb documentation).
 
 declare name "XA Reverb";
 declare zd2_filename "XXXARVB";
-declare zd2_id "070011b0";
+declare zd2_id "090011b0";
 declare version "1.00";
 declare zd2_display "XA RVB";
 declare zd2_badge "XA";
-declare description "22.05 kHz half-rate 16-bit hardware reverb with 5 space presets (Room, Studio, Hall, Space, Pipe) and momentary footswitch.";
+declare description "22.05 kHz half-rate 16-bit hardware reverb with 5 space presets (Room, Studio, Hall, Space, Pipe) and momentary footswitch. Thanks to Ken Kutaragi (PS1 SPU reverb) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).";
+declare credits "Ken Kutaragi (PS1 CXD2922Q SPU hardware reverb engine); Martin Korth (nocash) & Neill Corlett (PS1 SPU reverb documentation)";
 declare zd2_dspload "32";
 declare zd2_footswitch "true";
 
@@ -31,7 +34,7 @@ decay_knob = hslider("Decay[2][tooltip:SPU vWALL reflection feedback / reverb ta
 pred_ms    = hslider("PreD[3][unit:ms][tooltip:Pre-delay before the SPU reverb tank (0..90 ms).]", 15, 0, 90, 1) : si.smoo;
 damp_knob  = hslider("Damp[4][tooltip:SPU vIIR 22.05 kHz internal tank high-frequency damping (0 = bright metallic, 100 = dark).]", 55, 0, 100, 1) * 0.01 : si.smoo;
 early_knob = hslider("Early[5][tooltip:SPU dAPF1/dAPF2 all-pass diffusion and fluttery early reflections (0..100).]", 60, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob   = hslider("Mix[6][tooltip:Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet SPU tank).]", 45, 0, 100, 1) * 0.01 : si.smoo;
+mix_knob   = hslider("Mix[6][tooltip:Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 45, 0, 100, 1) * 0.01 : si.smoo;
 level_knob = hslider("Level[7][curve:stock_vol][tooltip:Master output level (80 is unity at nominal MS-70CDR+ bus level).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. Sony PS1 BIOS Reverb Preset Tables (Hoisted to Block-Rate) ----
@@ -64,8 +67,8 @@ vIir     = max(0.18, 0.88 - damp_knob * 0.66);
 vApf1    = 0.20 + 0.52 * early_knob;
 vApf2    = 0.16 + 0.48 * early_knob;
 pre_samp = zm_ms2samp(pred_ms);
-rvb_dry  = sqrt(max(0.0, 1.0 - mix_knob));
-rvb_wet  = sqrt(max(0.0, mix_knob));
+rvb_dry  = min(1.0, 2.0 * (1.0 - mix_knob));
+rvb_wet  = min(1.0, 2.0 * mix_knob);
 
 // ---- 3. PS1 SPU 16-Bit Accumulator Saturator & Schroeder All-Pass Stage ----
 // Standard Faust Schroeder all-pass comb (`fi.allpass_comb(maxdel, d, -g, x)`),
@@ -115,8 +118,8 @@ spu_tank_l(lin, rin) = (spu_comb_l_step(lin, rin) ~ (_, _)) : !, !, _;
 spu_tank_r(rin, lin) = (spu_comb_r_step(rin, lin) ~ (_, _)) : !, !, _;
 
 process(xL, xR) =
-    zm_soft_clip(xL * rvb_dry + rec_l * rvb_wet * 1.00) * level_knob,
-    zm_soft_clip(xR * rvb_dry + rec_r * rvb_wet * 1.00) * level_knob
+    (xL * rvb_dry + zm_soft_clip(rec_l * 0.85) * rvb_wet) * level_knob,
+    (xR * rvb_dry + zm_soft_clip(rec_r * 0.85) * rvb_wet) * level_knob
     with {
         lin_f = zm_ema(0.62, zm_ema(0.62, xL)) * 0.85;
         rin_f = zm_ema(0.62, zm_ema(0.62, xR)) * 0.85;

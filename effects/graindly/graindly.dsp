@@ -27,14 +27,17 @@
 //      wide cloud even at Spray = 0.
 //   7. C6745: no audio-rate pow / sin / cos / log / sqrt / division; all
 //      nonlinear knob maps run at control rate BEFORE `si.smoo`.
+//
+// Credits & Thanks: Curtis Roads (microsound & granular synthesis theory); Barry Truax (real-time granular synthesis).
 
 declare name "GrainDelay";
 declare zd2_filename "XXGRNDLY";
-declare zd2_id "070012b0";
+declare zd2_id "080012b0";
 declare version "1.00";
 declare zd2_display "GRAINDLY";
 declare zd2_badge "GD";
-declare description "Stereo 4-voice granular delay: 1.48 s shared SDRAM buffer, stepped pitch / reverse grains, spray clouds, and toned DC-safe regenerative feedback.";
+declare description "Stereo 4-voice granular delay: 1.48 s shared SDRAM buffer, stepped pitch / reverse grains, spray clouds, and toned DC-safe regenerative feedback. Thanks to Curtis Roads (granular synthesis theory) and Barry Truax (real-time granulation).";
+declare credits "Curtis Roads (microsound & granular synthesis theory); Barry Truax (real-time granular synthesis)";
 declare zd2_dspload "30";
 declare zd2_footswitch "true";
 declare zd2_sdram_limit "705600";
@@ -46,7 +49,7 @@ import("zoom.lib");
 time_click = hslider("Time[1][time_sync:0..1200][tooltip:Base delay offset: 0..1200 ms (clicks 0..1200), then 1/16..1/4. synced to pedal BPM.]", 420, 0, 1207, 1);
 size_ms  = hslider("Size[2][unit:ms][tooltip:Grain window duration (25..250 ms).]", 90, 25, 250, 1);
 pitch_i  = hslider("Pitch[3][values:-12|-7|-5|0|+5|+7|+12|REV][tooltip:Grain pitch in semitones, or REV for reversed (-1.0x) grains.]", 3, 0, 7, 1);
-mix_k    = hslider("Mix[4][tooltip:Equal-power Dry/Wet blend (0 = dry, 50 = balanced, 100 = 100% wet).]", 40, 0, 100, 1);
+mix_k    = hslider("Mix[4][tooltip:Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 40, 0, 100, 1);
 
 spray_k  = hslider("Spray[5][tooltip:Randomizes each grain's read offset around Time for cloud / scatter textures (0..100).]", 20, 0, 100, 1);
 fdbk_k   = hslider("Fdbk[6][tooltip:Regenerative grain feedback into the delay buffer (0..95).]", 35, 0, 95, 1);
@@ -73,8 +76,9 @@ slope    = (1.0 - rate) * g_len;                              // read-head excur
 pre_roll = max(0.0, rate - 1.0) * g_len;                      // up-pitch grains start late
 excur    = abs(slope);
 
-dry_g    = sqrt(1.0 - mix_k * 0.01) : si.smoo;
-wet_g    = sqrt(mix_k * 0.01) : si.smoo;
+mix_m    = mix_k * 0.01;
+dry_g    = min(1.0, 2.0 * (1.0 - mix_m)) : si.smoo;
+wet_g    = min(1.0, 2.0 * mix_m) : si.smoo;
 fb_g     = fdbk_k * 0.01 : si.smoo;
 attack_g = attack_k * 0.01 : si.smoo;
 tone_a   = 0.035 + 0.965 * (tone_k * 0.01) * (tone_k * 0.01) : si.smoo; // ~250 Hz .. open
@@ -148,6 +152,6 @@ process(xL, xR) = (xL, xR, (gtank(inL, inR) ~ (_, _) : !, !, _, _)) : mix_out
         inL    = in_att : _, !;
         inR    = in_att : !, _;
         mix_out(dL, dR, wL, wR) =
-            (dL * dry_g + zm_soft_clip(wL * 1.1) * wet_g) * level_k,
-            (dR * dry_g + zm_soft_clip(wR * 1.1) * wet_g) * level_k;
+            (dL * dry_g + zm_soft_clip(wL * 1.45) * wet_g) * level_k,
+            (dR * dry_g + zm_soft_clip(wR * 1.45) * wet_g) * level_k;
     };

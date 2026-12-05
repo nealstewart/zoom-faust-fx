@@ -1,0 +1,68 @@
+{
+  "name": "Bus Sat",
+  "filename": "XXBUSSAT",
+  "id": "01001360",
+  "version": "1.00",
+  "display": "BUS SAT",
+  "badge": "BS",
+  "description": "High-fidelity stereo VCA bus compressor with 4x oversampled polyphase anti-aliased analog transformer saturation, tone tilt, and phase-aligned parallel mix. Thanks to Colin Sanders & Alan Smart (SSL VCA bus compressor).",
+  "dspload": 28,
+  "kernel": "bussat.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 184,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Thresh",
+      "max": 48,
+      "default": 28,
+      "explanation": "Compression threshold (-24 to 0 dBFS, default -10 dB)."
+    },
+    {
+      "name": "Ratio",
+      "max": 18,
+      "default": 2,
+      "explanation": "Bus compression ratio (1.5:1 to 6.0:1, default 2.0:1)."
+    },
+    {
+      "name": "Drive",
+      "max": 24,
+      "default": 6,
+      "explanation": "Analog transformer/Class-A saturation drive (0 to +12 dB, default +3 dB)."
+    },
+    {
+      "name": "Makeup",
+      "max": 36,
+      "default": 12,
+      "explanation": "Output makeup trim (-6 to +12 dB, default 0 dB)."
+    },
+    {
+      "name": "Attack",
+      "max": 35,
+      "default": 15,
+      "explanation": "Punch-preserving VCA attack time (5 to 40 ms, default 20 ms)."
+    },
+    {
+      "name": "SC HPF",
+      "max": 36,
+      "default": 13,
+      "explanation": "2nd-order Butterworth sidechain high-pass filter (20 to 200 Hz, default 85 Hz)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 50,
+      "explanation": "Post-saturation HF tilt/roll-off (50 = flat, 0 = silky warm roll-off, 100 = airy tilt)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 80,
+      "explanation": "Phase-aligned parallel dry/wet blend (0 to 100%, default 80%)."
+    }
+  ],
+  "credits": "Colin Sanders & Alan Smart (SSL 4000 G-series VCA mix-bus compressor)",
+  "source_sha256": "e1a8af4ec241162d93004a27993bb01756105fdddfa9cd0db20baf63008af7e1"
+}

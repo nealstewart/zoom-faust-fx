@@ -1,0 +1,80 @@
+{
+  "name": "MidiVerbII",
+  "filename": "XXMV2RVB",
+  "id": "09001330",
+  "version": "1.00",
+  "display": "MV2 RVB",
+  "badge": "MV",
+  "description": "Alesis MidiVerb II 15 kHz 16-bit Keith Barr reverb & multi-FX (HALL, BLOOM #45/#49, GATE, CHOR). Thanks to Keith Barr (MidiVerb II DSP architecture & algorithms).",
+  "dspload": 41,
+  "kernel": "midivb2.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 128,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Mode",
+      "values": [
+        "HALL",
+        "BLOOM",
+        "GATE",
+        "CHOR"
+      ],
+      "default": 0,
+      "explanation": "MidiVerb II bank (HALL = #01-29, BLOOM = #45/#49 swell, GATE = #30-39 gated, CHOR = #60-69 chorus)."
+    },
+    {
+      "name": "Decay",
+      "max": 100,
+      "default": 68,
+      "explanation": "Tail length (50..85 = 2..8s Hall/Bloom sweet spot; 20..80 = snappy 80s Gate; tail in CHOR)."
+    },
+    {
+      "name": "PreDly",
+      "max": 90,
+      "default": 18,
+      "explanation": "Pre-delay before the MidiVerb II engine (0..90 ms; 10..40 ms preserves synth/808 attack)."
+    },
+    {
+      "name": "Mod",
+      "max": 100,
+      "default": 35,
+      "explanation": "Tank shimmer depth in HALL/BLOOM/GATE; sweeps Bank 6 Light (20) -> Deep (70) -> Fast (100) in CHOR."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 45,
+      "explanation": "Keith Barr bandwidth & damping (0 = crisp 15 kHz metallic, 45 = classic MV2, 100 = dark 4.2 kHz underwater)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 45,
+      "explanation": "Dry/Wet blend (0 = dry, 45 = balanced wash, 65 = shoegaze Bloom, 100 = 100% wet)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "credits": "Keith Barr (Alesis MidiVerb II DSP architecture & reverb algorithms)",
+  "source_sha256": "46a80bdad5b324f8fc936d3fdf3fb926ea2c14ff5795f002b7e39b98160426fe"
+}

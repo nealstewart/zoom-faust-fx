@@ -5,8 +5,8 @@
   "version": "1.00",
   "display": "RF5C CSH",
   "badge": "RC",
-  "description": "Delayed Ricoh RF5C164 sign-magnitude phase-wrap bit-crusher for variable bit-crushed rhythmic accenting.",
-  "dspload": 15.06,
+  "description": "Delayed Ricoh RF5C164 sign-magnitude phase-wrap bit-crusher for variable bit-crushed rhythmic accenting. Thanks to Charles MacDonald & Genesis Plus GX / MAME contributors (RF5C164 PCM docs).",
+  "dspload": 14,
   "kernel": "rf5ccrsh.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -83,5 +83,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "8e098e22cfdbaf2868853e01759f1edc2b23db7aad269531e57ccb5ece8e53e2"
+  "credits": "Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation)",
+  "source_sha256": "15b733ec3691adb036a42b34f5d556b3dff4d8e18341d1b96dc0cc1fa4a9900d"
 }

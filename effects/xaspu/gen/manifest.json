@@ -5,8 +5,8 @@
   "version": "1.00",
   "display": "XA SPU",
   "badge": "XA",
-  "description": "32-bit era 4-bit XA ADPCM codec and 4-point Gaussian DAC interpolator lo-fi processor.",
-  "dspload": 17.99,
+  "description": "32-bit era 4-bit XA ADPCM codec and 4-point Gaussian DAC interpolator lo-fi processor. Thanks to Ken Kutaragi (PS1 SPU XA-ADPCM) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).",
+  "dspload": 23,
   "kernel": "xaspu.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -58,5 +58,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "3f7fea6b110fbb52a9fe738f8d5afbc4fca5033c5ef109133c42e7999cfef7aa"
+  "credits": "Ken Kutaragi (PS1 CXD2922Q SPU XA-ADPCM & Gaussian DAC); Martin Korth (nocash) & Neill Corlett (PS1 SPU documentation)",
+  "source_sha256": "27be49360ea49eeff6aab15d4f971ba966d7924c3a349e327a50c1283780374f"
 }

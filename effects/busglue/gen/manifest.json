@@ -1,0 +1,72 @@
+{
+  "name": "Bus Glue",
+  "filename": "XXBUSGLU",
+  "id": "01001350",
+  "version": "1.00",
+  "display": "BUS GLUE",
+  "badge": "BG",
+  "description": "Transparent feed-forward stereo VCA mix-bus glue compressor with 2nd-order SC HPF, 4 dB soft knee, dual-stage auto-release, subtle VCA trim drift, and parallel mix. Thanks to Colin Sanders & Alan Smart (SSL VCA bus compressor).",
+  "dspload": 12,
+  "kernel": "busglue.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 104,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Thresh",
+      "max": 48,
+      "default": 28,
+      "explanation": "Compression threshold (-24 to 0 dBFS, default -10 dB)."
+    },
+    {
+      "name": "Ratio",
+      "max": 24,
+      "default": 4,
+      "explanation": "Mix-bus compression ratio (1.2:1 to 6.0:1, default 2.0:1)."
+    },
+    {
+      "name": "Attack",
+      "max": 35,
+      "default": 15,
+      "explanation": "Punch-preserving VCA attack time (5 to 40 ms, default 20 ms)."
+    },
+    {
+      "name": "Release",
+      "values": [
+        "AUTO",
+        "40ms",
+        "60ms",
+        "80ms",
+        "100ms",
+        "140ms",
+        "200ms",
+        "300ms",
+        "400ms"
+      ],
+      "default": 0,
+      "explanation": "Release mode: AUTO dual-stage program-dependent, or 40..400 ms manual."
+    },
+    {
+      "name": "SC HPF",
+      "max": 36,
+      "default": 12,
+      "explanation": "2nd-order Butterworth sidechain high-pass filter (20 to 200 Hz, default 80 Hz)."
+    },
+    {
+      "name": "Makeup",
+      "max": 24,
+      "default": 3,
+      "explanation": "Linear output makeup gain (0 to +12 dB, default +1.5 dB)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Parallel dry/wet blend (0 to 100%, default 100%)."
+    }
+  ],
+  "credits": "Colin Sanders & Alan Smart (SSL 4000 G-series VCA mix-bus compressor)",
+  "source_sha256": "6ae77f30f67386ef9936d48ce5d915b8a6bd2c230fd8bd99ff1a4deeb8c1fcdf"
+}

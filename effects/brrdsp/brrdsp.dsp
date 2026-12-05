@@ -13,6 +13,8 @@
 //   3. Variable BRR voice clock (4.0 kHz .. 32.0 kHz) feeding the 32 kHz S-DSP.
 //   4. 4 hardware revision / output modes (`SHVC`, `1CHIP`, `RAW`, `ZOH`) with
 //      zero idle buzz on silence.
+//
+// Credits & Thanks: Ken Kutaragi (SNES Sony S-DSP chip); Near (byuu) & Shay Green (blargg) (SPC700/BRR & Gaussian ROM documentation).
 
 declare name "BRR DSP";
 declare zd2_filename "XXBRRDSP";
@@ -20,7 +22,8 @@ declare zd2_id "07001260";
 declare version "1.00";
 declare zd2_display "BRR DSP";
 declare zd2_badge "BR";
-declare description "16-bit era 4-bit BRR ADPCM codec (F0-F3 predictors), 4-point Gaussian interpolator, 4-32 kHz voice clock, and 4 output models.";
+declare description "16-bit era 4-bit BRR ADPCM codec (F0-F3 predictors), 4-point Gaussian interpolator, 4-32 kHz voice clock, and 4 output models. Thanks to Ken Kutaragi (SNES S-DSP) and Near (byuu) & Shay Green (blargg) (BRR/Gaussian docs).";
+declare credits "Ken Kutaragi (SNES Sony S-DSP chip); Near (byuu) & Shay Green (blargg) (SPC700/BRR & Gaussian ROM documentation)";
 declare zd2_dspload "20";
 
 import("stdfaust.lib");

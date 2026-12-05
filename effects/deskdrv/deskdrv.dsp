@@ -22,6 +22,8 @@
 //      sharing the ±15V PSU rail sag so EQ boosts drive bus saturation,
 //      followed by DC block, ~15 kHz op-amp HF/slew taming, and subtle
 //      high-passed L<->R stereo bus PCB crosstalk (~-34 dB).
+//
+// Credits & Thanks: Greg Mackie (Mackie 1202/CR-1604 console preamp circuit).
 
 declare name "Desk Drive";
 declare zd2_filename "XXDESKDR";
@@ -29,10 +31,12 @@ declare zd2_id "07001130";
 declare version "1.00";
 declare zd2_display "DESK DRV";
 declare zd2_badge "DK";
-declare description "Overdriven compact analog console channel strip preamp with soft clipping and 3-band EQ.";
+declare description "Overdriven compact analog console channel strip preamp with soft clipping and 3-band EQ. Thanks to Greg Mackie (1202/CR-1604 console preamp circuit).";
+declare credits "Greg Mackie (Mackie 1202/CR-1604 console preamp circuit)";
 declare zd2_dspload "35";
 
 import("stdfaust.lib");
+import("zoom.lib");
 
 // ---- 6 Knobs (preserving existing Desk Drive layout & ID 07001130) ----
 gain_knob  = hslider("Gain[1][tooltip:Console mic-preamp Trim overload (0 = warm glue, 100 = crushed gabber/EBM).]", 55, 0, 100, 1) * 0.01 : si.smoo;
@@ -62,7 +66,7 @@ makeup    = (0.62 / (1.0 + 2.2 * gain_knob - 0.9 * gain_knob * gain_knob)) * lev
 temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
 junction_temp(pwr) = (temp_step(pwr) ~ _);
 
-// ---- 3. 4x Oversampled Coupling-Cap + Preamp Clipper (`~` state) ----
+// ---- 3. 4x Oversampled Coupling-Cap + Preamp Clipper + 4-Pole Butterworth Decimation ----
 mack_clip(x, asym, pos_lim, neg_lim) =
     aa.clip(neg_lim, pos_lim, xc * (1.35 - 0.20 * xc * xc))
     with {
@@ -70,7 +74,8 @@ mack_clip(x, asym, pos_lim, neg_lim) =
         xc = aa.clip(-1.5, 1.5, xw);
     };
 
-mack_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) = next_cap, wet4
+mack_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) =
+    next_cap, c0, c1, c2, c3
     with {
         stp      = 0.25 * (t_in - p_in);
         b        = bias_base - cap;
@@ -79,13 +84,13 @@ mack_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) = next_cap, wet4
         c2       = mack_clip(t_in - stp + b,       asym_k, pos_lim, neg_lim);
         u3       = t_in + b;
         c3       = mack_clip(u3,                   asym_k, pos_lim, neg_lim);
-        wet4     = 0.125 * (c0 + 3.0 * (c1 + c2) + c3);
         i_cap    = aa.clip(-1.5, 1.5, u3 - c3);
         next_cap = aa.clip(-0.38, 0.38, 0.9988 * cap + 0.0035 * i_cap);
     };
 
 coupled_mack(x_scaled, asym_k, pos_lim, neg_lim) =
-    (mack_cap_step(x_scaled', x_scaled, asym_k, pos_lim, neg_lim) ~ _) : !, _;
+    (mack_cap_step(x_scaled', x_scaled, asym_k, pos_lim, neg_lim) ~ _)
+    : !, zm_decim4_butter;
 
 // ---- 4. 3-Band Mackie 1202 / CR-1604 Channel-Strip EQ ----
 // Pre-warped symmetric 1st-order Baxandall shelves (exact +-7.5 dB midpoint at 80 Hz / 12 kHz)
@@ -104,31 +109,25 @@ bus_clip(x, pos_b, neg_b) =
         xc = aa.clip(-1.66, 1.66, x);
     };
 
-bus_clip_4x(x, pos_b, neg_b) = 0.125 * (c0 + 3.0 * (c1 + c2) + c3)
+bus_clip_4x(x, pos_b, neg_b) =
+    0.125 * (bus_clip(xp + stp,       pos_b, neg_b)
+       + 3.0 * bus_clip(xp + 2.0 * stp, pos_b, neg_b)
+       + 3.0 * bus_clip(x  - stp,       pos_b, neg_b)
+       +       bus_clip(x,              pos_b, neg_b))
     with {
         xp  = x';
         stp = 0.25 * (x - xp);
-        c0  = bus_clip(xp + stp,       pos_b, neg_b);
-        c1  = bus_clip(xp + 2.0 * stp, pos_b, neg_b);
-        c2  = bus_clip(x  - stp,       pos_b, neg_b);
-        c3  = bus_clip(x,              pos_b, neg_b);
     };
-
-// Gentle 1-pole op-amp HF/slew taming (~15-16 kHz rolloff combined with 4x stages)
-slew_lpf(x) = (0.90 * x) : (+ ~ *(0.10));
 
 // 1-pole ~20 Hz console input sub-rumble HPF (preserves 808 fundamentals, state-efficient)
 input_hpf(x) = x - ((0.002845 * x) : (+ ~ *(0.997155)));
 
-// Capacitive PCB trace crosstalk (i = C * dV/dt, reuses slew_lpf delay for 0 extra state)
-xtalk_cap(x) = 0.5 * (x - x');
-
 // 1-pole ~3.5 Hz DC blocker (replaces fi.dcblocker to fit 188-byte state budget)
 dc_block(x) = x - ((0.0005 * x) : (+ ~ *(0.9995)));
 
-// ---- Complete Channel Strip (Preamp -> DC Block -> 3-Band EQ -> Bus Clipper -> HF Slew) ----
+// ---- Complete Channel Strip (Preamp -> DC Block -> 3-Band EQ -> Bus Clipper) ----
 mack_channel(x_hp, hiss, gain_t, asym_t, pos_lim_t, neg_lim_t, pos_bus_t, neg_bus_t) =
-    slew_lpf(bus_clip_4x(eq_out, pos_bus_t, neg_bus_t))
+    bus_clip_4x(eq_out, pos_bus_t, neg_bus_t)
     with {
         pre_out = dc_block(coupled_mack((x_hp + hiss) * gain_t, asym_t, pos_lim_t, neg_lim_t));
         eq_out  = mack_eq(pre_out);
@@ -162,9 +161,9 @@ process(xL, xR) = (xL + mix_knob * (wetL - xL)),
         busL      = mack_channel(hpL, hissL, gain_t, asym_t, pos_lim_t, neg_lim_t, pos_bus_t, neg_bus_t);
         busR      = mack_channel(hpR, hissR, gain_t, asym_t, pos_lim_t, neg_lim_t, pos_bus_t, neg_bus_t);
 
-        // Subtle capacitive high-passed L<->R stereo bus PCB crosstalk (~-34 dB at HF)
-        xtalkL    = 0.025 * xtalk_cap(busR);
-        xtalkR    = 0.025 * xtalk_cap(busL);
+        // Subtle L<->R stereo console bus PCB crosstalk (~-36 dB)
+        xtalkL    = 0.016 * busR;
+        xtalkR    = 0.016 * busL;
 
         wetL      = (busL + xtalkL) * makeup;
         wetR      = (busR + xtalkR) * makeup;

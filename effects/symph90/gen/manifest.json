@@ -1,0 +1,96 @@
+{
+  "name": "Symph 90",
+  "filename": "XXSYMP90",
+  "id": "06001320",
+  "version": "1.10",
+  "display": "SYMPH 90",
+  "badge": "S9",
+  "description": "Yamaha SPX90 Preset #15 Symphonic-inspired 31.25 kHz 3-voice digital chorus with 12 kHz DAC filter and 70/30 matrix.",
+  "dspload": 18,
+  "kernel": "symph90.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 80,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Mode",
+      "values": [
+        "SYMPH",
+        "DEEP",
+        "DUAL"
+      ],
+      "default": 0,
+      "explanation": "SPX90 mode (SYMPH = Preset #15 + 70/30 matrix, DEEP = wide + cross-feedback, DUAL = clean 2-voice)."
+    },
+    {
+      "name": "Rate",
+      "max": 69,
+      "default": 4,
+      "explanation": "Modulation speed (0.5 Hz = SPX90 #15 default; 0.1..6.0 Hz + BPM-synced note subdivisions).",
+      "bpm_sync": true,
+      "lfo_sync": {
+        "min_dhz": 1,
+        "max_dhz": 60,
+        "step_dhz": 1,
+        "notes": [
+          "1/32",
+          "1/16",
+          "1/8T",
+          "1/16.",
+          "1/8",
+          "1/4T",
+          "1/8.",
+          "1/4",
+          "1/4.",
+          "1/2"
+        ]
+      }
+    },
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 50,
+      "explanation": "Modulation sweep depth (50 = SPX90 #15 default +-2.0 ms; 100 = hardware max +-4.0 ms)."
+    },
+    {
+      "name": "Delay",
+      "max": 100,
+      "default": 45,
+      "explanation": "Base voice delay and stereo spread (5..24 ms; 45 = ~13 ms classic sweet spot)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 40,
+      "explanation": "SPX90 12 kHz DAC reconstruction LPF & 16-bit grit (0 = 15.5 kHz open, 40 = exact 12 kHz SPX90, 100 = dark 5.2 kHz)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 50,
+      "explanation": "Dry/Wet blend (0 = dry, 50 = classic stereo sheen, 100 = 100% wet)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "source_sha256": "cbb8327a5d6816976a87d82f8227c6c11a2635e72e2ca3b727b844085c0852df"
+}

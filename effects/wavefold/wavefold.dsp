@@ -19,6 +19,8 @@
 //        - CLIP  : Hybrid ADAA wavefolder + sub-harmonic fold grit (gnarly drum/vocal crunch)
 //   3. Symmetry / DC offset bias (`Sym`) with silence-balanced bias cancellation + DC blocker
 //   4. Post-fold sheen/tone LPF (`Tone`) + parallel `Mix` + stock Zoom `Level`
+//
+// Credits & Thanks: Fabian Esqueda, Julian Parker & Vesa Valimaki (ADAA wavefolding); Don Buchla (Buchla 259 timbre wavefolder); Bryan Lockhart (Lockhart BJT wavefolder); Serge Tcherepnin (Serge Wave Multiplier).
 
 declare name "Wave Folder";
 declare zd2_filename "XXWVFLD";
@@ -26,7 +28,8 @@ declare zd2_id "070012e0";
 declare version "1.00";
 declare zd2_display "WAVEFLD";
 declare zd2_badge "WF";
-declare description "4x-oversampled ADAA West-Coast analog wavefolder (Buchla/Lockhart/Serge/Clip) with symmetry bias, pre-fold smoothing LPF, and post-fold tone.";
+declare description "4x-oversampled ADAA West-Coast analog wavefolder (Buchla/Lockhart/Serge/Clip) with symmetry bias, pre-fold smoothing LPF, and post-fold tone. Thanks to Fabian Esqueda, Julian Parker & Vesa Valimaki (ADAA wavefolding), Don Buchla (259 folder), Bryan Lockhart (BJT folder), and Serge Tcherepnin (Wave Multiplier).";
+declare credits "Fabian Esqueda, Julian Parker & Vesa Valimaki (ADAA wavefolding); Don Buchla (Buchla 259 timbre wavefolder); Bryan Lockhart (Lockhart BJT wavefolder); Serge Tcherepnin (Serge Wave Multiplier)";
 declare zd2_dspload "25";
 
 import("stdfaust.lib");

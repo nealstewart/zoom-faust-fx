@@ -627,7 +627,7 @@ class TestCompiledCKernels(unittest.TestCase):
         effect_names = [
             "tzflng",
             "svfflt",
-            "anlgdrv",
+            "gnaw",
             "vocalfe",
             "swedsaw",
             "deskdrv",
@@ -636,7 +636,6 @@ class TestCompiledCKernels(unittest.TestCase):
             "xadly",
             "xarvb",
             "xaspu",
-            "slewdrv",
             "scsprvb",
             "rackptch",
             "rf5cfx",

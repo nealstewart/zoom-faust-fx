@@ -1,12 +1,12 @@
 {
   "name": "XA Reverb",
   "filename": "XXXARVB",
-  "id": "070011b0",
+  "id": "090011b0",
   "version": "1.00",
   "display": "XA RVB",
   "badge": "XA",
-  "description": "22.05 kHz half-rate 16-bit hardware reverb with 5 space presets (Room, Studio, Hall, Space, Pipe) and momentary footswitch.",
-  "dspload": 22.69,
+  "description": "22.05 kHz half-rate 16-bit hardware reverb with 5 space presets (Room, Studio, Hall, Space, Pipe) and momentary footswitch. Thanks to Ken Kutaragi (PS1 SPU reverb) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).",
+  "dspload": 32,
   "kernel": "xarvb.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -54,7 +54,7 @@
       "name": "Mix",
       "max": 100,
       "default": 45,
-      "explanation": "Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet SPU tank)."
+      "explanation": "Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet)."
     },
     {
       "name": "Level",
@@ -76,5 +76,6 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "94ed5302deb68a71360e94216874d898a3870f3bae5540b707df1db80c9c52ac"
+  "credits": "Ken Kutaragi (PS1 CXD2922Q SPU hardware reverb engine); Martin Korth (nocash) & Neill Corlett (PS1 SPU reverb documentation)",
+  "source_sha256": "136155cd40bd1420f7b50f2e53f1a87a51b82bc9fa32bfba3473dc756c354387"
 }

@@ -1,0 +1,56 @@
+{
+  "name": "Disruptor",
+  "filename": "XXDISRPT",
+  "id": "07001370",
+  "version": "1.00",
+  "display": "DISRUPTOR",
+  "badge": "DR",
+  "description": "Envelope-driven unipolar AM contact disruptor with 110Hz sub anchor, bistable contact latch, squared RC recovery, and oxide-diode air-gap bleed. Thanks to Hverv (original Contact Disruptor effect design).",
+  "dspload": 9.44,
+  "kernel": "disruptor.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 88,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Shape",
+      "max": 100,
+      "default": 35,
+      "explanation": "Fault character from dense oxidized contact chatter (0) to sparse failing-jack cutouts (1)."
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 42,
+      "explanation": "Contact fault noise bandwidth (4 Hz slow cable wiggle to 2 kHz sputter)."
+    },
+    {
+      "name": "Sens",
+      "max": 100,
+      "default": 55,
+      "explanation": "Input envelope sensitivity driving contact disruption (1x to 24x)."
+    },
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 72,
+      "explanation": "Dropout attenuation depth (quadratic taper via squared RC curve)."
+    },
+    {
+      "name": "Recov",
+      "max": 100,
+      "default": 30,
+      "explanation": "Squared RC contact recovery time (2 ms micro-crackle to 150 ms sag)."
+    },
+    {
+      "name": "Bleed",
+      "max": 100,
+      "default": 50,
+      "explanation": "Oxide-diode HF air-gap bleed and inductive arc snap."
+    }
+  ],
+  "credits": "Hverv (original Contact Disruptor effect design)",
+  "source_sha256": "d7e0fc20fa2c37a889e3c1841208086c398a7ba60fe8e66a4d63731fce2e85d6"
+}

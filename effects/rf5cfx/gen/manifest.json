@@ -5,8 +5,8 @@
   "version": "1.00",
   "display": "RF5C FX",
   "badge": "RF",
-  "description": "Ricoh RF5C164 8-bit sign-magnitude PCM lo-fi processor with 4-32.55 kHz clock, random S&H clock jitter, and 4 output stages.",
-  "dspload": 13.45,
+  "description": "Ricoh RF5C164 8-bit sign-magnitude PCM lo-fi processor with 4-32.55 kHz clock, random S&H clock jitter, and 4 output stages. Thanks to Charles MacDonald & Genesis Plus GX / MAME contributors (RF5C164 PCM docs).",
+  "dspload": 14,
   "kernel": "rf5cfx.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -63,5 +63,6 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "ada82ca19384f545ac96247dd8bf6572325f43e1910beaeb34c72f35faaed98b"
+  "credits": "Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation)",
+  "source_sha256": "40ce150377aee074ce74f15e1e3511f63f9c8e41eaf0de0c7b3240a5482ec1a9"
 }

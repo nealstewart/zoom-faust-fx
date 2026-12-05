@@ -21,15 +21,18 @@
 //        switches strictly on phasor zero-crossings for click-free morphing.
 //   3. Vocoder-Style Wet Output:
 //      - Wet = `Wavetable(B) * Envelope(A)` -> `Tone` LPF -> soft clip ->
-//        equal-power Dry/Wet `Mix` -> stock `Level`.
+//        constant-dry Dry/Wet `Mix` -> stock `Level`.
+//
+// Credits & Thanks: Wolfgang Palm (PPG wavetable synthesis).
 
 declare name "WT Delay";
 declare zd2_filename "XXWTDLY";
-declare zd2_id "07001270";
+declare zd2_id "08001270";
 declare version "1.00";
 declare zd2_display "WT DELAY";
 declare zd2_badge "WT";
-declare description "Two-parallel-delay wavetable echo: amplitude feedback delay modulating a live-captured 64-frame ZOH wavetable sequencer.";
+declare description "Two-parallel-delay wavetable echo: amplitude feedback delay modulating a live-captured 64-frame ZOH wavetable sequencer. Thanks to Wolfgang Palm (PPG wavetable synthesis).";
+declare credits "Wolfgang Palm (PPG wavetable synthesis)";
 declare zd2_dspload "28";
 
 import("stdfaust.lib");
@@ -44,7 +47,7 @@ mode_sel   = hslider("Mode[5][values:SAW|STEP|TRI|RND][tooltip:History scan shap
 rate_knob  = hslider("Rate[6][tooltip:Raw material frame capture rate into Delay B (0 = slow ~370 ms snapshots, 100 = continuous 5.8 ms slices).]", 65, 0, 100, 1) * 0.01;
 tone_knob  = hslider("Tone[7][tooltip:Wet wavetable low-pass filter cutoff (warm dark pad to raw ZOH aliasing).]", 65, 0, 100, 1) * 0.01;
 ping_sel   = hslider("Ping[8][values:OFF|ON][tooltip:Stereo echo routing (OFF = synced stereo echoes, ON = true L->R->L ping-pong bouncing echoes).]", 0, 0, 1, 1);
-mix_knob   = hslider("Mix[9][tooltip:Dry/Wet delay mix (0 = dry, 50 = balanced blend, 100 = 100% wet stereo send).]", 50, 0, 100, 1) * 0.01;
+mix_knob   = hslider("Mix[9][tooltip:Dry/Wet delay mix (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 50, 0, 100, 1) * 0.01;
 level_knob = hslider("Level[10][curve:stock_vol][tooltip:Master stereo output level (80 is unity).]", 80, 0, 100, 1) : zm_ema(0.005);
 
 // ---- Constants (Power-of-Two Sizes for Mask-Only Indexing) ----
@@ -91,9 +94,9 @@ gate_thresh = 0.005;
 // Wet wavetable 1-pole LPF alpha (0.045 dark ~320 Hz .. 0.88 bright ~14 kHz)
 tone_alpha = 0.045 + tone_knob * tone_knob * 0.835;
 
-// Equal-power dry/wet blend (Mix = 100% -> pure stereo send)
-dry_gain = sqrt(max(0.0, 1.0 - mix_knob));
-wet_gain = sqrt(max(0.0, mix_knob));
+// Constant-dry Zoom / Strymon dry/wet blend (Mix = 100% -> pure stereo send)
+dry_gain = min(1.0, 2.0 * (1.0 - mix_knob)) : si.smoo;
+wet_gain = min(1.0, 2.0 * mix_knob) : si.smoo;
 
 // ---- 1. Delay B: Gated 64-Frame Circular FIFO Capture State Machine ----
 // Uses 2 state variables (`prev_pos` and `prev_head`):
@@ -231,6 +234,6 @@ process(xL, xR) = (xL * dry_gain + wetL * wet_gain) * level_knob,
         raw_r = wt_voice(widx, wsig, committed_head, avail_hist, phase_inc_r, mod_r);
 
         // ---- Vocoder-Style Wet Output: Wavetable(B) * Envelope(A) -> Tone ----
-        wetL = zm_soft_clip((raw_l * env_smooth_l * 1.35) : zm_ema(tone_alpha));
-        wetR = zm_soft_clip((raw_r * env_smooth_r * 1.35) : zm_ema(tone_alpha));
+        wetL = zm_soft_clip((raw_l * env_smooth_l * 1.10) : zm_ema(tone_alpha));
+        wetR = zm_soft_clip((raw_r * env_smooth_r * 1.10) : zm_ema(tone_alpha));
     };

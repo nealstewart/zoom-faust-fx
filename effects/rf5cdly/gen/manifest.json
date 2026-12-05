@@ -1,12 +1,12 @@
 {
   "name": "RF5C Delay",
   "filename": "XXRF5CDL",
-  "id": "07001230",
+  "id": "08001230",
   "version": "1.00",
   "display": "RF5C DLY",
   "badge": "RF",
-  "description": "Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4-32.55 kHz clock and random S&H clock jitter.",
-  "dspload": 17.16,
+  "description": "Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4-32.55 kHz clock and random S&H clock jitter. Thanks to Charles MacDonald & Genesis Plus GX / MAME contributors (RF5C164 PCM docs).",
+  "dspload": 20,
   "kernel": "rf5cdly.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -79,7 +79,7 @@
       "name": "Mix",
       "max": 100,
       "default": 42,
-      "explanation": "Dry/Wet delay mix (0..100)."
+      "explanation": "Dry/Wet delay mix (0 = dry, 50 = unity dry + wet, 100 = 100% wet)."
     },
     {
       "name": "Level",
@@ -101,5 +101,6 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "399d416f67e7ddf0e3f64613f75e4d3333b3017d6d1d61f80bac4d13b47c63e9"
+  "credits": "Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation)",
+  "source_sha256": "5ad882ecc149494576aafec9ff2fbc2cf079942f1b1505583382146f4faedab8"
 }

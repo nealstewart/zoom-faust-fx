@@ -16,15 +16,18 @@
 //   4. Progressive Repeat Degradation inside the Feedback Loop:
 //      `vIIR` 1-pole damping + `zm_sat16` 16-bit SPU RAM saturation + optional lo-fi
 //      ADPCM/bit-step `Grit` + `ma.tanh` self-oscillation ceiling.
-//   5. Equal-power Dry/Wet `Mix`, stock `Level`, and momentary `ON/OFF` footswitch.
+//   5. Constant-dry Dry/Wet `Mix`, stock `Level`, and momentary `ON/OFF` footswitch.
+//
+// Credits & Thanks: Ken Kutaragi (PS1 CXD2922Q SPU architecture); Martin Korth (nocash) & Neill Corlett (PS1 SPU documentation).
 
 declare name "XA Delay";
 declare zd2_filename "XXXADLY";
-declare zd2_id "070011f0";
+declare zd2_id "080011f0";
 declare version "1.00";
 declare zd2_display "XA DLY";
 declare zd2_badge "XA";
-declare description "22.05 kHz half-rate / BBD hybrid stereo echo with 4 modes (Echo, Ping-Pong, Tape, Dark) and beat-synced subdivisions.";
+declare description "22.05 kHz half-rate / BBD hybrid stereo echo with 4 modes (Echo, Ping-Pong, Tape, Dark) and beat-synced subdivisions. Thanks to Ken Kutaragi (PS1 SPU) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).";
+declare credits "Ken Kutaragi (PS1 CXD2922Q SPU architecture); Martin Korth (nocash) & Neill Corlett (PS1 SPU documentation)";
 declare zd2_dspload "30";
 declare zd2_footswitch "true";
 
@@ -39,7 +42,7 @@ tone_knob   = hslider("Tone[4][tooltip:SPU vIIR / BBD clock darkening on repeats
 mod_knob    = hslider("Mod[5][tooltip:BBD clock warble / chorus modulation depth on repeats (0..100%).]", 25, 0, 100, 1) * 0.01 : si.smoo;
 grit_knob   = hslider("Grit[6][tooltip:PS1 SPU 16-bit RAM saturation and progressive lo-fi repeat grit (0..100%).]", 35, 0, 100, 1) * 0.01 : si.smoo;
 attack_knob = hslider("Attack[7][tooltip:BBD-style transient softening on echo repeats (0 = crisp digital attack, 100 = soft compander clamp & smear).]", 0, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob    = hslider("Mix[8][tooltip:Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 45, 0, 100, 1) * 0.01 : si.smoo;
+mix_knob    = hslider("Mix[8][tooltip:Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 45, 0, 100, 1) * 0.01;
 level_knob  = hslider("Level[9][curve:stock_vol][tooltip:Master output level (80 is unity).]", 80, 0, 100, 1) : si.smoo;
 
 // ---- 1. Mode & Beat-Sync Tables (Hoisted to Block-Rate) ----
@@ -85,9 +88,9 @@ sat_drive = 1.0 + grit_knob * 1.45;
 sat_inv   = 1.0 / (1.0 + grit_knob * 0.85);
 // Grit bit-quantization scale (soft 7..11-bit step blend)
 q_blend   = grit_knob * grit_knob * 0.55;
-// Equal-power dry/wet mix
-dry_gain  = sqrt(max(0.0, 1.0 - mix_knob));
-wet_gain  = sqrt(max(0.0, mix_knob));
+// Constant-dry Zoom / Strymon dry/wet mix
+dry_gain  = min(1.0, 2.0 * (1.0 - mix_knob)) : si.smoo;
+wet_gain  = min(1.0, 2.0 * mix_knob) : si.smoo;
 
 // ---- 3. PS1 SPU / BBD Repeat Shaper (16-Bit RAM Sat + Optional Lo-Fi Crush) ----
 spu_grit(x) = sat + q_blend * (crushed - sat)

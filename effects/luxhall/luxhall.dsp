@@ -16,14 +16,17 @@
 //      first-order allpass-interpolated taps (`de.fdelay1a`, no linear-interp
 //      HF smearing), per-line T60-matched decay gains, a ~3.1 kHz high-shelf
 //      "air" damper, a DC-safe sub-bass high-pass, and lossless Infinite Freeze.
+//
+// Credits & Thanks: Manfred Schroeder (all-pass diffuser & comb reverberator); Michael Gerzon (unitary FDN reverb); Jean-Marc Jot (T60-matched FDN damping).
 
 declare name "Lux Hall";
 declare zd2_filename "XXLUXRVB";
-declare zd2_id "070012a0";
+declare zd2_id "090012a0";
 declare version "2.00";
 declare zd2_display "LUX HALL";
 declare zd2_badge "LX";
-declare description "Deluxe full-SDRAM 8x8 Hadamard FDN hall: T60-matched lines, allpass-interpolated tank, early reflections, M/S diffusion, air shelf, and DC-safe infinite freeze.";
+declare description "Deluxe full-SDRAM 8x8 Hadamard FDN hall: T60-matched lines, allpass-interpolated tank, early reflections, M/S diffusion, air shelf, and DC-safe infinite freeze. Thanks to Manfred Schroeder (all-pass diffusion), Michael Gerzon (FDN reverb), and Jean-Marc Jot (T60-matched FDN damping).";
+declare credits "Manfred Schroeder (all-pass diffuser & comb reverberator); Michael Gerzon (unitary FDN reverb); Jean-Marc Jot (T60-matched FDN damping)";
 declare zd2_dspload "53";
 declare zd2_footswitch "true";
 declare zd2_sdram_limit "705600";
@@ -32,10 +35,12 @@ import("stdfaust.lib");
 import("zoom.lib");
 
 // ---- 8 Knobs (Pages of 4 + 4 on MS-70CDR+) + Trailing Footswitch Toggle ----
-decay_knob = hslider("Decay[1][tooltip:FDN reverb tail decay time (0..100).]", 72, 0, 100, 1) * 0.01 : si.smoo;
-pred_ms    = hslider("PreD[2][unit:ms][tooltip:Stereo pre-delay before the diffusion network (0..370 ms).]", 24, 0, 370, 1) : si.smoo;
-damp_knob  = hslider("Damp[3][tooltip:High-frequency air absorption inside the FDN tank (0 = bright, 100 = dark velvet).]", 38, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob   = hslider("Mix[4][tooltip:Equal-power Dry/Wet blend (0 = dry, 50 = balanced, 100 = 100% wet).]", 48, 0, 100, 1) * 0.01 : si.smoo;
+// Decay and Damp are block-rate coefficients (no delay-line or dry/wet jumps), so
+// dropping si.smoo on those two frees 2 instance[2] state words for wet-bus damping.
+decay_knob = hslider("Decay[1][tooltip:FDN reverb tail decay time (0..100).]", 72, 0, 100, 1) * 0.01;
+pred_ms    = hslider("PreD[2][unit:ms][tooltip:Stereo pre-delay before the diffusion network (0..310 ms).]", 24, 0, 310, 1) : si.smoo;
+damp_knob  = hslider("Damp[3][tooltip:High-frequency air absorption across the wet bus and FDN tank (0 = bright, 100 = dark velvet).]", 38, 0, 100, 1) * 0.01;
+mix_knob   = hslider("Mix[4][tooltip:Dry/Wet blend (0 = dry, 50 = unity dry + wet, 100 = 100% wet).]", 48, 0, 100, 1) * 0.01 : si.smoo;
 
 size_knob  = hslider("Size[5][tooltip:Scales all 8 FDN delay lines from tight chamber to vast cathedral (0..100).]", 75, 0, 100, 1) * 0.01 : si.smoo;
 mod_knob   = hslider("Mod[6][tooltip:Quadrature LFO tank modulation depth for lush, ring-free cloud shimmer (0..100).]", 45, 0, 100, 1) * 0.01 : si.smoo;
@@ -48,16 +53,18 @@ level_knob = hslider("Level[8][curve:stock_vol][tooltip:Master output level (80 
 frz        = max(aa.clip(0.0, 1.0, freeze_sw), float(freeze_sw > 0.995));
 in_gate    = 1.0 - frz;
 
+size_scale = 0.38 + 0.62 * aa.clip(0.0, 1.0, size_knob);
 d_inv      = 1.0 - decay_knob;
 fb_normal  = min(0.992, 0.48 + 0.512 * (1.0 - d_inv * d_inv));
 // fb_gain = fb_normal + frz * (1 - fb_normal), expressed as u = 1 - fb_gain so that
 // u is exactly 0.0 in HOLD (no float round-off leak in the frozen cloud).
 fb_u       = (1.0 - fb_normal) * (1.0 - frz);
 
-// Per-line T60 matching: g_i = fb_gain^(L_i / L_avg), via a 2nd-order Taylor
-// expansion around fb_gain = 1 (no audio-rate pow() on the C6745). Exact 1.0 in HOLD.
-// Monotone and < 1 for all k in [0.49, 1.63] and u in (0, 0.52].
-fast_pow(k) = 1.0 - k * fb_u + 0.5 * k * (k - 1.0) * fb_u * fb_u;
+// Per-line, Size-compensated T60 matching: g_i = fb_gain^(size_scale * L_i / L_avg)
+// ≈ 1 - (L_i / L_avg) * (fb_u * size_scale) (1st-order Taylor around fb_gain = 1;
+// exact 1.0 in HOLD, within 0.001 at default Decay=72, and strictly in [0.155, 1.0]).
+u_sized     = fb_u * size_scale;
+fast_pow(k) = 1.0 - k * u_sized;
 L_avg      = 5025.0;
 g0 = fast_pow(2473.0 / L_avg);
 g1 = fast_pow(3019.0 / L_avg);
@@ -69,22 +76,30 @@ g6 = fast_pow(7109.0 / L_avg);
 g7 = fast_pow(8161.0 / L_avg);
 h_scale    = 0.35355339; // 1 / sqrt(8) for unitary H_8
 
+// Decay-coupled input diffusion (HD Hall trick): crisp -0.46 at short Decay,
+// lush -0.68 bloom at long Decay.
+apf_g      = 0.0 - (0.46 + 0.22 * decay_knob);
+
 // High-shelf air damping: 1-pole split at ~3.1 kHz (a = 0.35 @ 44.1 kHz),
-// HF shelf gain 1.0 (bright) .. 0.25 (warm velvet); exact 1.0 (flat) in HOLD.
+// HF shelf gain 1.0 (bright) .. 0.25 (warm velvet) in tank, 1.0 .. 0.45 on wet bus
+// (warms ER + initial wet attack coherently with the tail); exact 1.0 in HOLD.
 shelf_a    = 0.35;
 hf_g       = 1.0 - 0.75 * damp_knob * (1.0 - frz);
-// Sub-bass high-pass: ~75 Hz in normal mode, floored at ~5.6 Hz in HOLD so the
-// frozen cloud keeps its weight but cannot slowly accumulate DC through zm_soft_clip.
-hp_a       = max(0.0008, 0.0105 * (1.0 - frz));
+wet_hf_g   = 1.0 - 0.55 * damp_knob * (1.0 - frz);
+// Decay-coupled sub-bass HPF: ~55 Hz at short Decay -> ~113 Hz at max Decay to keep
+// massive tails mud-free, floored at ~5.6 Hz in HOLD to block DC without losing weight.
+hp_base    = 0.0078 + 0.0082 * decay_knob * decay_knob;
+hp_a       = max(0.0008, hp_base * (1.0 - frz));
 
-size_scale = 0.38 + 0.62 * size_knob;
 mod_depth  = mod_knob * 14.0;
-pre_samp   = min(16350.0, zm_ms2samp(pred_ms));
+pre_samp   = min(13700.0, zm_ms2samp(pred_ms));
 
 er_g       = 0.30; // early-reflection level on the wet bus
 
-dry_g      = sqrt(max(0.0, 1.0 - mix_knob));
-wet_g      = sqrt(max(0.0, mix_knob));
+// Constant-dry Zoom / Strymon Dry/Wet mix (single smoother on mix_knob to stay <= 188 B state)
+mix_c      = aa.clip(0.0, 1.0, mix_knob);
+dry_g      = min(1.0, 2.0 * (1.0 - mix_c));
+wet_g      = min(1.0, 2.0 * mix_c);
 
 // ---- 2. Four Decorrelated LFOs (Wavetable-Free Q31) ----
 lfo0 = zm_osc(0.23) * mod_depth;
@@ -102,9 +117,9 @@ dmodR = 0.0 - lfo3 * 0.21428571;
 lux_fdelay1a(n, d, x) = ap ~ _
     with {
         o   = 0.49999;            // offset keeps the fractional part in [0.5, 1.5)
-        dmo = d - o;              // assumed nonnegative
+        dmo = d - o;              // always >= 925 > 0, so int(dmo) == floor(dmo)
         id  = int(dmo);
-        fd  = o + ma.frac(dmo);
+        fd  = o + (dmo - float(id));
         // Allpass coefficient eta = (1 - fd) / (1 + fd), division-free: with
         // s = (fd - 1) / 2 in [-0.25, 0.25), eta = -s / (1 + s) = -s + s^2 - s^3 + s^4 - ...
         // Quartic, factored as (s^2 - s)(1 + s^2) (only 3 ops deep, so it pipelines),
@@ -188,26 +203,30 @@ process(xL, xR) = (xL, xR, fdn_tank(difL, difR), erL, erR) : mix_out
         gL = xL * in_gate;
         gR = xR * in_gate;
 
-        // Stereo Pre-Delay (2 x 16,384 floats in SDRAM, up to 370 ms)
+        // Stereo Pre-Delay (2 x 16,384 floats in SDRAM, up to 310 ms)
         preL = de.delay(16384, pre_samp, gL);
         preR = de.delay(16384, pre_samp, gR);
 
-        // Zero-RAM Early Reflections: extra read taps on the SAME pre-delay rings
-        // (same input signal + buffer size, so Faust merges them into one ring each)
-        tap(off, x) = de.delay(16384, min(16383.0, pre_samp + off), x);
-        erL = 0.42 * tap(211, gL) - 0.31 * tap(593, gR) + 0.22 * tap(1013, gL) - 0.15 * tap(1747, gR);
-        erR = 0.42 * tap(239, gR) - 0.31 * tap(547, gL) + 0.22 * tap(1069, gR) - 0.15 * tap(1699, gL);
+        // Zero-RAM Size-Scaled Early Reflections: 5 cross-panned prime taps per channel
+        // out to ~60 ms on the SAME pre-delay rings (pre_samp <= 13700 & size_scale <= 1 -> < 16384)
+        tap(off, x) = de.delay(16384, pre_samp + off * size_scale, x);
+        erL = 0.40 * tap(211, gL) - 0.30 * tap(593, gR) + 0.22 * tap(1013, gL) - 0.15 * tap(1747, gR) + 0.10 * tap(2657, gL);
+        erR = 0.40 * tap(239, gR) - 0.30 * tap(547, gL) + 0.22 * tap(1069, gR) - 0.15 * tap(1699, gL) + 0.10 * tap(2591, gR);
 
         // 8-Stage Stereo Input All-Pass Diffuser (4 per channel in SDRAM), split by a
-        // 45-degree mid/side rotation; the last stage of each side is LFO-modulated.
-        apf(d, x)     = fi.allpass_comb(1024, d, -0.60, x);
-        apfm(d, m, x) = fi.allpass_fcomb(1022, d + m, -0.60, x); // 1022 keeps the ring at 1024 floats
+        // 45-degree mid/side rotation; decay-coupled gain & LFO-modulated final stages.
+        apf(d, x)     = fi.allpass_comb(1024, d, apf_g, x);
+        apfm(d, m, x) = fi.allpass_fcomb(1022, d + m, apf_g, x); // 1022 keeps the ring at 1024 floats
         hL = preL : apf(191) : apf(337);
         hR = preR : apf(223) : apf(389);
         difL = (hL + hR) * 0.70710678 : apf(571) : apfm(827, dmodL);
         difR = (hL - hR) * 0.70710678 : apf(631) : apfm(919, dmodR);
 
+        // Wet-bus 1-pole high-shelf (2 state words freed from Decay/Damp smoothing)
+        wet_shelf(x) = lp + wet_hf_g * (x - lp)
+            with { lp = zm_ema(shelf_a, x); };
+
         mix_out(dL, dR, wL, wR, eL, eR) =
-            zm_soft_clip(dL * dry_g + (wL + eL * er_g) * wet_g * 1.12) * level_knob,
-            zm_soft_clip(dR * dry_g + (wR + eR * er_g) * wet_g * 1.12) * level_knob;
+            (dL * dry_g + zm_soft_clip(wet_shelf(wL + eL * er_g) * 1.55) * wet_g) * level_knob,
+            (dR * dry_g + zm_soft_clip(wet_shelf(wR + eR * er_g) * 1.55) * wet_g) * level_knob;
     };

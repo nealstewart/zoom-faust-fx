@@ -11,6 +11,8 @@
 //   4. 4x Oversampled (176.4 kHz) Asymmetrical Gated Velcro Fuzz Clipper
 //      (`ef.velcro_clip`) with coupling-capacitor blocking distortion
 //      (`coupled_velcro ~ _`) and dynamic ~5.5 kHz fizz tamer.
+//
+// Credits & Thanks: Roger Mayer (Octavia full-wave rectifier octave-fuzz circuit).
 
 declare name "Oct Ring";
 declare zd2_filename "XXOCTRG";
@@ -18,7 +20,8 @@ declare zd2_id "07001150";
 declare version "1.00";
 declare zd2_display "OCT RING";
 declare zd2_badge "SH";
-declare description "Clean-room FAUST Hellektro Octave/Ring-Mod Fuzz: full-wave rectifier octave gnarl, internal carrier ring modulator, and 4x oversampled gated velcro fuzz.";
+declare description "Clean-room FAUST Hellektro Octave/Ring-Mod Fuzz: full-wave rectifier octave gnarl, internal carrier ring modulator, and 4x oversampled gated velcro fuzz. Thanks to Roger Mayer (Octavia octave-fuzz rectifier).";
+declare credits "Roger Mayer (Octavia full-wave rectifier octave-fuzz circuit)";
 declare zd2_dspload "26";
 
 import("stdfaust.lib");
@@ -45,28 +48,35 @@ makeup    = (0.40 + 0.42 * (1.0 - fuzz_knob) * (1.0 - fuzz_knob)) * level_knob;
 temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
 junction_temp(pwr) = (temp_step(pwr) ~ _);
 
-// ---- 3. Full-Wave Rectifier Octave Stage (`|x| - DC`) ----
-fullwave_oct(x) = x + oct_knob * (fi.highpass(1, 30.0, abs(x)) * 1.8 - x);
+// ---- 3. 4x Oversampled Full-Wave Rectifier + Velcro Fuzz + 4-Pole Butterworth Decimation ----
+// Smooth full-wave rectifier inside 4x loop avoids 1x |x| corner aliasing;
+// subtract slow DC average `dc` before drive so rectifier DC doesn't pin the fuzz rails.
+oct_shape(x, dc) = x + oct_knob * ((sqrt(x * x + 0.0004) - 0.02 - dc) * 1.8 - x);
 
-// ---- 4. 4x Oversampled Coupling-Cap + Velcro Fuzz Clipper (`~` state) ----
 velcro_clip(x, asym, pos_lim, neg_lim) =
-    aa.clip(neg_lim, pos_lim, (x + asym * x * abs(x) + 0.05) * 1.45);
+    ba.if(xc >= 0.0, pos_lim * s, (0.0 - neg_lim) * s)
+    with {
+        xw = (x + asym * x * abs(x) + 0.05) * 0.97;
+        xc = aa.clip(-1.0, 1.0, xw);
+        s  = xc * (1.5 - 0.5 * xc * xc);
+    };
 
-velcro_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) = next_cap, wet4
+velcro_cap_step(p_in, t_in, dc, rm, gn, asym_k, pos_lim, neg_lim, cap) =
+    next_cap, c0, c1, c2, c3
     with {
         stp      = 0.25 * (t_in - p_in);
         b        = n_bias - cap;
-        c0       = velcro_clip(p_in + stp + b,       asym_k, pos_lim, neg_lim);
-        c1       = velcro_clip(p_in + 2.0 * stp + b, asym_k, pos_lim, neg_lim);
-        c2       = velcro_clip(t_in - stp + b,       asym_k, pos_lim, neg_lim);
-        u3       = t_in + b;
-        c3       = velcro_clip(u3,                   asym_k, pos_lim, neg_lim);
-        wet4     = 0.125 * (c0 + 3.0 * (c1 + c2) + c3);
+        c0       = velcro_clip(oct_shape(p_in + stp, dc) * rm * gn + b,       asym_k, pos_lim, neg_lim);
+        c1       = velcro_clip(oct_shape(p_in + 2.0 * stp, dc) * rm * gn + b, asym_k, pos_lim, neg_lim);
+        c2       = velcro_clip(oct_shape(t_in - stp, dc) * rm * gn + b,       asym_k, pos_lim, neg_lim);
+        u3       = oct_shape(t_in, dc) * rm * gn + b;
+        c3       = velcro_clip(u3,                                            asym_k, pos_lim, neg_lim);
         i_cap    = aa.clip(-1.5, 1.5, u3 - c3);
         next_cap = aa.clip(-0.42, 0.42, 0.9986 * cap + 0.0042 * i_cap);
     };
-coupled_velcro(x_mod, asym_k, pos_lim, neg_lim) =
-    (velcro_cap_step(x_mod', x_mod, asym_k, pos_lim, neg_lim) ~ _) : !, _;
+coupled_velcro(x_hp, dc, rm, gn, asym_k, pos_lim, neg_lim) =
+    (velcro_cap_step(x_hp', x_hp, dc, rm, gn, asym_k, pos_lim, neg_lim) ~ _)
+    : !, zm_decim4_butter;
 
 // ---- 5. Dynamic Diode-Conductance ~5.5 kHz Fizz Tamer (`~` state) ----
 fizz_step(x_dc, fk, prev_y) = prev_y + fk * (x_dc - prev_y);
@@ -76,23 +86,23 @@ dyn_fizz_lpf(x_dc, fk) = (fizz_step(x_dc, fk) ~ _);
 octring_channel(x_hp) =
     dyn_fizz_lpf(
         fi.dcblocker(
-            coupled_velcro(x_oct * ring_mod * gain_t, asym_t, pos_lim_t, neg_lim_t) * g_open
+            coupled_velcro(x_hp, rect_dc, ring_mod, gain_t, asym_t, pos_lim_t, neg_lim_t) * g_open
         ),
         fizz_k_t
     ) * makeup
     with {
+        rect_dc   = ((sqrt(x_hp * x_hp + 0.0004) - 0.02) * 0.005) : (+ ~ *(0.995));
         gate_env  = an.amp_follower_ud(0.04, 0.0007, x_hp);
         inst_pwr  = min(1.0, 0.338 * abs(x_hp) * base_gain);
         temp      = junction_temp(inst_pwr);
         g_thresh  = 0.002 + 0.0014 * temp;
         g_open    = aa.clip(0.0, 1.0, (gate_env - g_thresh) * 100.0);
-        x_oct     = fullwave_oct(x_hp);
         ring_mod  = dry_ring + ring_knob * zm_osc(freq_hz);
-        gain_t    = base_gain * (1.0 - 0.173 * temp + 0.171 * drift + 0.019 * white);
+        gain_t    = base_gain * (1.0 - 0.173 * temp + 0.171 * drift);
         asym_t    = (0.74 * temp + 0.18 * drift) * fuzz_knob;
         pos_lim_t = max(0.25, 0.90 * (1.0 - 0.58 * temp + 0.07 * drift));
         neg_lim_t = min(-0.25, -0.96 * (1.0 - 0.203 * temp - 0.07 * drift));
-        fizz_k_t  = 0.44 * (1.0 - 0.14 * inst_pwr);
+        fizz_k_t  = 0.44 * (1.0 - 0.14 * temp);
     };
 
 process(x) = x + mix_knob * (octring_channel(fi.highpass(1, 120.0, x)) - x);
