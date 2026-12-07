@@ -1,0 +1,69 @@
+{
+  "name": "Rot Saw",
+  "filename": "XXROTSAW",
+  "id": "070013a0",
+  "version": "1.00",
+  "display": "ROT SAW",
+  "badge": "RS",
+  "description": "Dying-9V Boss HM-2 chainsaw distortion coupled with Contact Disruptor: 110 Hz sub anchor, 9V-starved clipping rails, in-loop arc exciting the dual-band gyrators, and sag-darkened fizz tamer. Thanks to Hverv and Yoshinori Ikegami.",
+  "dspload": 50.5,
+  "kernel": "rotsaw.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 184,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Dist",
+      "max": 100,
+      "default": 68,
+      "explanation": "Cascaded HM-2 chainsaw clipping gain (0..100)."
+    },
+    {
+      "name": "Col L",
+      "max": 100,
+      "default": 80,
+      "explanation": "HM-2 ~90 Hz active gyrator low punch."
+    },
+    {
+      "name": "Col H",
+      "max": 100,
+      "default": 78,
+      "explanation": "HM-2 ~1.15 kHz + ~3.0 kHz active gyrator chainsaw snarl."
+    },
+    {
+      "name": "Fault",
+      "max": 100,
+      "default": 40,
+      "explanation": "Fault character from dense oxidized chatter (0) to sparse failing-jack cutouts (1)."
+    },
+    {
+      "name": "Sag",
+      "max": 100,
+      "default": 72,
+      "explanation": "Starved-9V rail collapse and contact dropout depth."
+    },
+    {
+      "name": "Recov",
+      "max": 100,
+      "default": 35,
+      "explanation": "Squared RC 9V rail recovery time (2 ms micro-crackle to 150 ms sag)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 85,
+      "explanation": "Parallel dry/wet blend (100 = full starved chainsaw, 70-85 preserves punch)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "credits": "Hverv (Contact Disruptor), Yoshinori Ikegami (Boss HM-2 circuit)",
+  "source_sha256": "f1132935971569e22408f38a7076ee097fc188ab25b3fcbb3674495ef1e0d822"
+}

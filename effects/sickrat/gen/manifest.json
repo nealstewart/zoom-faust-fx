@@ -1,0 +1,69 @@
+{
+  "name": "Sick Rat",
+  "filename": "XXSICKRT",
+  "id": "070013b0",
+  "version": "1.00",
+  "display": "SICK RAT",
+  "badge": "SR",
+  "description": "Failing ProCo RAT LM308 distortion coupled with Contact Disruptor: sag-driven LM308 slew collapse, intermittent 1N914 diode lift, oxide-diode arc into the backwards RAT filter, and Ruetz sub-anchor. Thanks to Hverv, Scott Burnham & Steve Kiraly.",
+  "dspload": 38.68,
+  "kernel": "sickrat.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 152,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Dist",
+      "max": 100,
+      "default": 72,
+      "explanation": "LM308 gain + 1N914 silicon diode drive."
+    },
+    {
+      "name": "Fltr",
+      "max": 100,
+      "default": 25,
+      "explanation": "Classic RAT backwards Filter tone control (0 = bright, 100 = dark)."
+    },
+    {
+      "name": "Tight",
+      "max": 100,
+      "default": 35,
+      "explanation": "Sub-anchor / Ruetz bass cut (0 = massive sub, 100 = tight RAT bark)."
+    },
+    {
+      "name": "Fault",
+      "max": 100,
+      "default": 40,
+      "explanation": "Fault character from dense oxidized chatter (0) to sparse failing-jack cutouts (1)."
+    },
+    {
+      "name": "Sag",
+      "max": 100,
+      "default": 72,
+      "explanation": "LM308 slew-rate collapse and intermittent 1N914 diode-lift depth."
+    },
+    {
+      "name": "Recov",
+      "max": 100,
+      "default": 35,
+      "explanation": "Squared RC recovery time (2 ms micro-crackle to 150 ms molten sludge)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 85,
+      "explanation": "Parallel dry/wet blend (100 = full starved RAT, 70-85 preserves punch)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "credits": "Hverv (Contact Disruptor), Scott Burnham & Steve Kiraly (ProCo RAT circuit)",
+  "source_sha256": "15ad1d0f93f3ef4a4bca155d8e44b4b3997c993d2eb0ba1b2dd0c8f766359921"
+}

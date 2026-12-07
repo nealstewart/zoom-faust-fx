@@ -1,0 +1,81 @@
+{
+  "name": "Bad Desk",
+  "filename": "XXBADDSK",
+  "id": "07001390",
+  "version": "1.00",
+  "display": "BAD DESK",
+  "badge": "BD",
+  "description": "Failing vintage analog console channel strip coupled with Contact Disruptor: Tascam-style 3-band Low/Mid/High EQ (+/-12 dB), kick-driven sub-to-highs rail collapse, starved-rail clipping, and in-loop oxide-diode bleed. Thanks to Hverv and Greg Mackie.",
+  "dspload": 25.96,
+  "kernel": "baddesk.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 160,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 62,
+      "explanation": "Overdriven analog console preamp trim and sub transformer saturation."
+    },
+    {
+      "name": "Low",
+      "max": 100,
+      "default": 50,
+      "explanation": "100 Hz Tascam Baxandall Low shelf pre-bus (50 = flat, +/-12 dB)."
+    },
+    {
+      "name": "Mid",
+      "max": 100,
+      "default": 55,
+      "explanation": "1.5 kHz Tascam Mid bell pre-bus (50 = flat, +/-12 dB)."
+    },
+    {
+      "name": "High",
+      "max": 100,
+      "default": 45,
+      "explanation": "10 kHz Tascam Baxandall High shelf pre-bus (50 = flat, +/-12 dB)."
+    },
+    {
+      "name": "Rate",
+      "max": 100,
+      "default": 42,
+      "explanation": "Contact fault noise bandwidth (4 Hz slow cable wiggle to 2 kHz sputter)."
+    },
+    {
+      "name": "Fault",
+      "max": 100,
+      "default": 40,
+      "explanation": "Fault character from dense oxidized fader chatter (0) to sparse failing-jack cutouts (1)."
+    },
+    {
+      "name": "Sag",
+      "max": 100,
+      "default": 72,
+      "explanation": "Coupled +/-15V rail-starvation and contact dropout depth."
+    },
+    {
+      "name": "Recov",
+      "max": 100,
+      "default": 35,
+      "explanation": "Squared RC power-rail recovery time (2 ms micro-crackle to 150 ms sag)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Parallel dry/wet blend (100 = full broken console strip)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output trim (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "credits": "Hverv (Contact Disruptor), Greg Mackie (1202/CR-1604 console preamp)",
+  "source_sha256": "450ec8a799fba76b3ff074b298e6475d2473ed851b315c0c74c6df6275f9457a"
+}
