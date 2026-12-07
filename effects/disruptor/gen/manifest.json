@@ -5,8 +5,8 @@
   "version": "1.00",
   "display": "DISRUPTOR",
   "badge": "DR",
-  "description": "Envelope-driven unipolar AM contact disruptor with 110Hz sub anchor, bistable contact latch, squared RC recovery, and oxide-diode air-gap bleed. Thanks to Hverv (original Contact Disruptor effect design).",
-  "dspload": 9.44,
+  "description": "Envelope-driven unipolar AM contact disruptor with 110Hz sub anchor, bistable contact latch, squared RC recovery, and oxide-diode air-gap bleed.",
+  "dspload": 9,
   "kernel": "disruptor.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -51,6 +51,5 @@
       "explanation": "Oxide-diode HF air-gap bleed and inductive arc snap."
     }
   ],
-  "credits": "Hverv (original Contact Disruptor effect design)",
-  "source_sha256": "d7e0fc20fa2c37a889e3c1841208086c398a7ba60fe8e66a4d63731fce2e85d6"
+  "source_sha256": "ee9311c67b7daf00499f72ecebc2599c38062e08fce9e26a39aeb5c9c69b8f16"
 }

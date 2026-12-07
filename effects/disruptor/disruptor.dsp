@@ -1,10 +1,8 @@
 // effects/disruptor/disruptor.dsp
 //
-// Contact Disruptor — by Hverv
+// Contact Disruptor
 // Envelope-driven unipolar AM contact disruptor with 110Hz sub anchor,
 // bistable contact latch, squared RC recovery, and oxide-diode air-gap bleed.
-//
-// Credits & Thanks: Hverv (original Contact Disruptor effect design).
 
 declare name "Contact Disruptor";
 declare zd2_name "Disruptor";
@@ -13,9 +11,8 @@ declare zd2_id "07001370";
 declare version "1.00";
 declare zd2_display "DISRUPTOR";
 declare zd2_badge "DR";
-declare description "Envelope-driven unipolar AM contact disruptor with 110Hz sub anchor, bistable contact latch, squared RC recovery, and oxide-diode air-gap bleed. Thanks to Hverv (original Contact Disruptor effect design).";
-declare credits "Hverv (original Contact Disruptor effect design)";
-declare zd2_dspload "10";
+declare description "Envelope-driven unipolar AM contact disruptor with 110Hz sub anchor, bistable contact latch, squared RC recovery, and oxide-diode air-gap bleed.";
+declare zd2_dspload "9.44";
 
 import("stdfaust.lib");
 
