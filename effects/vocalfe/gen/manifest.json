@@ -5,13 +5,13 @@
   "version": "1.00",
   "display": "VOCAL FE",
   "badge": "VF",
-  "description": "All-in-One Vocal Front-End (male-vocal calibrated): 2-pole Butterworth HPF, sidechain-filtered smart gate with hold and floor clamp, 5.2 kHz LR2 relative de-esser, and Pade tanh peak catcher.",
-  "dspload": 24,
+  "description": "True-stereo All-in-One Vocal Front-End (male-vocal calibrated): dual 2-pole Butterworth HPF, stereo-linked smart gate with hold and floor clamp, 5.2 kHz LR2 relative de-esser, and Pade tanh peak catcher.",
+  "dspload": 36.68,
   "kernel": "vocalfe.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 96,
+  "state_bytes": 128,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -52,5 +52,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "c4b8435c1cd907d94e97b11fc55d6a0be8585f2cf77aeb72e1e2531c3ee6e007"
+  "source_sha256": "29183734b0df49eb477ec9e96b29884bbf67d4da28481289664ca5777a0ece31"
 }

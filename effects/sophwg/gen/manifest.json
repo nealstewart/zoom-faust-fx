@@ -6,7 +6,7 @@
   "display": "SOPH WG",
   "badge": "SW",
   "description": "SOPHIE-style 4-point morphing Karplus-Strong + comb + triggered pitch-envelope vocal synthesizer (Rubber, Bubble, Squeaky Plastic, Inharmonic Metal). Thanks to SOPHIE (hyper-tactile sound design) and Kevin Karplus & Alex Strong (Karplus-Strong synthesis).",
-  "dspload": 32,
+  "dspload": 26.6,
   "kernel": "sophwg.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -59,5 +59,5 @@
     }
   ],
   "credits": "SOPHIE (hyper-tactile rubber/bubble/plastic/metal sound design); Kevin Karplus & Alex Strong (Karplus-Strong plucked-string synthesis)",
-  "source_sha256": "7f2229cd9d1e335991f7101578740096bd0f032ef3c11f4f4e8fd3a71a3227af"
+  "source_sha256": "07234cd419b5e6868360ead25c737f982285ecc9b5cdfc68dd4d0497bb2331c1"
 }

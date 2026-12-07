@@ -1,6 +1,6 @@
 # `zoom-faust-fx` Effects Catalog
 
-All `37` custom Faust DSP effects for the Zoom MS Plus series (`MS-70CDR+` / compatible MS Plus pedals), with attributions thanking the original circuit designers, DSP researchers, hardware architects, documentation authors, and artists behind each effect.
+All `38` custom Faust DSP effects for the Zoom MS Plus series (`MS-70CDR+` / compatible MS Plus pedals), with attributions thanking the original circuit designers, DSP researchers, hardware architects, documentation authors, and artists behind each effect.
 
 ---
 
@@ -31,6 +31,7 @@ Effects dedicated purely to simulating vintage digital audio hardware artifacts‚
 | **[gnaw](effects/gnaw/gnaw.dsp)** | `GNAW` (`GN`) | `XXGNAW` (`07001120`) | `Dist`, `Fltr`, `Tight`, `Mix`, `Level` | 4x oversampled ProCo RAT-style LM308 op-amp slew-rate limiter, silicon diode clipper, thermal sag, and backwards tone filter. | Scott Burnham & Steve Kiraly (ProCo RAT LM308/diode circuit) |
 | **[luxtape](effects/luxtape/luxtape.dsp)** | `LUX TAPE` (`LT`) | `XXLUXTAP` (`070012d0`) | `Format`, `Drive`, `Bias`, `Tone`, `Bump`, `Flutter`, `Hiss`, `Mix`, `Level` | 6-format 4x-oversampled stereo tape saturation (`30IPS`, `REEL`, `7.5IPS`, `CRO2`, `FERRIC`, `VHS`) with CHOW Jiles-Atherton hysteresis, FET bloom, capstan drag, Brownian drift, FM-to-AM dropouts, modulation noise, and Strymon Deco-inspired parallel mix bloom. | Jatin Chowdhury (CHOW Tape Jiles-Atherton hysteresis model) |
 | **[octring](effects/octring/octring.dsp)** | `OCT RING` (`SH`) | `XXOCTRG` (`07001150`) | `Fuzz`, `Oct`, `Ring`, `Freq`, `Mix`, `Level` | Hellektro octave/ring-mod fuzz: full-wave rectifier octave gnarl, internal carrier ring modulator, and 4x oversampled gated velcro fuzz. | Roger Mayer (Octavia full-wave rectifier octave-fuzz circuit) |
+| **[peaklim](effects/peaklim/peaklim.dsp)** | `PEAK LIM` (`PL`) | `XXPEAKLM` (`01001380`) | `Gain`, `Ceil`, `Rel`, `Soft` | Transparent stereo lookahead brickwall output limiter (`1.45 ms` lookahead, ISP detector, `2 ms` peak hold, dual-stage `AUTO` release, optional soft knee, and hard DAC safety ceiling). |  |
 | **[swedsaw](effects/swedsaw/swedsaw.dsp)** | `SWED SAW` (`SW`) | `XXSWDSAW` (`07001140`) | `Dist`, `Col L`, `Col H`, `Mix`, `Level` | High-gain Swedish chainsaw distortion with dual-band resonant mid/high gyrator EQ. | Yoshinori Ikegami (Boss HM-2 Heavy Metal gyrator-EQ distortion circuit) |
 | **[wavefold](effects/wavefold/wavefold.dsp)** | `WAVEFLD` (`WF`) | `XXWVFLD` (`070012e0`) | `Mode`, `Fold`, `Sym`, `PreLP`, `Tone`, `Mix`, `Level` | 4x-oversampled ADAA West-Coast analog wavefolder (Buchla/Lockhart/Serge/Clip) with symmetry bias, pre-fold smoothing LPF, and post-fold tone. | Fabian Esqueda, Julian Parker & Vesa Valimaki (ADAA wavefolding); Don Buchla (Buchla 259 timbre wavefolder); Bryan Lockhart (Lockhart BJT wavefolder); Serge Tcherepnin (Serge Wave Multiplier) |
 
@@ -41,7 +42,7 @@ Effects dedicated purely to simulating vintage digital audio hardware artifacts‚
 | Effect | Display (`Badge`) | ZD2 File (`ID`) | Knobs | Description | Credits / Thanks |
 |---|---|---|---|---|---|
 | **[svfflt](effects/svfflt/svfflt.dsp)** | `SVF FLT` (`SF`) | `XXSVFFLT` (`02001160`) | `Model`, `Mode`, `Drive`, `Freq`, `Res`, `Level` | 2x-oversampled 6-type ZDF analog filter (`CLEAN` SVF, Korg35 MS-20, Moog 24 dB Ladder, TB-303 Diode Ladder, Wasp CMOS, Sherman) with LP/BP/HP modes. | Vadim Zavalishin (TPT/ZDF filter theory); Will Pirkle (Korg35 & diode-ladder ZDF models); Andy Simper (Cytomic SVF); Lorenzo Della Cioppa (ZDF ladder feedback correction); Bob Moog (24 dB transistor ladder); Fumio Mieda (Korg35 MS-20); Tadao Kikumoto (TB-303 diode ladder); Chris Huggett (EDP Wasp CMOS filter); Herman Gillis (Sherman Filterbank) |
-| **[vocalfe](effects/vocalfe/vocalfe.dsp)** | `VOCAL FE` (`VF`) | `XXVOCLFE` (`01001180`) | `HPF`, `Gate`, `Floor`, `DeEss`, `Drive`, `Level` | All-in-one vocal front-end: 2-pole Butterworth HPF, sidechain-filtered smart gate with hold and floor clamp, zero-latency relative split-band de-esser, and Pad√© `tanh` peak catcher. |  |
+| **[vocalfe](effects/vocalfe/vocalfe.dsp)** | `VOCAL FE` (`VF`) | `XXVOCLFE` (`01001180`) | `HPF`, `Gate`, `Floor`, `DeEss`, `Drive`, `Level` | True-stereo all-in-one vocal front-end: dual 2-pole Butterworth HPF, stereo-linked smart gate with hold and floor clamp, 5.2 kHz LR2 relative split-band de-esser, and Pad√© `tanh` peak catcher. |  |
 
 ---
 

@@ -139,16 +139,17 @@ ks_comb_step(exc, d_smps, prev_sig) = exc + fb_sig
 
 ks_synth(exc, d_smps) = (ks_comb_step(exc, d_smps) ~ _);
 
-// ---- 3. Post-Loop Stereo Comb Spatializer ----
+// ---- 3. Post-Loop Stereo Comb Spatializer (Dry Stereo + Stereo-Summed Exciter) ----
 process(xL, xR) = out_l, out_r
     with {
-        d_smps = ks_delay_smps(xL);
-        exc    = ks_exciter(xL);
-        loop_s = ks_synth(exc, d_smps);
+        mono_in = 0.5 * (xL + xR);
+        d_smps  = ks_delay_smps(mono_in);
+        exc     = ks_exciter(mono_in);
+        loop_s  = ks_synth(exc, d_smps);
 
-        wet_l  = de.fdelay3(1024, d_smps, loop_s);
-        wet_r  = de.fdelay3(1024, min(1018.0, d_smps * (1.0 + 0.012 * w_met) + 4.0), loop_s);
+        wet_l   = de.fdelay3(1024, d_smps, loop_s);
+        wet_r   = de.fdelay3(1024, min(1018.0, d_smps * (1.0 + 0.012 * w_met) + 4.0), loop_s);
 
-        out_l  = (xL * dry_gain + wet_l * wet_gain) * level_knob;
-        out_r  = (xL * dry_gain + wet_r * wet_gain) * level_knob;
+        out_l   = (xL * dry_gain + wet_l * wet_gain) * level_knob;
+        out_r   = (xR * dry_gain + wet_r * wet_gain) * level_knob;
     };
