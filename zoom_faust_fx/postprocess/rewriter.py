@@ -73,6 +73,7 @@ C674X_FAUST_HEADER = r"""/* ====================================================
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower2_f)
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower3_f)
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower4_f)
+#pragma FUNC_ALWAYS_INLINE(sh_phase_u32)
 #endif
 
 #ifndef SH_DELAY_LEN
@@ -436,6 +437,13 @@ static inline int faustmini(int a, int b) { return (a < b) ? a : b; }
 static inline float mydsp_faustpower2_f(float x) { return x * x; }
 static inline float mydsp_faustpower3_f(float x) { return x * x * x; }
 static inline float mydsp_faustpower4_f(float x) { float x2 = x * x; return x2 * x2; }
+/* Wrap arbitrary phase in cycles into Q32 uint32_t without signed int32_t overflow UB */
+static inline uint32_t sh_phase_u32(float cyc)
+{
+    float f = cyc - sh_floorf(cyc);
+    if (!(f >= 0.0f && f < 1.0f)) f = 0.0f;
+    return (uint32_t)(int32_t)((f - 0.5f) * 4294967295.0f) + 0x80000000u;
+}
 """
 
 
@@ -839,8 +847,23 @@ def collapse_selectn_luts(code: str) -> str:
 
     src_bytes, body, added_semi = _parse_rw_block(code)
 
-    # 1. Identify variables that are ever reassigned/mutated so we never touch them.
+    # 1. Identify variables that are ever reassigned/mutated or shadowed/redeclared across scopes.
     mutated: set[str] = set()
+    decl_counts: dict[str, int] = {}
+    for decl in find_nodes(body, "declaration"):
+        for child in decl.children:
+            if child.type == "init_declarator":
+                d = child.child_by_field_name("declarator")
+            elif child.type == "identifier":
+                d = child
+            else:
+                continue
+            if d is not None and d.type == "identifier":
+                nm = node_text(d, src_bytes).strip()
+                decl_counts[nm] = decl_counts.get(nm, 0) + 1
+    for nm, cnt in decl_counts.items():
+        if cnt > 1:
+            mutated.add(nm)
     for assign in find_nodes(body, "assignment_expression"):
         lhs = assign.child_by_field_name("left")
         if lhs is not None and lhs.type == "identifier":
@@ -850,13 +873,46 @@ def collapse_selectn_luts(code: str) -> str:
         if arg is not None and arg.type == "identifier":
             mutated.add(node_text(arg, src_bytes).strip())
 
-    # 2. Collect provably bounded integer indices `0..N` and pure threshold predicates on them.
+    # 2. Collect provably bounded top-level integer indices `0..N` and pure threshold predicates.
     idx_bounds: dict[str, int] = {}
     pred_map: dict[str, tuple[str, str, int]] = {}
-    bound_re = re.compile(
-        r"^\(\s*int\s*\)\s*\(\s*sh_maxf\s*\(\s*0\.0f\s*,\s*sh_minf\s*\(\s*(\d+)\.0f\s*,"
-    )
-    for decl in find_nodes(body, "declaration"):
+
+    def _extract_clamped_int_upper(vnode: Node) -> Optional[int]:
+        """Match exact AST `(int)(sh_maxf(0.0f, sh_minf(N.0f, expr)))` with no trailing arithmetic."""
+        vn = unwrap_parens(vnode)
+        if vn.type != "cast_expression":
+            return None
+        ty = vn.child_by_field_name("type")
+        inner = vn.child_by_field_name("value")
+        if ty is None or inner is None or node_text(ty, src_bytes).strip() != "int":
+            return None
+        c1 = unwrap_parens(inner)
+        if c1.type != "call_expression":
+            return None
+        f1 = c1.child_by_field_name("function")
+        a1 = c1.child_by_field_name("arguments")
+        if f1 is None or a1 is None or node_text(f1, src_bytes).strip() != "sh_maxf":
+            return None
+        n1 = [c for c in a1.children if c.is_named]
+        if len(n1) != 2 or node_text(unwrap_parens(n1[0]), src_bytes).strip() not in ("0.0f", "0.0", "0"):
+            return None
+        c2 = unwrap_parens(n1[1])
+        if c2.type != "call_expression":
+            return None
+        f2 = c2.child_by_field_name("function")
+        a2 = c2.child_by_field_name("arguments")
+        if f2 is None or a2 is None or node_text(f2, src_bytes).strip() != "sh_minf":
+            return None
+        n2 = [c for c in a2.children if c.is_named]
+        if len(n2) != 2:
+            return None
+        m_hi = re.fullmatch(r"(\d+)\.0f?", node_text(unwrap_parens(n2[0]), src_bytes).strip())
+        if not m_hi:
+            return None
+        upper = int(m_hi.group(1))
+        return upper if 3 <= upper <= 64 else None
+
+    for decl in [c for c in body.children if c.type == "declaration"]:
         for child in decl.children:
             if child.type != "init_declarator":
                 continue
@@ -867,12 +923,9 @@ def collapse_selectn_luts(code: str) -> str:
             vname = node_text(d, src_bytes).strip()
             if vname in mutated:
                 continue
-            val_txt = node_text(val, src_bytes).strip()
-            m_b = bound_re.match(val_txt)
-            if m_b:
-                upper = int(m_b.group(1))
-                if 3 <= upper <= 64:
-                    idx_bounds[vname] = upper
+            upper = _extract_clamped_int_upper(val)
+            if upper is not None:
+                idx_bounds[vname] = upper
                 continue
             vn = unwrap_parens(val)
             if vn.type == "binary_expression":
@@ -999,6 +1052,21 @@ def elide_redundant_clamps_and_floor(code: str) -> str:
         src_bytes, body, added_semi = _parse_rw_block(cur)
 
         mutated: set[str] = set()
+        decl_counts: dict[str, int] = {}
+        for decl in find_nodes(body, "declaration"):
+            for ch in decl.children:
+                if ch.type == "init_declarator":
+                    d = ch.child_by_field_name("declarator")
+                elif ch.type == "identifier":
+                    d = ch
+                else:
+                    continue
+                if d is not None and d.type == "identifier":
+                    nm = node_text(d, src_bytes).strip()
+                    decl_counts[nm] = decl_counts.get(nm, 0) + 1
+        for nm, cnt in decl_counts.items():
+            if cnt > 1:
+                mutated.add(nm)
         for a_node in find_nodes(body, "assignment_expression"):
             lhs = a_node.child_by_field_name("left")
             if lhs is not None and lhs.type == "identifier":
@@ -1053,9 +1121,19 @@ def elide_redundant_clamps_and_floor(code: str) -> str:
                     lb, hb = _iv(right)
                     op_s = node_text(op, src_bytes)
                     if op_s == "+":
-                        return (la + lb, ha + hb)
+                        lo_r = la + lb
+                        hi_r = ha + hb
+                        return (
+                            -math.inf if math.isnan(lo_r) else lo_r,
+                            math.inf if math.isnan(hi_r) else hi_r,
+                        )
                     if op_s == "-":
-                        return (la - hb, ha - lb)
+                        lo_r = la - hb
+                        hi_r = ha - lb
+                        return (
+                            -math.inf if math.isnan(lo_r) else lo_r,
+                            math.inf if math.isnan(hi_r) else hi_r,
+                        )
                 return (-math.inf, math.inf)
             if n.type == "call_expression":
                 fn = n.child_by_field_name("function")
@@ -1080,7 +1158,7 @@ def elide_redundant_clamps_and_floor(code: str) -> str:
                     )
             return (-math.inf, math.inf)
 
-        for decl in find_nodes(body, "declaration"):
+        for decl in [c for c in body.children if c.type == "declaration"]:
             for ch in decl.children:
                 if ch.type != "init_declarator":
                     continue
@@ -1150,6 +1228,7 @@ def hoist_block_rate_smoothers(
     pre_loop_clean: str,
     loop_inner_clean: str,
     inline_const_decls: Optional[list[str]] = None,
+    hoisted_bases: Optional[list[str]] = None,
 ) -> tuple[str, str]:
     """Hoist pure control-rate 1-pole smoothers (`si.smoo` / `si.smooth(p)`) to block rate (16 frames).
 
@@ -1258,6 +1337,8 @@ def hoist_block_rate_smoothers(
         new_loop = new_loop.replace(rec_line, "", 1)
         new_loop = re.sub(rf"^[ \t]*{base}_1\s*=\s*{base}_0\s*;\s*\r?\n?", "", new_loop, count=1, flags=re.MULTILINE)
         new_loop = re.sub(rf"\b{base}_0\b", f"{base}_1", new_loop)
+        if hoisted_bases is not None:
+            hoisted_bases.append(base)
 
     new_pre = pre_loop_clean.rstrip() + "\n" + "\n".join(hoist_lines)
     return new_pre, new_loop

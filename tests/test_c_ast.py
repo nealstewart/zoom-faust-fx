@@ -251,6 +251,56 @@ class TestAstRewriterAndBackend(unittest.TestCase):
         self.assertIn("sh_lfo_0[i0]", kernel_c)
         self.assertLessEqual(state_bytes, 188)
 
+    def test_hoisted_smoother_rewritten_in_q31_lfo_loop(self) -> None:
+        """Regression: a block-rate hoisted si.smoo feeding __sh_lfo_osc must read st_fRecK_1, not dead st_fRecK_0."""
+        faust_c = """
+        typedef struct {
+            float fHslider0;
+            float fConst0;
+            float fConst1;
+            float fConst2;
+            float fRec0[2];
+            int iRec0[2];
+            int fSampleRate;
+        } mydsp;
+
+        void buildUserInterfacemydsp(mydsp* dsp, UIGlue* ui_interface) {
+            ui_interface->addHorizontalSlider(ui_interface->uiInterface, "Freq", &dsp->fHslider0, 100.0f, 40.0f, 1200.0f, 1.0f);
+        }
+
+        void instanceConstantsmydsp(mydsp* dsp, int sample_rate) {
+            dsp->fSampleRate = sample_rate;
+            dsp->fConst0 = (float)sample_rate;
+            dsp->fConst1 = 44.1f / dsp->fConst0;
+            dsp->fConst2 = 1.0f - dsp->fConst1;
+        }
+
+        void computemydsp(mydsp* dsp, int count, FAUSTFLOAT** inputs, FAUSTFLOAT** outputs) {
+            FAUSTFLOAT* input0 = inputs[0];
+            FAUSTFLOAT* output0 = outputs[0];
+            float fSlow0 = dsp->fConst1 * (float)dsp->fHslider0;
+            {
+                int i0;
+                for (i0 = 0; i0 < count; i0 = faust_wrap_add(i0, 1)) {
+                    dsp->iRec0[0] = faust_wrap_add(1, dsp->iRec0[1]);
+                    dsp->fRec0[0] = fSlow0 + dsp->fConst2 * dsp->fRec0[1];
+                    float fTemp0 = __sh_lfo_osc(dsp->fRec0[0], dsp->iRec0[1]);
+                    output0[i0] = (FAUSTFLOAT)((float)input0[i0] * fTemp0);
+                    dsp->fRec0[1] = dsp->fRec0[0];
+                    dsp->iRec0[1] = dsp->iRec0[0];
+                }
+            }
+        }
+        """
+        kernel_c, state_bytes, params = convert_faust_c_to_zd2_kernel(
+            faust_c, FaustMeta(name="SmooLfo", filename="XXSLFO", effect_id="070011fe"), []
+        )
+        self.assertEqual(len(params), 1)
+        self.assertIn("st_fRec0_1 = _sh_s16_0 * fSlow0 + _sh_p16_0 * st_fRec0_1;", kernel_c)
+        self.assertIn("sh_clipf((st_fRec0_1), 0.0f, 22050.0f) * 97391.548f", kernel_c)
+        self.assertNotIn("(st_fRec0_0)", kernel_c)
+        self.assertLessEqual(state_bytes, 188)
+
 
 if __name__ == "__main__":
     unittest.main()

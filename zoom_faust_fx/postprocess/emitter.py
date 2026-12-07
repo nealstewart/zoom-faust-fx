@@ -78,7 +78,7 @@ def _build_lfo_loop1_c(
         else:
             rc = rewrite_c_divisions_and_math(replace_dsp_refs(rep.rate_expr or "1.0f"))
             pre_lines.append(
-                f"        uint32_t inc_{gid} = (uint32_t)(int32_t)sh_maxf(0.0f, ({rc}) * 97391.548f);"
+                f"        uint32_t inc_{gid} = (uint32_t)(int32_t)(sh_clipf(({rc}), 0.0f, 22050.0f) * 97391.548f);"
             )
             inc_rhs = f"inc_{gid}"
         if needs_prev:
@@ -89,8 +89,8 @@ def _build_lfo_loop1_c(
             lid = lfo.lfo_id
             if lfo.phase_expr is not None:
                 pe = rewrite_c_divisions_and_math(replace_dsp_refs(lfo.phase_expr))
-                scale_c = "683565275.576f" if lfo.phase_is_radians else "4294967296.0f"
-                p_expr = f"(ph_{gid} + (uint32_t)((int32_t)(({pe}) * {scale_c})))"
+                cyc_expr = f"(({pe}) * 0.15915494f)" if lfo.phase_is_radians else f"({pe})"
+                p_expr = f"(ph_{gid} + sh_phase_u32({cyc_expr}))"
             elif lfo.phase_offset_u32:
                 p_expr = f"(ph_{gid} + 0x{lfo.phase_offset_u32:08x}u)"
             else:
@@ -473,8 +473,9 @@ def _emit_c674x_kernel_from_parts(
         else:
             remaining_init_consts.append(clean_line)
 
+    hoisted_smoo_bases: List[str] = []
     pre_loop_clean, loop_inner_clean = hoist_block_rate_smoothers(
-        pre_loop_clean, loop_inner_clean, inline_const_decls
+        pre_loop_clean, loop_inner_clean, inline_const_decls, hoisted_bases=hoisted_smoo_bases
     )
 
     smoo_lines = list(inline_const_decls)
@@ -549,6 +550,8 @@ def _emit_c674x_kernel_from_parts(
         sdram_ptr_lines.append(f"    st_{delay_wpos_var} &= {p2_mask}u;")
         if delay_step_expr:
             step_clean = replace_dsp_refs(rewrite_c_divisions_and_math(delay_step_expr))
+            for _hb in hoisted_smoo_bases:
+                step_clean = re.sub(rf"\b{_hb}_0\b", f"{_hb}_1", step_clean)
             wpos_step_tail = f"\n        st_{delay_wpos_var} = (st_{delay_wpos_var} + ((({step_clean}) > 0.5f) ? 1u : 0u)) & {p2_mask}u;"
         else:
             wpos_step_tail = f"\n        st_{delay_wpos_var} = (st_{delay_wpos_var} + 1u) & {p2_mask}u;"
@@ -619,6 +622,16 @@ def _emit_c674x_kernel_from_parts(
         coef_check_lines.append("    if (!(fsw_unlatch >= 0.0f && fsw_unlatch <= 1.0f)) ok = 0u;")
 
     lfo_loop1_c = _build_lfo_loop1_c(lfo_list, params, replace_dsp_refs)
+    # Section 4b runs BEFORE the sample loop (section 5), so slot-0 scratch locals
+    # (`st_fRecK_0` / `st_iRecK_0`) are still 0.0f/0 here. Any hoisted smoother OR
+    # unhoisted recurrence (e.g., cascaded si.smoo or an.amp_follower_ud envelope)
+    # holds its live state in `st_fRecK_1` / `st_iRecK_1`.
+    _persistent_recs = {vname for _, vname, alen in state_vars if alen >= 2}
+    lfo_loop1_c = re.sub(
+        r"\bst_([fi]Rec\d+)_0\b",
+        lambda m: f"st_{m.group(1)}_1" if m.group(1) in _persistent_recs else m.group(0),
+        lfo_loop1_c,
+    )
     has_icoef = any(p.is_q31_lfo_rate for p in params)
     icoef_decl = (
         "    const int32_t * restrict icoef = (const int32_t * restrict)instance[1];\n"
@@ -721,6 +734,7 @@ typedef float FAUSTFLOAT;
 typedef struct {{
 {chr(10).join(f"    {ctype} {vname}" + (f"[{_persisted_words(vname, alen)}];" if _persisted_words(vname, alen) > 1 else ";") for ctype, vname, alen in all_state_vars)}{extra_state_field}
 }} faust_zd2_state_t;
+typedef char _sh_zd2_state_fit[(sizeof(faust_zd2_state_t) <= 188u) ? 1 : -1];
 {edit_c_section}
 void SH_AUDIO_FN(void **instance, void **ctx)
 {{

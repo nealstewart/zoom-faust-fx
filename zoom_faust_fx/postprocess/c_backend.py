@@ -628,6 +628,45 @@ def convert_faust_c_to_zd2_kernel(
         loop_bytes, loop_ast, _, _ = _parse_stmt_block(loop_inner)
         lfo_edits: list[Edit] = []
 
+        # Collect inner-loop Faust CSE temporaries (`fTempN` / `iTempN`) so hoisted
+        # Q31 LFO rate/phase expressions never reference out-of-scope loop locals.
+        loop_temps: dict[str, str] = {}
+        for decl in find_nodes(loop_ast, "declaration"):
+            for ch in decl.children:
+                if ch.type != "init_declarator":
+                    continue
+                d = ch.child_by_field_name("declarator")
+                v = ch.child_by_field_name("value")
+                if d is None or v is None or d.type != "identifier":
+                    continue
+                d_name = node_text(d, loop_bytes)
+                if not re.match(r"^[fi]Temp\d+$", d_name):
+                    continue
+                v_txt = node_text(v, loop_bytes).strip()
+                if re.search(r"\b(input\d+|in\d+|__sh_lfo_)\b", v_txt):
+                    continue
+                loop_temps[d_name] = v_txt
+
+        def _inline_loop_temps(expr: str) -> str:
+            cur = expr
+            for _ in range(8):
+                nxt = re.sub(
+                    r"\b([fi]Temp\d+)\b",
+                    lambda m: f"({loop_temps[m.group(1)]})" if m.group(1) in loop_temps else m.group(0),
+                    cur,
+                )
+                if nxt == cur:
+                    break
+                cur = nxt
+            m_bad = re.search(r"\b([fi]Temp\d+|input\d+|in0|in1)\b", cur)
+            if m_bad:
+                raise ValueError(
+                    f"Hoisted Q31 LFO (zm_osc / zm_lf_*) rate/phase expression cannot depend directly "
+                    f"on audio-rate signal '{m_bad.group(1)}'. Drive LFO modulation from a slider or "
+                    f"an envelope follower (e.g., an.amp_follower_ud) instead."
+                )
+            return cur
+
         for call in find_nodes(loop_ast, "call_expression"):
             fn_node = call.child_by_field_name("function")
             args_node = call.child_by_field_name("arguments")
@@ -646,6 +685,7 @@ def convert_faust_c_to_zd2_kernel(
                 cleaned = node_text(freq_node, loop_bytes).strip()
             else:
                 cleaned = "1.0f"
+            cleaned = _inline_loop_temps(cleaned)
             cleaned = slow_to_slider.get(cleaned, cleaned)
 
             rate_param_idx = None
@@ -671,7 +711,7 @@ def convert_faust_c_to_zd2_kernel(
                     else:
                         phase_offset_u32 = int(round(pv * 4294967296.0)) & 0xFFFFFFFF
                 except ValueError:
-                    phase_expr = node_text(raw_arg_nodes[1], loop_bytes).strip()
+                    phase_expr = _inline_loop_temps(node_text(raw_arg_nodes[1], loop_bytes).strip())
 
             gkey = (rate_param_idx, rate_expr)
             if gkey in lfo_groups:

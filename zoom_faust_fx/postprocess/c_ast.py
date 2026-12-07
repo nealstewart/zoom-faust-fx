@@ -505,8 +505,20 @@ def analyze_slot0_liveness(
     Return the subset of `candidate_arrays` for which `dsp->arr[0]` is definitely
     written before any read on every control-flow path from the entry of `loop_body_node`.
     """
+    # Any array accessed with a non-constant index (dynamic aliasing) can never elide slot 0.
+    dyn_indexed: set[str] = set()
+    for sub in find_nodes(loop_body_node, "subscript_expression"):
+        acc = dsp_field_access(sub, src_bytes)
+        if acc is None or acc[1] is None:
+            continue
+        idx_txt = node_text(unwrap_parens(acc[1]), src_bytes).strip()
+        if not idx_txt.isdigit():
+            dyn_indexed.add(acc[0])
+
     ephemeral: set[str] = set()
     for arr in candidate_arrays:
+        if arr in dyn_indexed:
+            continue
         if _analyze_stmt_slot0(loop_body_node, arr, src_bytes) == "DEF":
             ephemeral.add(arr)
     return ephemeral
