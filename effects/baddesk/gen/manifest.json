@@ -6,12 +6,12 @@
   "display": "BAD DESK",
   "badge": "BD",
   "description": "Failing vintage analog console channel strip coupled with Contact Disruptor: Tascam-style 3-band Low/Mid/High EQ (+/-12 dB), kick-driven sub-to-highs rail collapse, starved-rail clipping, and in-loop oxide-diode bleed. Thanks to Hverv and Greg Mackie.",
-  "dspload": 25.96,
+  "dspload": 30.07,
   "kernel": "baddesk.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 160,
+  "state_bytes": 188,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -77,5 +77,5 @@
     }
   ],
   "credits": "Hverv (Contact Disruptor), Greg Mackie (1202/CR-1604 console preamp)",
-  "source_sha256": "450ec8a799fba76b3ff074b298e6475d2473ed851b315c0c74c6df6275f9457a"
+  "source_sha256": "b25e2bb78092309527ddcf10747af53344432e32649c443c9db3e1af6d99a8d7"
 }

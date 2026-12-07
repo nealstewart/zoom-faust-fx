@@ -19,6 +19,7 @@ declare credits "Hverv (Contact Disruptor), Scott Burnham & Steve Kiraly (ProCo 
 declare zd2_dspload "34";
 
 import("stdfaust.lib");
+import("helpers.lib");
 
 // --- 6-Knob Broken Series Layout ---
 // Page 1: Core ProCo RAT
@@ -126,12 +127,8 @@ with {
     delta_sag = state_loop : !, _;
 };
 
-// --- Pure-FAUST LM308 Slew Limiter + 4x Oversampled 1N914 Silicon Diode Clipper ---
-lm308_slew(x, ms) = step ~ _
-with {
-    step(prev) = prev + d / (1.0 + abs(d) / ms)
-    with { d = x - prev; };
-};
+// --- 4x Oversampled (176.4 kHz) LM308 Slew Limiter + 1N914 Silicon Diode Clipper ---
+slew1(s, target, ms) = rat_slew_step(s, target, ms);
 
 rat_clip(x, pos_sc, neg_sc, asym_k) =
     ba.if(xw >= 0.0, s * pos_sc, 0.0 - s * neg_sc)
@@ -142,16 +139,20 @@ with {
     s  = ba.if(a > 0.45, 0.45 + 0.40 * q * (2.0 - q), a);
 };
 
-rat4_step(p, t, nb, pos_sc, neg_sc, asym_k, cap) =
-    next_cap, y0, y1
+rat4_step(p, t, nb, ms, pos_sc, neg_sc, asym_k, s_prev, cap) =
+    s3, next_cap, y0, y1
 with {
     stp      = 0.25 * (t - p);
     b        = nb - cap;
-    c0       = rat_clip(p + stp + b,       pos_sc, neg_sc, asym_k);
-    c1       = rat_clip(p + 2.0 * stp + b, pos_sc, neg_sc, asym_k);
-    c2       = rat_clip(t - stp + b,       pos_sc, neg_sc, asym_k);
-    u3       = t + b;
-    c3       = rat_clip(u3,                pos_sc, neg_sc, asym_k);
+    s0       = slew1(s_prev, p + stp, ms);
+    c0       = rat_clip(s0 + b, pos_sc, neg_sc, asym_k);
+    s1       = slew1(s0, p + 2.0 * stp, ms);
+    c1       = rat_clip(s1 + b, pos_sc, neg_sc, asym_k);
+    s2       = slew1(s1, t - stp, ms);
+    c2       = rat_clip(s2 + b, pos_sc, neg_sc, asym_k);
+    s3       = slew1(s2, t, ms);
+    u3       = s3 + b;
+    c3       = rat_clip(u3, pos_sc, neg_sc, asym_k);
     y0       = 0.5 * (c0 + c1);
     y1       = 0.5 * (c2 + c3);
     i_cap    = aa.clip(-1.5, 1.5, u3 - c3);
@@ -159,10 +160,20 @@ with {
 };
 
 rat4_ovs(x, nb, ms, pos_sc, neg_sc, asym_k) =
-    (rat4_step(xs', xs, nb, pos_sc, neg_sc, asym_k) ~ _)
-    : !, hb_decimate_2x
+    (rat4_step(x', x, nb, ms, pos_sc, neg_sc, asym_k) ~ (_, _))
+    : !, !, hb_decimate_2x;
+
+bus_clip(x) = xc * (1.0 - 0.18 * xc * xc)
+with { xc = aa.clip(-1.5, 1.5, x); };
+
+bus_clip_4x(x) =
+    0.125 * (bus_clip(xp + stp)
+       + 3.0 * bus_clip(xp + 2.0 * stp)
+       + 3.0 * bus_clip(x  - stp)
+       +       bus_clip(x))
 with {
-    xs = lm308_slew(x, 4.0 * ms);
+    xp  = x';
+    stp = 0.25 * (x - xp);
 };
 
 // --- Dynamic Diode-Conductance Backwards RAT Filter ---
@@ -185,8 +196,7 @@ with {
     dropout = 1.0 - vca_hi;
 
     dx       = x_hi - x_hi';
-    dx_diode = max(0.0, dx) + 0.25 * min(0.0, dx);
-    bleed_in = (2.8 * dropout * dx_diode) + (n_ch * 0.45 + 0.55) * delta_sag * 0.75;
+    bleed_in = (2.0 * dropout * dx) + (n_ch * 0.45 + 0.55) * delta_sag * 0.75;
 
     // Extreme cold-soldered 1N914 diode lift + hot drive into collapsing LM308 slew ceiling
     nb_ch       = (0.040 * cal + 0.55 * sag_ch) * (0.45 + 0.55 * dist_knob);
@@ -241,10 +251,8 @@ with {
     sub_amt = (1.0 - 0.65 * tight_knob) * (1.0 - 0.15 * dropout);
     sumL    = sub_sat(subL) * sub_amt + wetL * 1.65;
     sumR    = sub_sat(subR) * sub_amt + wetR * 1.65;
-    bL_c    = aa.clip(-1.5, 1.5, sumL * 1.35);
-    bR_c    = aa.clip(-1.5, 1.5, sumR * 1.35);
-    fullL   = (bL_c * (1.0 - 0.18 * bL_c * bL_c)) * 0.56 * level_knob;
-    fullR   = (bR_c * (1.0 - 0.18 * bR_c * bR_c)) * 0.56 * level_knob;
+    fullL   = bus_clip_4x(sumL * 1.35) * 0.56 * level_knob;
+    fullR   = bus_clip_4x(sumR * 1.35) * 0.56 * level_knob;
     dryL    = ap1(0.236471, xL);
     dryR    = ap1(0.236471, xR);
     outL    = dryL + mix_knob * (fullL - dryL);

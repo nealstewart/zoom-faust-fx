@@ -107,17 +107,47 @@ with {
     shaped   = min(1.0, n2 * makeup_f * (1.0 + beta * n2 * n2));
 };
 
-// --- Starved-Rail Asymmetric Console Clipper (Hard Op-Amp / Dying-PSU Crush) ---
-starved_clip(x, sag) = aa.clip(neg_rail, pos_rail, xc * (1.55 - 0.30 * xc * xc))
+// --- 4x Oversampled Starved-Rail Console Clipper + Polyphase Halfband Decimation ---
+ap1(g, x) = (step(x) ~ _) : !, _
+with {
+    step(u, wp) = w, g * w + wp with { w = u - g * wp; };
+};
+hb_decimate_2x(y0, y1) = 0.5 * (ap1(0.236471, y1) + ap1(0.714542, y0));
+
+starved_clip(x, asym, pos_rail, neg_rail, bias) =
+    aa.clip(neg_rail, pos_rail, xc * (1.55 - 0.30 * xc * xc))
+with {
+    xb = x + bias;
+    xw = xb + asym * xb * abs(xb);
+    xc = aa.clip(-1.6, 1.6, xw);
+};
+
+starved_clip_4x(x, sag) = hb_decimate_2x(0.5 * (c0 + c1), 0.5 * (c2 + c3))
 with {
     sag2     = sag * sag;
     bias     = (0.06 + 0.52 * sag) * (0.45 + 0.55 * drive_raw);
     pos_rail = max(0.08, 0.92 * (1.0 - 0.86 * sag2));
     neg_rail = min(-0.08, -0.84 * (1.0 - 0.60 * sag2));
     asym     = 0.32 + 0.85 * sag;
-    xb       = x + bias;
-    xw       = xb + asym * xb * abs(xb);
-    xc       = aa.clip(-1.6, 1.6, xw);
+    xp       = x';
+    stp      = 0.25 * (x - xp);
+    c0       = starved_clip(xp + stp,       asym, pos_rail, neg_rail, bias);
+    c1       = starved_clip(xp + 2.0 * stp, asym, pos_rail, neg_rail, bias);
+    c2       = starved_clip(x  - stp,       asym, pos_rail, neg_rail, bias);
+    c3       = starved_clip(x,              asym, pos_rail, neg_rail, bias);
+};
+
+bus_clip(x) = xc * (1.0 - 0.20 * xc * xc)
+with { xc = aa.clip(-1.5, 1.5, x); };
+
+bus_clip_4x(x) =
+    0.125 * (bus_clip(xp + stp)
+       + 3.0 * bus_clip(xp + 2.0 * stp)
+       + 3.0 * bus_clip(x  - stp)
+       +       bus_clip(x))
+with {
+    xp  = x';
+    stp = 0.25 * (x - xp);
 };
 
 // --- Blown-Speaker Sub-Band Transformer Saturator ---
@@ -168,20 +198,19 @@ with {
     sub_out = sub_sat(x_sub) * (1.0 - 0.15 * dropout);
 
     dx       = x_hi - x_hi';
-    dx_diode = max(0.0, dx) + 0.25 * min(0.0, dx);
-    bleed_in = (2.2 * dropout * dx_diode) + (n_ch * 0.45 + 0.55) * delta_sag * 0.65;
+    // Inject linear air-gap differentiator & arc BEFORE 4x asymmetric clipper (zero 1x rectifier aliasing)
+    bleed_in = (1.6 * dropout * dx) + (n_ch * 0.45 + 0.55) * delta_sag * 0.65;
 
-    // Keep drive HOT into the collapsing rail + add oxide AM chatter grit
+    // Keep drive HOT into the collapsing 4x oversampled rail + add oxide AM chatter grit
     chatter  = 1.0 + 0.45 * dropout * n_ch;
     hi_drive = (x_hi * (0.65 + 0.35 * vca_hi) * chatter + bleed_in) * pre_gain;
-    hi_clip  = dc_block(starved_clip(hi_drive, sag_ch));
+    hi_clip  = dc_block(starved_clip_4x(hi_drive, sag_ch));
 
     summed   = sub_out + hi_clip * (0.65 + 0.35 * vca_hi);
     eq_out   = tascam_eq(summed);
     darkened = dark_lpf(eq_out);
-    // Harder summing-bus smash so Low/Mid/High boosts shred the console bus
-    bus_xc   = aa.clip(-1.5, 1.5, darkened * 1.55);
-    out      = (bus_xc * (1.0 - 0.20 * bus_xc * bus_xc)) * out_trim;
+    // 4x oversampled summing-bus smash so Low/Mid/High boosts shred cleanly without foldback
+    out      = bus_clip_4x(darkened * 1.55) * out_trim;
 };
 
 process(xL, xR) = (outL, outR)
@@ -202,6 +231,8 @@ with {
 
     wetL = coupled_channel(xL, sag_bus, delta_sag, nL);
     wetR = coupled_channel(xR, sag_bus, delta_sag, nR);
-    outL = xL + mix_knob * (wetL - xL);
-    outR = xR + mix_knob * (wetR - xR);
+    dryL = ap1(0.236471, xL);
+    dryR = ap1(0.236471, xR);
+    outL = dryL + mix_knob * (wetL - dryL);
+    outR = dryR + mix_knob * (wetR - dryR);
 };

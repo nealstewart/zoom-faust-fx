@@ -24,8 +24,8 @@ import("stdfaust.lib");
 // --- 6-Knob Broken Series Layout ---
 // Page 1: Core Boss HM-2
 dist_knob  = hslider("[0]Dist[style:knob][tooltip:Cascaded HM-2 chainsaw clipping gain (0..100).]", 0.68, 0.0, 1.0, 0.001) : si.smoo;
-coll_knob  = hslider("[1]Col L[style:knob][tooltip:HM-2 ~90 Hz active gyrator low punch.]", 0.80, 0.0, 1.0, 0.001) : si.smoo;
-colh_knob  = hslider("[2]Col H[style:knob][tooltip:HM-2 ~1.15 kHz + ~3.0 kHz active gyrator chainsaw snarl.]", 0.78, 0.0, 1.0, 0.001) : si.smoo;
+coll_knob  = hslider("[1]Col L[style:knob][tooltip:HM-2 ~90 Hz active gyrator low punch.]", 0.80, 0.0, 1.0, 0.001);
+colh_knob  = hslider("[2]Col H[style:knob][tooltip:HM-2 ~1.15 kHz + ~3.0 kHz active gyrator chainsaw snarl.]", 0.78, 0.0, 1.0, 0.001);
 
 // Page 2: Broken Contact Engine + Mix
 shape_raw  = hslider("[3]Fault[style:knob][tooltip:Fault character from dense oxidized chatter (0) to sparse failing-jack cutouts (1).]", 0.40, 0.0, 1.0, 0.001);
@@ -129,7 +129,7 @@ with {
     delta_sag = state_loop : !, _;
 };
 
-// --- 4x Oversampled Coupling-Cap + 9V-Starved HM-2 Clipper ---
+// --- 4x Oversampled Coupling-Cap + 9V-Starved HM-2 Clipper + Halfband Decimation ---
 hm2_clip(x, asym, pos_lim, neg_lim) =
     ba.if(xc >= 0.0, pos_lim * s, (0.0 - neg_lim) * s) + 0.05
 with {
@@ -189,8 +189,7 @@ with {
     dropout = 1.0 - vca_hi;
 
     dx       = x_hi - x_hi';
-    dx_diode = max(0.0, dx) + 0.25 * min(0.0, dx);
-    bleed_in = (2.8 * dropout * dx_diode) + (n_ch * 0.45 + 0.55) * delta_sag * 0.75;
+    bleed_in = (2.0 * dropout * dx) + (n_ch * 0.45 + 0.55) * delta_sag * 0.75;
 
     // Keep HM-2 drive HOT into dying 9V rails + heavy bias choking for spluttering velcro fuzz
     nb_ch     = (0.035 * cal + 0.52 * sag_ch) * (0.45 + 0.55 * dist_knob);
@@ -203,6 +202,11 @@ with {
 
     c_out = coupled_hm2((x_hi + bleed_in) * gain_t, nb_ch, asym_t, pos_lim_t, neg_lim_t);
 };
+
+bus_clip(x) = xc * (1.0 - 0.18 * xc * xc)
+with { xc = aa.clip(-1.5, 1.5, x); };
+
+bus_clip_2x(x) = 0.5 * (bus_clip(0.5 * (x + x')) + bus_clip(x));
 
 process(xL, xR) = (outL, outR)
 with {
@@ -237,11 +241,9 @@ with {
 
     sumL  = sub_sat(subL) * (1.0 - 0.15 * dropout) + eqL * 1.45;
     sumR  = sub_sat(subR) * (1.0 - 0.15 * dropout) + eqR * 1.45;
-    // Post-sum output stage crush so sub & chainsaw snarl intermodulate
-    bL_c  = aa.clip(-1.5, 1.5, sumL * 1.35);
-    bR_c  = aa.clip(-1.5, 1.5, sumR * 1.35);
-    wetL  = (bL_c * (1.0 - 0.18 * bL_c * bL_c)) * 0.56 * level_knob;
-    wetR  = (bR_c * (1.0 - 0.18 * bR_c * bR_c)) * 0.56 * level_knob;
+    // 4x oversampled post-sum output stage crush so sub & chainsaw snarl intermodulate cleanly
+    wetL  = bus_clip_2x(sumL * 1.35) * 0.56 * level_knob;
+    wetR  = bus_clip_2x(sumR * 1.35) * 0.56 * level_knob;
     dryL  = ap1(0.236471, xL);
     dryR  = ap1(0.236471, xR);
     outL  = dryL + mix_knob * (wetL - dryL);

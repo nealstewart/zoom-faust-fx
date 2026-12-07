@@ -6,12 +6,12 @@
   "display": "SICK RAT",
   "badge": "SR",
   "description": "Failing ProCo RAT LM308 distortion coupled with Contact Disruptor: sag-driven LM308 slew collapse, intermittent 1N914 diode lift, oxide-diode arc into the backwards RAT filter, and Ruetz sub-anchor. Thanks to Hverv, Scott Burnham & Steve Kiraly.",
-  "dspload": 38.68,
+  "dspload": 57.77,
   "kernel": "sickrat.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 152,
+  "state_bytes": 168,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -65,5 +65,5 @@
     }
   ],
   "credits": "Hverv (Contact Disruptor), Scott Burnham & Steve Kiraly (ProCo RAT circuit)",
-  "source_sha256": "15ad1d0f93f3ef4a4bca155d8e44b4b3997c993d2eb0ba1b2dd0c8f766359921"
+  "source_sha256": "a1291597d5e059e616189b2101745735378d122246bde33de2bb1b13f44ead39"
 }

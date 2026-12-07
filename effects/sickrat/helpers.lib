@@ -1,0 +1,4 @@
+// effects/sickrat/helpers.lib
+// Co-located Faust bindings for effects/sickrat/helpers.h
+
+rat_slew_step = ffunction(float rat_slew_step(float, float, float), "helpers.h", "");
