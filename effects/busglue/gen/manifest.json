@@ -6,7 +6,7 @@
   "display": "BUS GLUE",
   "badge": "BG",
   "description": "Transparent feed-forward stereo VCA mix-bus glue compressor with 2nd-order SC HPF, 4 dB soft knee, dual-stage auto-release, subtle VCA trim drift, and parallel mix. Thanks to Colin Sanders & Alan Smart (SSL VCA bus compressor).",
-  "dspload": 12,
+  "dspload": 27.88,
   "kernel": "busglue.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -56,9 +56,9 @@
     },
     {
       "name": "Makeup",
-      "max": 24,
-      "default": 3,
-      "explanation": "Linear output makeup gain (0 to +12 dB, default +1.5 dB)."
+      "max": 48,
+      "default": 27,
+      "explanation": "Linear output makeup trim (-12 to +12 dB, default +1.5 dB)."
     },
     {
       "name": "Mix",
@@ -68,5 +68,5 @@
     }
   ],
   "credits": "Colin Sanders & Alan Smart (SSL 4000 G-series VCA mix-bus compressor)",
-  "source_sha256": "6ae77f30f67386ef9936d48ce5d915b8a6bd2c230fd8bd99ff1a4deeb8c1fcdf"
+  "source_sha256": "71e7094cc673fb6ad5f8e1774a2e6fa5990f9050164660aa279944e894565413"
 }

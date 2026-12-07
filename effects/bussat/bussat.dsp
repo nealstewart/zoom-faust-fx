@@ -51,7 +51,7 @@ import("zoom.lib");
 thresh_db   = hslider("Thresh[1][unit:dB][tooltip:Compression threshold (-24 to 0 dBFS, default -10 dB).]", -10.0, -24.0, 0.0, 0.5) : si.smoo;
 ratio_raw   = hslider("Ratio[2][tooltip:Bus compression ratio (1.5:1 to 6.0:1, default 2.0:1).]", 2.0, 1.5, 6.0, 0.25);
 drive_raw   = hslider("Drive[3][unit:dB][tooltip:Analog transformer/Class-A saturation drive (0 to +12 dB, default +3 dB).]", 3.0, 0.0, 12.0, 0.5);
-makeup_raw  = hslider("Makeup[4][unit:dB][tooltip:Output makeup trim (-6 to +12 dB, default 0 dB).]", 0.0, -6.0, 12.0, 0.5);
+makeup_raw  = hslider("Makeup[4][unit:dB][tooltip:Output makeup trim (-12 to +12 dB, default 0 dB).]", 0.0, -12.0, 12.0, 0.5);
 
 // ---- Page 2: Timing, Sidechain, Tone & Parallel Blend ----
 attack_ms   = hslider("Attack[5][unit:ms][tooltip:Punch-preserving VCA attack time (5 to 40 ms, default 20 ms).]", 20.0, 5.0, 40.0, 1.0);

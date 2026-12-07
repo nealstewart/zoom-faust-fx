@@ -1,0 +1,50 @@
+{
+  "name": "Peak Lim",
+  "filename": "XXPEAKLM",
+  "id": "01001380",
+  "version": "1.00",
+  "display": "PEAK LIM",
+  "badge": "PL",
+  "description": "Transparent stereo lookahead brickwall output limiter (1.45 ms lookahead, ISP detector, 2 ms peak hold, dual-stage AUTO release, optional soft knee, and hard DAC safety ceiling).",
+  "dspload": 12.24,
+  "kernel": "peaklim.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 48,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 48,
+      "default": 24,
+      "explanation": "Input trim / loudness boost into limiter (-12..+12 dB; 0 dB is transparent unity)."
+    },
+    {
+      "name": "Ceil",
+      "max": 59,
+      "default": 55,
+      "explanation": "Brickwall output ceiling (-6.0..-0.1 dBFS; default -0.5 dB protects DAC)."
+    },
+    {
+      "name": "Rel",
+      "values": [
+        "AUTO",
+        "20ms",
+        "40ms",
+        "80ms",
+        "150ms",
+        "300ms"
+      ],
+      "default": 0,
+      "explanation": "Release mode: AUTO dual-stage program-dependent, or 20..300 ms manual."
+    },
+    {
+      "name": "Soft",
+      "max": 20,
+      "default": 0,
+      "explanation": "Pre-ceiling soft-knee rounding (0% = pure linear brickwall, 100% = gentle 3 dB knee)."
+    }
+  ],
+  "source_sha256": "a1893dd48819161ce6f885ead29e425f9fb6e51a09e981266e0ee6f19f8b10f5"
+}

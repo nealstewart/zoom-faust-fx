@@ -49,7 +49,7 @@ rel_sel    = hslider("Release[4][values:AUTO|40ms|60ms|80ms|100ms|140ms|200ms|30
 
 // ---- Page 2: Sidechain, Makeup & Parallel Blend ----
 sc_freq    = hslider("SC HPF[5][unit:Hz][tooltip:2nd-order Butterworth sidechain high-pass filter (20 to 200 Hz, default 80 Hz).]", 80.0, 20.0, 200.0, 5.0);
-makeup_raw = hslider("Makeup[6][unit:dB][tooltip:Linear output makeup gain (0 to +12 dB, default +1.5 dB).]", 1.5, 0.0, 12.0, 0.5);
+makeup_raw = hslider("Makeup[6][unit:dB][tooltip:Linear output makeup trim (-12 to +12 dB, default +1.5 dB).]", 1.5, -12.0, 12.0, 0.5);
 mix_pct    = hslider("Mix[7][unit:%][tooltip:Parallel dry/wet blend (0 to 100%, default 100%).]", 100.0, 0.0, 100.0, 1.0) * 0.01 : si.smoo;
 
 // ---- Control-Rate Time Constants & Hoisted Gain Factors ----

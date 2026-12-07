@@ -6,7 +6,7 @@
   "display": "BUS SAT",
   "badge": "BS",
   "description": "High-fidelity stereo VCA bus compressor with 4x oversampled polyphase anti-aliased analog transformer saturation, tone tilt, and phase-aligned parallel mix. Thanks to Colin Sanders & Alan Smart (SSL VCA bus compressor).",
-  "dspload": 28,
+  "dspload": 32.2,
   "kernel": "bussat.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -34,9 +34,9 @@
     },
     {
       "name": "Makeup",
-      "max": 36,
-      "default": 12,
-      "explanation": "Output makeup trim (-6 to +12 dB, default 0 dB)."
+      "max": 48,
+      "default": 24,
+      "explanation": "Output makeup trim (-12 to +12 dB, default 0 dB)."
     },
     {
       "name": "Attack",
@@ -64,5 +64,5 @@
     }
   ],
   "credits": "Colin Sanders & Alan Smart (SSL 4000 G-series VCA mix-bus compressor)",
-  "source_sha256": "e1a8af4ec241162d93004a27993bb01756105fdddfa9cd0db20baf63008af7e1"
+  "source_sha256": "424ce57256643dc7fb4e4ad6962ab520afd2d88a2751e40f17e86a4f7f3b25af"
 }
