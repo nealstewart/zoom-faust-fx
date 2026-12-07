@@ -5,13 +5,13 @@
   "version": "1.00",
   "display": "OCT RING",
   "badge": "SH",
-  "description": "Clean-room FAUST Hellektro Octave/Ring-Mod Fuzz: full-wave rectifier octave gnarl, internal carrier ring modulator, and 4x oversampled gated velcro fuzz. Thanks to Roger Mayer (Octavia octave-fuzz rectifier).",
-  "dspload": 26,
+  "description": "True-stereo Hellektro Octave/Ring-Mod Fuzz: isolated dual full-wave rectifier octave gnarl, detuned stereo ring modulator, shared starved-BJT gate/sag, and 4x oversampled gated velcro fuzz. Thanks to Roger Mayer (Octavia octave-fuzz rectifier).",
+  "dspload": 32.19,
   "kernel": "octring.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 136,
+  "state_bytes": 188,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -53,5 +53,5 @@
     }
   ],
   "credits": "Roger Mayer (Octavia full-wave rectifier octave-fuzz circuit)",
-  "source_sha256": "778ceff8bfa308f9c5e9157dbb0c51ca54ba561ae2d7b24f41d969818e2c389b"
+  "source_sha256": "a9649726848e01693b13b6348bd595cd2e2ccf663e4ace2ad7c2409efdd4c6f2"
 }

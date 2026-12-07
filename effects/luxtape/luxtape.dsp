@@ -56,17 +56,28 @@ bump    = hslider("Bump[5][tooltip:Low-frequency head bump / body resonance into
 flutter = hslider("Flutter[6][tooltip:Wow, flutter, Brownian drift, capstan drag, and FM-to-AM dropout depth (0..100).]", 25, 0, 100, 1) * 0.01;
 hiss_kn = hslider("Hiss[7][tooltip:Signal-modulated oxide tape hiss & modulation noise floor (0 = silent, 40 = realistic deck floor, 100 = pushed lo-fi).]", 35, 0, 100, 1) * 0.01;
 mix     = hslider("Mix[8][tooltip:Parallel dry/wet blend (0 = dry, 50 = parallel mastering glue / Deco bloom, 100 = 100% wet tape).]", 100, 0, 100, 1) * 0.01;
-level   = hslider("Level[9][curve:stock_vol][tooltip:Output makeup trim (80 is unity at nominal MS-70CDR+ bus).]", 80, 0, 100, 1) : si.smooth(0.999);
+level   = hslider("Level[9][curve:stock_vol][tooltip:Output makeup trim (80 is unity at nominal MS-70CDR+ bus).]", 80, 0, 100, 1) : si.smoo;
 
+SR      = ma.SR;
+PI      = ma.PI;
 fmt_i   = int(aa.clip(0.0, 5.0, floor(fmt_sel + 0.5)));
 
-// ---- 0. Format Voicing Tables (Control-Rate) ----
-// Order: 0=30IPS, 1=REEL(15IPS), 2=7.5IPS, 3=CRO2, 4=FERRIC, 5=VHS
-fmt_pre_base   = ba.selectn(6, fmt_i, 0.28,     0.45,     0.65,     0.95,     1.25,     1.30);
-fmt_pre_tone   = 0.38;
-fmt_pre_a      = ba.selectn(6, fmt_i, 0.726309, 0.364609, 0.276706, 0.276706, 0.172184, 0.145060);
+// Division-free 1 - exp(-2*pi*hz/SR) and 1 - exp(-1/(0.001*ms*SR)) helpers
+// (keeps physical Hz/ms readability across all sample rates without inlining 9 copies of sh_expf into .text)
+ema_hz(hz) = u * (1.0 - u * (0.47537 - u * (0.12210 - 0.01324 * u)))
+    with { u = min(3.0, 2.0 * PI * hz / SR); };
+ema_ms(ms) = u * (1.0 - 0.5 * u)
+    with { u = min(0.25, 1.0 / (0.001 * ms * SR)); };
 
-fmt_de_base    = ba.selectn(6, fmt_i, 0.30,     0.50,     0.56,     0.66,     0.74,     0.78);
+// ---- 0. Format Voicing Tables (Control-Rate, SR-Relative Hz & ms) ----
+// Order: 0=30IPS, 1=REEL(15IPS), 2=7.5IPS, 3=CRO2, 4=FERRIC, 5=VHS
+// Standard AES 35 us / NAB 50 us (3183.1 Hz) / IEC 70 us (2273.6 Hz) / IEC 120 us (1326.3 Hz) / VHS (1100 Hz)
+fmt_pre_base   = ba.selectn(6, fmt_i, 0.28,   0.45,   0.65,   0.95,   1.25,   1.30);
+fmt_pre_tone   = 0.38;
+fmt_pre_hz     = ba.selectn(6, fmt_i, 9095.0, 3183.1, 2273.6, 2273.6, 1326.3, 1100.0);
+fmt_pre_a      = ema_hz(fmt_pre_hz);
+
+fmt_de_base    = ba.selectn(6, fmt_i, 0.30,   0.50,   0.56,   0.66,   0.74,   0.78);
 fmt_de_a       = fmt_pre_a;
 
 // Magnetic coercivity / headroom & asymmetry (auto-level trimmed via fmt_trim)
@@ -76,16 +87,17 @@ fmt_drv_scale  = ba.selectn(6, fmt_i, 0.90, 1.00, 1.12, 1.22, 1.35, 1.40);
 fmt_asym       = ba.selectn(6, fmt_i, 0.85, 1.00, 1.15, 1.10, 1.35, 1.40);
 fmt_trim       = ba.selectn(6, fmt_i, 1.18, 1.00, 0.78, 0.58, 0.44, 0.42);
 
-// Playhead gap/spacing FIR, HF ceiling, and DC/LF high-pass pole
-fmt_fir_max    = ba.selectn(6, fmt_i, 0.16,  0.24,  0.28,  0.32,   0.36,   0.38);
+// Playhead gap/spacing FIR, HF bandwidth ceiling (Hz), and DC/LF high-pass cutoff (Hz)
+fmt_fir_max    = ba.selectn(6, fmt_i, 0.16,  0.24,  0.28,    0.32,   0.36,   0.38);
 fmt_fir_tscale = 0.88;
-fmt_bw_lp_a    = ba.selectn(6, fmt_i, 1.00,  1.00,  0.82,  0.66,   0.50,   0.42);
-fmt_dc_p       = ba.selectn(6, fmt_i, 0.9985, 0.9985, 0.9985, 0.998, 0.998,  0.991);
+fmt_bw_hz      = ba.selectn(6, fmt_i, 20000.0, 20000.0, 12035.0, 7572.0, 4865.0, 3823.0);
+fmt_bw_lp_a    = ba.if(fmt_i <= 1, 1.0, ema_hz(fmt_bw_hz));
+fmt_dc_hz      = ba.selectn(6, fmt_i, 10.5,  10.5,  10.5,    14.0,   14.0,   63.5);
+fmt_dc_p       = 1.0 - ema_hz(fmt_dc_hz);
 
-// Head-bump / body resonator biquad coeffs @ 44.1 kHz
-hb_b0          = ba.selectn(6, fmt_i,  0.007683,  0.005021,  0.002732,  0.002558,  0.002106,  0.003549);
-hb_a1          = ba.selectn(6, fmt_i, -1.984319, -1.989813, -1.994485, -1.994843, -1.995755, -1.992816);
-hb_a2          = ba.selectn(6, fmt_i,  0.984633,  0.989959,  0.994535,  0.994884,  0.995787,  0.992902);
+// Head-bump / body TPT SVF bandpass resonator (Hz & Q, unconditionally float32-stable at all SRs)
+fmt_hb_hz      = ba.selectn(6, fmt_i, 125.0, 85.0, 50.0, 45.0, 40.0, 65.0);
+fmt_hb_q       = ba.selectn(6, fmt_i, 1.15,  1.20, 1.30, 1.25, 1.35, 1.30);
 hb_gain        = 1.28;
 
 // Transport wow/flutter rates (Hz) and depth multiplier
@@ -115,20 +127,22 @@ ja_1mc     = 1.0 - ja_c;
 ja_inv_k   = 1.0 / max(0.04, ja_1mc * ja_k);
 ja_c_inv_a = ja_c * ja_inv_a;
 
-// 4x oversampled midpoint hysteresis (176.4 kHz) via compile-time-inlined `zm_ja_hyst_step`:
+// 4x oversampled midpoint hysteresis via compile-time-inlined `zm_ja_hyst_step`:
 //   - Linearly interpolates h' -> h into 4 quarter-steps (0.25, 0.50, 0.75, 1.00)
-//   - Runs 4 Jiles-Atherton hysteresis sub-steps (leak = 0.999925 -> 0.9997/sample)
+//   - Runs 4 Jiles-Atherton hysteresis sub-steps (75.6 ms DC leak across 4x rate)
 //   - Applies 4x C^1 cubic soft flux ceiling and pair-averages 4x -> 2x (y0, y1)
+ja_leak = 1.0 - ema_ms(4.0 * 75.6);
+
 ja_step_4x(h_prev, h_curr, m_prev) = m3, y0, y1
     with {
         stp = 0.25 * (h_curr - h_prev);
         h0  = h_prev + stp;
         h1  = h_prev + 2.0 * stp;
         h2  = h_curr - stp;
-        m0  = zm_ja_hyst_step(m_prev, h_prev, h0,     ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, 0.999925);
-        m1  = zm_ja_hyst_step(m0,     h0,     h1,     ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, 0.999925);
-        m2  = zm_ja_hyst_step(m1,     h1,     h2,     ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, 0.999925);
-        m3  = zm_ja_hyst_step(m2,     h2,     h_curr, ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, 0.999925);
+        m0  = zm_ja_hyst_step(m_prev, h_prev, h0,     ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, ja_leak);
+        m1  = zm_ja_hyst_step(m0,     h0,     h1,     ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, ja_leak);
+        m2  = zm_ja_hyst_step(m1,     h1,     h2,     ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, ja_leak);
+        m3  = zm_ja_hyst_step(m2,     h2,     h_curr, ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, ja_leak);
         y0  = 0.5 * (zm_soft_clip(1.45 * m0) + zm_soft_clip(1.45 * m1));
         y1  = 0.5 * (zm_soft_clip(1.45 * m2) + zm_soft_clip(1.45 * m3));
     };
@@ -158,7 +172,7 @@ bw_ceiling(x) = lp1(fmt_bw_lp_a, x);
 // without adding 1x HF cubic aliasing to highs).
 head_bump_sat(x) = x + zm_soft_clip(hb_res * 0.90) * 1.1111111
     with {
-        hb_res = (bump * hb_gain) * fi.tf2(hb_b0, 0.0, -hb_b0, hb_a1, hb_a2, x);
+        hb_res = (bump * hb_gain) * fi.svf.bp(fmt_hb_hz, fmt_hb_q, x);
     };
 
 // Asymmetric attack/release envelope follower (0 trig, 1 state word)
@@ -170,12 +184,14 @@ env_ar(att, rel, x) = (step(abs(x)) ~ _)
 // Stereo-decorrelated band-limited oxide noise & Brownian transport drift
 n_raw         = no.noise;
 n_raw_r       = (n_raw * 17.317) - float(int(n_raw * 17.317));
+alpha_hiss    = ema_hz(3823.0);
+alpha_drift   = ema_hz(3.16);
 // Warmer oxide grain profile (injected pre-dc_block so dc_block removes sub-LF, 1 state word/ch)
-hiss_shape(n) = lp1(0.42, n);
+hiss_shape(n) = lp1(alpha_hiss, n);
 
 // Heavily low-passed Brownian pinch-roller drift (2 state words total)
-drift_l       = aa.clip(-1.0, 1.0, lp1(0.00045, n_raw) * 32.0);
-drift_r       = aa.clip(-1.0, 1.0, lp1(0.00045, n_raw_r) * 32.0);
+drift_l       = aa.clip(-1.0, 1.0, lp1(alpha_drift, n_raw) * 32.0);
+drift_r       = aa.clip(-1.0, 1.0, lp1(alpha_drift, n_raw_r) * 32.0);
 
 // ---- 4. Organic Wow, Flutter, Brownian Drift, Capstan Drag & FM-to-AM Dropouts ----
 wow_l     = zm_osc(wow_hz);
@@ -183,7 +199,8 @@ wow_r     = zm_oscp(wow_hz, 1.5707963);
 flt_l     = zm_osc(flt_hz);
 flt_r     = zm_oscp(flt_hz, 2.0943951);
 
-mod_depth = flutter * flutter * 56.0 * fmt_mod_scale;
+// 1.270 ms peak wow/flutter excursion (56.0 samples @ 44.1 kHz)
+mod_depth = flutter * flutter * (0.001 * 1.270 * SR) * fmt_mod_scale;
 // FM-to-AM spacing-loss coupling: subtle HF shimmer/dropouts synchronized with flutter & drift
 drop_l    = max(0.0, 0.55 * flt_l + 0.45 * drift_l) * flutter * 0.095;
 drop_r    = max(0.0, 0.55 * flt_r + 0.45 * drift_r) * flutter * 0.095;
@@ -197,14 +214,15 @@ pre_stage(x) = ((u_b + 0.08 * drive * u_b * u_b) / (1.0 + 0.12 * drive * u_b * u
         u_b = x * (1.0 + 0.85 * drive);
     };
 
-// Narrow-track VHS stereo crosstalk + subtle R azimuth skew
+// Narrow-track VHS stereo crosstalk + subtle R azimuth skew (SR-scaled 0.0227 ms derivative)
 xtalk_vhs(l, r) = yL, yR
     with {
-        hpL  = l - l';
-        hpR  = r - r';
-        r_az = r + fmt_xtalk * 0.35 * (r' - r);
-        yL   = l    + fmt_xtalk * (0.06 * r_az + 0.08 * hpR);
-        yR   = r_az + fmt_xtalk * (0.06 * l    + 0.08 * hpL);
+        dt_sc = 0.001 * 0.02268 * SR;
+        hpL   = (l - l') * dt_sc;
+        hpR   = (r - r') * dt_sc;
+        r_az  = r + fmt_xtalk * 0.35 * (r' - r) * dt_sc;
+        yL    = l    + fmt_xtalk * (0.06 * r_az + 0.08 * hpR);
+        yR    = r_az + fmt_xtalk * (0.06 * l    + 0.08 * hpL);
     };
 
 // ---- 5. Complete Stereo Tape Channel (Sweet-Spot Auto-Gain & Parallel Mix) ----
@@ -229,25 +247,33 @@ tape_ch(hiss, h1_mod, d_mod, x) = x
     : zm_fdelay3(d_mod);
 
 process(l, r) = (l, r) <: (
-        (de.delay(256, 125), de.delay(256, 125)),
+        ((zm_delay(dry_dly) : zm_allpass1(0.236471)), (zm_delay(dry_dly) : zm_allpass1(0.236471))),
         ((tape_ch(hiss_l, fir_h1_l, d_l), tape_ch(hiss_r, fir_h1_r, d_r))
             : xtalk_vhs
             : (*(makeup), *(makeup)))
     ) : mix_st
     with {
-        // Bass-weighted capstan drag & modulation-noise envelope (2 state words total)
-        bass_in    = lp1(0.035, 0.5 * (l + r));
-        drag_env   = env_ar(0.008, 0.0006, bass_in);
-        drag_samps = drag_env * (2.5 + 14.0 * drive) * flutter * (0.35 + 0.65 * flutter) * fmt_mod_scale;
+        // Bass-weighted capstan drag (252 Hz LPF, 2.8 ms attack, 37.8 ms release) & modulation-noise envelope
+        alpha_bass = ema_hz(252.0);
+        att_drag   = ema_ms(2.8);
+        rel_drag   = ema_ms(37.8);
+        bass_in    = lp1(alpha_bass, 0.5 * (l + r));
+        drag_env   = env_ar(att_drag, rel_drag, bass_in);
+        drag_ms    = drag_env * (0.0567 + 0.3175 * drive) * flutter * (0.35 + 0.65 * flutter) * fmt_mod_scale;
+        drag_samps = 0.001 * drag_ms * SR;
 
         // Signal-modulated oxide hiss (modulation noise: +-18% grain riding on loud notes)
         hiss_env   = 0.82 + 0.48 * min(1.0, drag_env * 2.8);
         hiss_l     = hiss_shape(n_raw)   * fmt_hiss_lvl * hiss_env;
         hiss_r     = hiss_shape(n_raw_r) * fmt_hiss_lvl * hiss_env;
 
-        // Organic stereo transport delay: wow + flutter + Brownian drift + capstan drag
-        d_l = aa.clip(4.0, 248.0, 124.0 + mod_depth * (0.55 * wow_l + 0.23 * flt_l + 0.22 * drift_l) + drag_samps);
-        d_r = aa.clip(4.0, 248.0, 124.0 + mod_depth * (0.55 * wow_r + 0.23 * flt_r + 0.22 * drift_r) + drag_samps);
+        // Organic stereo transport delay: 2.812 ms center (124 samples @ 44.1 kHz; +1 sample in dry_dly for playhead FIR)
+        base_dly = 0.001 * 2.8118 * SR;
+        min_dly  = 0.001 * 0.0907 * SR;
+        max_dly  = 0.001 * 5.6236 * SR;
+        dry_dly  = int(floor(base_dly + 0.5)) + 1;
+        d_l = aa.clip(min_dly, max_dly, base_dly + mod_depth * (0.55 * wow_l + 0.23 * flt_l + 0.22 * drift_l) + drag_samps);
+        d_r = aa.clip(min_dly, max_dly, base_dly + mod_depth * (0.55 * wow_r + 0.23 * flt_r + 0.22 * drift_r) + drag_samps);
 
         mix_st(dl, dr, wl, wr) = (dl + mix * (wl - dl)) * level, (dr + mix * (wr - dr)) * level;
     };

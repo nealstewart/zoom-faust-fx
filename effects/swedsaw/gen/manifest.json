@@ -5,13 +5,13 @@
   "version": "1.00",
   "display": "SWED SAW",
   "badge": "SW",
-  "description": "High-gain Swedish chainsaw distortion with dual-band resonant mid/high gyrator EQ. Thanks to Yoshinori Ikegami (Boss HM-2 gyrator-EQ distortion circuit).",
-  "dspload": 27,
+  "description": "True-stereo high-gain Swedish chainsaw distortion with shared thermal sag, PCB crosstalk, and dual-band resonant mid/high gyrator EQ. Thanks to Yoshinori Ikegami (Boss HM-2 gyrator-EQ distortion circuit).",
+  "dspload": 40.12,
   "kernel": "swedsaw.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 136,
+  "state_bytes": 188,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -47,5 +47,5 @@
     }
   ],
   "credits": "Yoshinori Ikegami (Boss HM-2 Heavy Metal gyrator-EQ distortion circuit)",
-  "source_sha256": "295e6c45c555e6f65ee2dfa03f226b6e67189975af4232179adf1b460e499359"
+  "source_sha256": "997ce182c51f3adc9a76654eae2cbe094886820f0867bb66221ffcaf1377c525"
 }

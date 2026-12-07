@@ -428,7 +428,10 @@ def _run(fn, kind: str, ovs: int, heavy: bool) -> list[float]:
     fir_half = FIR_HALF_BASE * ovs if ovs > 1 else 0
     out = (ctypes.c_float * n_base)()
     fn(FS_INT * ovs, ovs, int(heavy), stim, len(stim), fir, fir_half, out, n_base)
-    return list(out)
+    res = list(out)
+    if not all(math.isfinite(v) for v in res):
+        raise RuntimeError(f"Non-finite (NaN/Inf) output at {ovs}x ({FS_INT * ovs} Hz, kind={kind}, heavy={heavy})")
+    return res
 
 
 def analyze_1x_vs_8x(y1: list[float], y8: list[float], win: list[float]) -> tuple[float, float, float]:

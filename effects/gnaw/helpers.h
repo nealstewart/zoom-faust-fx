@@ -1,20 +1,24 @@
-/* effects/slewdrv/helpers.h
+/* effects/gnaw/helpers.h
  *
  * Smooth LM308 bipolar differential-pair transconductance slew-rate step:
- *   ds = ms * tanh((target - s) / (4.0 * ms))
- * Uses zero-libm preamble primitives (`sh_tanhf`, `sh_rcp_pos`) so it builds
- * cleanly on TI C674x, WebAssembly, and native test harnesses.
+ *   ds = ms * soft_sat(d * 1.25)
+ * Uses a division-free C^2-continuous quintic saturator matched to tanh(d * 1.25)
+ * (unit small-signal slope, exact +/-1.0 ceiling, zero curvature jump at clamp,
+ * and 0 sh_rcp_pos reciprocals across the 8 serial sub-steps per stereo frame).
+ * Decouples the differential-pair knee width from the sample-rate-scaled step
+ * ceiling `ms` so thermal sag and oversampling never sharpen the turnaround.
  */
-#ifndef SLEWDRV_HELPERS_H
-#define SLEWDRV_HELPERS_H
+#ifndef GNAW_HELPERS_H
+#define GNAW_HELPERS_H
 
 #ifdef __TI_COMPILER_VERSION__
 #pragma FUNC_ALWAYS_INLINE(rat_slew_step)
 #endif
 
 static inline float rat_slew_step(float s, float target, float ms) {
-    float d = target - s;
-    return s + ms * sh_tanhf(d * sh_rcp_pos(4.0f * ms));
+    float u  = sh_clipf((target - s) * 0.6666667f, -1.0f, 1.0f);
+    float u2 = u * u;
+    return s + ms * u * (1.875f - u2 * (1.25f - 0.375f * u2));
 }
 
-#endif /* SLEWDRV_HELPERS_H */
+#endif /* GNAW_HELPERS_H */

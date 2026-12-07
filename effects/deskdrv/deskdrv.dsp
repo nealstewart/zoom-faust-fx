@@ -39,58 +39,110 @@ import("stdfaust.lib");
 import("zoom.lib");
 
 // ---- 6 Knobs (preserving existing Desk Drive layout & ID 07001130) ----
-gain_knob  = hslider("Gain[1][tooltip:Console mic-preamp Trim overload (0 = warm glue, 100 = crushed gabber/EBM).]", 55, 0, 100, 1) * 0.01 : si.smoo;
-low_knob   = hslider("Low[2][tooltip:80 Hz Mackie channel-strip Low shelf (50 = flat, 0 = -15 dB cut, 100 = +15 dB boost).]", 50, 0, 100, 1) * 0.01 : si.smoo;
-mid_knob   = hslider("Mid[3][tooltip:2.5 kHz Mackie channel-strip Mid bell (50 = flat, 0 = -15 dB scoop, 100 = +15 dB bite).]", 60, 0, 100, 1) * 0.01 : si.smoo;
-high_knob  = hslider("High[4][tooltip:12 kHz Mackie channel-strip High shelf (50 = flat, 0 = -15 dB dark, 100 = +15 dB air).]", 45, 0, 100, 1) * 0.01 : si.smoo;
-mix_knob   = hslider("Mix[5][tooltip:Parallel dry/wet blend (100 = full console strip).]", 100, 0, 100, 1) * 0.01 : si.smoo;
-level_knob = hslider("Level[6][curve:stock_vol][tooltip:Channel fader output level (80 is unity at nominal MS-70CDR+ bus level).]", 80, 0, 100, 1) : si.smoo;
+gain_knob  = hslider("Gain[1][tooltip:Console mic-preamp Trim overload (0 = warm glue, 100 = crushed gabber/EBM).]", 55, 0, 100, 1) * 0.01;
+low_knob   = hslider("Low[2][tooltip:80 Hz Mackie channel-strip Low shelf (50 = flat, 0 = -15 dB cut, 100 = +15 dB boost).]", 50, 0, 100, 1) * 0.01;
+mid_knob   = hslider("Mid[3][tooltip:2.5 kHz Mackie channel-strip Mid bell (50 = flat, 0 = -15 dB scoop, 100 = +15 dB bite).]", 60, 0, 100, 1) * 0.01;
+high_knob  = hslider("High[4][tooltip:12 kHz Mackie channel-strip High shelf (50 = flat, 0 = -15 dB dark, 100 = +15 dB air).]", 45, 0, 100, 1) * 0.01;
+mix_knob   = hslider("Mix[5][tooltip:Parallel dry/wet blend (100 = full console strip).]", 100, 0, 100, 1) * 0.01;
+level_knob = hslider("Level[6][curve:stock_vol][tooltip:Channel fader output level (80 is unity at nominal MS-70CDR+ bus level).]", 80, 0, 100, 1);
 
 // ---- 1. Console Thermal, Noise & 3-Band Mackie EQ Parameters ----
-nL        = no.noise;
-// Smooth ~0.7 Hz thermal/Brownian drift derived from nL (saves 4 state words vs no.lfnoise)
-drift     = aa.clip(-1.0, 1.0, (0.01 * nL) : (+ ~ *(0.9999)));
-base_gain = 1.2 + 4.0 * gain_knob + 28.0 * gain_knob * gain_knob * gain_knob;
-bias_base = 0.04 * gain_knob;
-hiss_amp  = 0.000004 + 0.000025 * gain_knob;
+SR         = ma.SR;
+PI         = ma.PI;
+nL         = no.noise;
+// Smooth ~0.70 Hz thermal/Brownian drift derived from nL (saves 4 state words vs no.lfnoise)
+pole_drift = exp(-2.0 * PI * 0.70 / SR);
+drift      = aa.clip(-1.0, 1.0, ((1.0 - pole_drift) * 100.0 * nL) : (+ ~ *(pole_drift)));
+base_gain  = 1.2 + 4.0 * gain_knob + 28.0 * gain_knob * gain_knob * gain_knob;
+bias_base  = 0.04 * gain_knob;
+hiss_amp   = 0.000004 + 0.000025 * gain_knob;
 
 // Real Mackie 1202 / CR-1604 +-15 dB shelving & peaking ranges (50 = 0 dB)
-g_low_db  = (low_knob  - 0.5) * 30.0;
-g_mid_db  = (mid_knob  - 0.5) * 30.0;
-g_high_db = (high_knob - 0.5) * 30.0;
+g_low_db   = (low_knob  - 0.5) * 30.0;
+g_mid_db   = (mid_knob  - 0.5) * 30.0;
+g_high_db  = (high_knob - 0.5) * 30.0;
 
 // Unity-calibrated makeup compensation near Level = 80 across Gain sweep
-makeup    = (0.62 / (1.0 + 2.2 * gain_knob - 0.9 * gain_knob * gain_knob)) * level_knob;
+makeup     = (0.62 / (1.0 + 2.2 * gain_knob - 0.9 * gain_knob * gain_knob)) * level_knob;
+
+// SR-relative time constants (ms) & filter cutoffs (Hz)
+att_th      = 1.0 - exp(-1.0 / (0.001 * 61.0 * SR));
+rel_th      = 1.0 - exp(-1.0 / (0.001 * 270.0 * SR));
+cap_decay   = exp(-1.0 / (0.001 * 18.9 * SR));
+cap_charge  = 1.0 - exp(-1.0 / (0.001 * 6.5 * SR));
+alpha_in_hp = 1.0 - exp(-2.0 * PI * 20.0 / SR);
+alpha_dc    = 1.0 - exp(-2.0 * PI * 3.5 / SR);
 
 // ---- 2. Op-Amp Die Temperature Follower (`~` state) ----
-temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, 0.000372, 0.000084) * (pwr - prev_temp);
+temp_step(pwr, prev_temp) = prev_temp + ba.if(pwr > prev_temp, att_th, rel_th) * (pwr - prev_temp);
 junction_temp(pwr) = (temp_step(pwr) ~ _);
 
-// ---- 3. 4x Oversampled Coupling-Cap + Preamp Clipper + 4-Pole Butterworth Decimation ----
-mack_clip(x, asym, pos_lim, neg_lim) =
-    aa.clip(neg_lim, pos_lim, xc * (1.35 - 0.20 * xc * xc))
+// ---- 3. 4x Oversampled Coupling-Cap + Preamp Clipper + Polyphase Halfband ----
+// 1-state-word Direct Form II 1st-order allpass: H(z) = (g + z^-1) / (1 + g * z^-1)
+ap1(g, x) = (step(x) ~ _) : !, _
     with {
-        xw = x + asym * x * abs(x);
-        xc = aa.clip(-1.5, 1.5, xw);
+        step(u, wp) = w, g * w + wp
+            with { w = u - g * wp; };
     };
 
-mack_cap_step(p_in, t_in, asym_k, pos_lim, neg_lim, cap) =
+ap1_2ticks(g, u0, u1) = (tick2(u0, u1) ~ _) : !, _, _
+    with {
+        tick2(x0, x1, wp) = w1, y0, y1
+            with {
+                w0 = x0 - g * wp;
+                y0 = g * w0 + wp;
+                w1 = x1 - g * w0;
+                y1 = g * w1 + w0;
+            };
+    };
+
+hb_up4(x) = x0, x1, x2, x3
+    with {
+        u0 = ap1(0.236471, x);
+        u1 = ap1(0.714542, x);
+        b0 = ap1_2ticks(0.126000, u0, u1);
+        b1 = ap1_2ticks(0.565000, u0, u1);
+        x0 = b0 : _, !;
+        x2 = b0 : !, _;
+        x1 = b1 : _, !;
+        x3 = b1 : !, _;
+    };
+
+hb_decim4(c0, c1, c2, c3) =
+    0.5 * (ap1(0.236471, d1) + ap1(0.714542, d0))
+    with {
+        a  = ap1_2ticks(0.126000, c1, c3);
+        b  = ap1_2ticks(0.565000, c0, c2);
+        d0 = 0.5 * ((a : _, !) + (b : _, !));
+        d1 = 0.5 * ((a : !, _) + (b : !, _));
+    };
+
+mack_clip(x, asym, pos_lim, neg_lim) =
+    0.5 * ((pos_lim - neg_lim) * s + (pos_lim + neg_lim) * s * s)
+    with {
+        xc0 = aa.clip(-1.5, 1.5, x);
+        xw  = x + 0.35 * asym * xc0 * xc0;
+        xc  = aa.clip(-1.0, 1.0, xw * 0.72);
+        xc2 = xc * xc;
+        s   = xc * (1.875 - xc2 * (1.25 - 0.375 * xc2));
+    };
+
+mack_cap_step(asym_k, pos_lim, neg_lim, cap, x0, x1, x2, x3) =
     next_cap, c0, c1, c2, c3
     with {
-        stp      = 0.25 * (t_in - p_in);
         b        = bias_base - cap;
-        c0       = mack_clip(p_in + stp + b,       asym_k, pos_lim, neg_lim);
-        c1       = mack_clip(p_in + 2.0 * stp + b, asym_k, pos_lim, neg_lim);
-        c2       = mack_clip(t_in - stp + b,       asym_k, pos_lim, neg_lim);
-        u3       = t_in + b;
-        c3       = mack_clip(u3,                   asym_k, pos_lim, neg_lim);
+        c0       = mack_clip(x0 + b, asym_k, pos_lim, neg_lim);
+        c1       = mack_clip(x1 + b, asym_k, pos_lim, neg_lim);
+        c2       = mack_clip(x2 + b, asym_k, pos_lim, neg_lim);
+        u3       = x3 + b;
+        c3       = mack_clip(u3,     asym_k, pos_lim, neg_lim);
         i_cap    = aa.clip(-1.5, 1.5, u3 - c3);
-        next_cap = aa.clip(-0.38, 0.38, 0.9988 * cap + 0.0035 * i_cap);
+        next_cap = aa.clip(-0.38, 0.38, cap_decay * cap + cap_charge * i_cap);
     };
 
 coupled_mack(x_scaled, asym_k, pos_lim, neg_lim) =
-    (mack_cap_step(x_scaled', x_scaled, asym_k, pos_lim, neg_lim) ~ _)
-    : !, zm_decim4_butter;
+    hb_up4(x_scaled) : (mack_cap_step(asym_k, pos_lim, neg_lim) ~ _)
+    : !, hb_decim4;
 
 // ---- 4. 3-Band Mackie 1202 / CR-1604 Channel-Strip EQ ----
 // Pre-warped symmetric 1st-order Baxandall shelves (exact +-7.5 dB midpoint at 80 Hz / 12 kHz)
@@ -104,9 +156,10 @@ mack_eq(y) = y
 
 // ---- 5. 4x Oversampled Post-EQ Summing Bus Op-Amp Clipper ----
 bus_clip(x, pos_b, neg_b) =
-    aa.clip(neg_b, pos_b, xc * (1.0 - 0.12 * xc * xc))
+    0.5 * ((pos_b - neg_b) * s + (pos_b + neg_b) * s * s)
     with {
-        xc = aa.clip(-1.66, 1.66, x);
+        xc = aa.clip(-1.0, 1.0, x * 0.66);
+        s  = xc * (1.5 - 0.5 * xc * xc);
     };
 
 bus_clip_4x(x, pos_b, neg_b) =
@@ -120,10 +173,10 @@ bus_clip_4x(x, pos_b, neg_b) =
     };
 
 // 1-pole ~20 Hz console input sub-rumble HPF (preserves 808 fundamentals, state-efficient)
-input_hpf(x) = x - ((0.002845 * x) : (+ ~ *(0.997155)));
+input_hpf(x) = x - ((alpha_in_hp * x) : (+ ~ *(1.0 - alpha_in_hp)));
 
 // 1-pole ~3.5 Hz DC blocker (replaces fi.dcblocker to fit 188-byte state budget)
-dc_block(x) = x - ((0.0005 * x) : (+ ~ *(0.9995)));
+dc_block(x) = x - ((alpha_dc * x) : (+ ~ *(1.0 - alpha_dc)));
 
 // ---- Complete Channel Strip (Preamp -> DC Block -> 3-Band EQ -> Bus Clipper) ----
 mack_channel(x_hp, hiss, gain_t, asym_t, pos_lim_t, neg_lim_t, pos_bus_t, neg_bus_t) =
@@ -134,11 +187,15 @@ mack_channel(x_hp, hiss, gain_t, asym_t, pos_lim_t, neg_lim_t, pos_bus_t, neg_bu
     };
 
 // ---- Stereo Console Bus (shared ±15V PSU sag, dual op-amp thermal state, PCB crosstalk) ----
-process(xL, xR) = (xL + mix_knob * (wetL - xL)),
-                  (xR + mix_knob * (wetR - xR))
+process(xL, xR) = (dryL + mix_knob * (wetL - dryL)),
+                  (dryR + mix_knob * (wetR - dryR))
     with {
-        hpL       = input_hpf(xL);
-        hpR       = input_hpf(xR);
+        sub20     = (0.5 * (xL + xR)) : *(alpha_in_hp) : (+ ~ *(1.0 - alpha_in_hp));
+        hpL       = xL - sub20;
+        hpR       = xR - sub20;
+        // Phase-aligned dry path matching 8-float hb_up4 + hb_decim4 + bus_clip_4x (~2.6 samples)
+        dryL      = ap1(-0.44, hpL);
+        dryR      = ap1(-0.44, hpR);
         hissL     = hiss_amp * nL;
         hissR     = -hiss_amp * nL;
 

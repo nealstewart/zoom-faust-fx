@@ -64,6 +64,17 @@ dat_comp   = 1.0 / (0.72 + 0.55 * dat_raw + 0.35 * dat_raw * dat_raw);
 wet_gain   = (0.44 * pre_comp * dat_comp * level_raw * mix_raw) : si.smoo;
 dry_gain   = 1.0 - mix_raw;
 
+// SR-relative time constants (ms) & filter cutoffs (Hz)
+SR          = ma.SR;
+PI          = ma.PI;
+cap_decay   = exp(-1.0 / (0.001 * 10.3 * SR));
+cap_charge  = 1.0 - exp(-1.0 / (0.001 * 6.0 * SR));
+pole_10hz   = exp(-2.0 * PI * 10.0 / SR);
+pole_20hz   = exp(-2.0 * PI * 20.0 / SR);
+pole_90hz   = exp(-2.0 * PI * 90.0 / SR);
+pole_100hz  = exp(-2.0 * PI * 100.0 / SR);
+pole_10khz  = exp(-2.0 * PI * 10000.0 / SR);
+
 // ---- Stage 1: 4x Oversampled Tascam -10 dBV Preamp + Coupling Cap ----
 tascam_clip(x, asym, pos_lim, neg_lim) =
     aa.clip(neg_lim, pos_lim, xc * (1.28 - 0.17 * xc * xc))
@@ -83,19 +94,19 @@ tascam_cap_step(p_in, t_in, pos_lim, neg_lim, cap) = next_cap, wet4
         c3       = tascam_clip(u3,                   pre_asym, pos_lim, neg_lim);
         wet4     = 0.125 * (c0 + 3.0 * (c1 + c2) + c3);
         i_cap    = aa.clip(-1.4, 1.4, u3 - c3);
-        next_cap = aa.clip(-0.22, 0.22, 0.9978 * cap + 0.0038 * i_cap);
+        next_cap = aa.clip(-0.22, 0.22, cap_decay * cap + cap_charge * i_cap);
     };
 
 // 1-pole HPF helper (1 state word per channel, zero extra delay words)
 hp1(p, x) = x - si.smooth(p, x);
 
 tascam_pre(x, pos_lim, neg_lim) =
-    ((tascam_cap_step(x', x, pos_lim, neg_lim) ~ _) : !, _) : hp1(0.998576);
+    ((tascam_cap_step(x', x, pos_lim, neg_lim) ~ _) : !, _) : hp1(pole_10hz);
 
 // ---- Stage 2: Pre-Bus Tascam Active 3-Band EQ (100 Hz / 1.5 kHz / 10 kHz) ----
 // 1st-order Baxandall shelves (+/-12 dB, 1-pole for compact C674x state) + SVF Mid bell (+/-12 dB)
-tascam_low(y)  = y + low_g  * si.smooth(0.985854, y);
-tascam_high(y) = y + high_g * hp1(0.240548, y);
+tascam_low(y)  = y + low_g  * si.smooth(pole_100hz, y);
+tascam_high(y) = y + high_g * hp1(pole_10khz, y);
 tascam_eq(y)   = y : tascam_low : fi.svf.bell(1500.0, 1.10, mid_db) : tascam_high;
 
 // ---- Stage 3: 4x Oversampled DAT Input Buffer Op-Amp (Tight, Glassy Knee) ----
@@ -150,18 +161,18 @@ process(xL, xR) = outL, outR
         jitR     = -jitL;
 
         // Input 20 Hz HPF (shared by dry & wet for phase-aligned Mix) + additive -10 dBV preamp noise
-        in_hpL   = hp1(0.997155, xL);
-        in_hpR   = hp1(0.997155, xR);
+        in_hpL   = hp1(pole_20hz, xL);
+        in_hpR   = hp1(pole_20hz, xR);
         hpL      = in_hpL + pre_hiss * nL;
         hpR      = in_hpR + pre_hiss * nR;
 
         // Match 10 Hz DC blocker + 1-sample sinc^3 decimation latency on the dry path
-        dryL     = hp1(0.998576, in_hpL)';
-        dryR     = hp1(0.998576, in_hpR)';
+        dryL     = hp1(pole_10hz, in_hpL)';
+        dryR     = hp1(pole_10hz, in_hpR)';
 
         // Shared +/-12V PSU rail sag (90 Hz sidechain HPF, 4 ms attack, 110 ms release)
-        sc_L     = hp1(0.987258, hpL);
-        sc_R     = hp1(0.987258, hpR);
+        sc_L     = hp1(pole_90hz, hpL);
+        sc_R     = hp1(pole_90hz, hpR);
         bus_pk   = max(abs(sc_L), abs(sc_R));
         sag_env  = an.amp_follower_ud(0.004, 0.110, bus_pk);
         pos_lim  = max(0.45, 0.86 * (1.0 - 0.16 * sag_env));
@@ -174,8 +185,9 @@ process(xL, xR) = outL, outR
         // Stage 2: Pre-bus Tascam 3-band EQ + subtle capacitive stereo PCB crosstalk
         eqL      = tascam_eq(preL);
         eqR      = tascam_eq(preR);
-        xtL      = 0.022 * (eqR - 0.85 * eqR');
-        xtR      = 0.022 * (eqL - 0.85 * eqL');
+        xt_sc    = 0.001 * 0.02268 * SR;
+        xtL      = 0.022 * (0.15 * eqR + 0.85 * (eqR - eqR') * xt_sc);
+        xtR      = 0.022 * (0.15 * eqL + 0.85 * (eqL - eqL') * xt_sc);
         busL     = (eqL + xtL) * dat_gain;
         busR     = (eqR + xtR) * dat_gain;
 

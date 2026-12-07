@@ -1,6 +1,10 @@
 /* effects/luxtape/helpers.h — Jiles-Atherton magnetic hysteresis C674x helper */
 
 #ifdef __TI_COMPILER_VERSION__
+/* Ensure Faust 2.88+ hoisted integer wrap helpers always inline on TI cl6x */
+#define faust_wrap_add(a, b) ((int)((uint32_t)(a) + (uint32_t)(b)))
+#define faust_wrap_sub(a, b) ((int)((uint32_t)(a) - (uint32_t)(b)))
+#define faust_wrap_mul(a, b) ((int)((uint32_t)(a) * (uint32_t)(b)))
 #pragma FUNC_ALWAYS_INLINE(sh_ja_hyst_step)
 #endif
 

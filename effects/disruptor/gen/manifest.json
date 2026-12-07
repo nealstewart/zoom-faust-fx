@@ -6,7 +6,7 @@
   "display": "DISRUPTOR",
   "badge": "DR",
   "description": "Envelope-driven unipolar AM contact disruptor with 110Hz sub anchor, bistable contact latch, squared RC recovery, and oxide-diode air-gap bleed.",
-  "dspload": 9,
+  "dspload": 8.48,
   "kernel": "disruptor.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -51,5 +51,5 @@
       "explanation": "Oxide-diode HF air-gap bleed and inductive arc snap."
     }
   ],
-  "source_sha256": "ee9311c67b7daf00499f72ecebc2599c38062e08fce9e26a39aeb5c9c69b8f16"
+  "source_sha256": "15a2f9b2725fb60049bc430f35e8430a49322a6534f0c3d852dc590956280e57"
 }

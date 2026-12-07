@@ -65,12 +65,17 @@ zero_off   = ba.selectn(4, mode_i,
                 0.85 * (2.6 * ss0 - 3.0 * ss0 * ss0 * ss0),
                 1.45 * s0 - 0.55 * s0_3 + 0.30 * sin(0.5 * sym_b0)) : si.smoo;
 
-// Pre-fold and post-fold 1-pole EMA alpha coefficients
+// Pre-fold and post-fold 1-pole EMA cutoffs in Hz (SR-relative)
 pre_n      = prelp_knob * 0.01;
-pre_a      = (0.048 + 0.90 * pre_n * pre_n) : si.smoo;
+pre_fc     = 345.0 * pow(20800.0 / 345.0, pow(max(1.0e-6, pre_n), 1.22));
+pre_a      = (1.0 - exp(-2.0 * ma.PI * pre_fc / ma.SR)) : si.smoo;
 
 tone_n     = tone_knob * 0.01;
-tone_a     = (0.08 + 0.88 * tone_n * tone_n) : si.smoo;
+tone_fc    = 585.0 * pow(22600.0 / 585.0, pow(max(1.0e-6, tone_n), 1.35));
+tone_a     = (1.0 - exp(-2.0 * ma.PI * tone_fc / ma.SR)) : si.smoo;
+
+pole_dc    = exp(-2.0 * ma.PI * 35.0 / ma.SR);
+dc_block(x) = x - si.smooth(pole_dc, x);
 
 // Gain-staged output trim so nominal 0.24 RMS sits near unity across Fold range
 out_trim   = (0.42 / (1.0 + 0.22 * fold_n)) : si.smoo;
@@ -87,7 +92,7 @@ wf_ch(x) = (x + mix_w * (wet - x)) * level_knob
         pre = x : fi.highpass(1, 30.0) : zm_ema(pre_a);
         wet = pre
             : fold4_adaa
-            : fi.dcblocker
+            : dc_block
             : zm_ema(tone_a)
             : *(out_trim)
             : zm_soft_clip;
