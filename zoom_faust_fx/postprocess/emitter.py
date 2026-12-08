@@ -175,6 +175,198 @@ def _unwrap_emitter_block(updated: str) -> str:
     return updated[first_nl + 1 : last_nl]
 
 
+def _fold_inline_consts_44100(inline_const_decls: List[str]) -> Optional[List[str]]:
+    """Pre-fold pure `SH_SAMPLE_RATE`-derived `const float/int st_[fi]ConstN` lines at 44.1 kHz.
+
+    TI `cl6x` cannot constant-fold `sh_rcp` (`_rcpsp`), `sh_expf` (union bit-cast), or `sh_tanf`
+    at compile time, causing every 16-frame audio block to recompute fixed 44.1 kHz constants
+    in the prologue. Emitting folded literals under `#ifdef __TI_COMPILER_VERSION__` eliminates
+    that prologue overhead on hardware while preserving dynamic `SH_SAMPLE_RATE` for WASM/tests.
+    """
+    if not inline_const_decls:
+        return None
+
+    env: dict[str, float | int] = {"SH_SAMPLE_RATE": 44100.0}
+
+    def _to_c_int(v: float | int) -> int:
+        iv = int(v)
+        # Signed 32-bit wrap semantics matching C `int` on C674x
+        iv &= 0xFFFFFFFF
+        return iv - 0x100000000 if iv >= 0x80000000 else iv
+
+    def _eval(node, src_bytes: bytes) -> Optional[float | int]:
+        n = unwrap_parens(node)
+        nt = n.type
+        if nt == "number_literal":
+            txt = node_text(n, src_bytes).strip().rstrip("fFuUlL")
+            try:
+                return int(txt, 0) if re.fullmatch(r"0[xX][0-9a-fA-F]+|\d+", txt) else float(txt)
+            except ValueError:
+                return None
+        if nt == "identifier":
+            return env.get(node_text(n, src_bytes).strip())
+        if nt == "unary_expression":
+            op = n.child_by_field_name("operator")
+            arg = n.child_by_field_name("argument")
+            if op is None or arg is None:
+                return None
+            val = _eval(arg, src_bytes)
+            if val is None:
+                return None
+            op_s = node_text(op, src_bytes).strip()
+            if op_s == "-":
+                return -val
+            if op_s == "+":
+                return +val
+            return None
+        if nt == "cast_expression":
+            ty = n.child_by_field_name("type")
+            inner = n.child_by_field_name("value")
+            if ty is None or inner is None:
+                return None
+            val = _eval(inner, src_bytes)
+            if val is None or not math.isfinite(float(val)):
+                return None
+            ty_s = node_text(ty, src_bytes).strip()
+            if ty_s == "float":
+                return float(val)
+            if ty_s == "int":
+                return _to_c_int(val)
+            return None
+        if nt == "binary_expression":
+            left = n.child_by_field_name("left")
+            op = n.child_by_field_name("operator")
+            right = n.child_by_field_name("right")
+            if left is None or op is None or right is None:
+                return None
+            lv = _eval(left, src_bytes)
+            rv = _eval(right, src_bytes)
+            if lv is None or rv is None:
+                return None
+            op_s = node_text(op, src_bytes).strip()
+            if op_s == "+":
+                return lv + rv
+            if op_s == "-":
+                return lv - rv
+            if op_s == "*":
+                return lv * rv
+            if op_s == "/":
+                if rv == 0:
+                    return None
+                if isinstance(lv, int) and isinstance(rv, int):
+                    return int(lv / rv)
+                return float(lv) / float(rv)
+            return None
+        if nt == "call_expression":
+            fn = n.child_by_field_name("function")
+            args_node = n.child_by_field_name("arguments")
+            if fn is None or args_node is None:
+                return None
+            fname = node_text(fn, src_bytes).strip()
+            raw_args = [c for c in args_node.children if c.is_named]
+            vals = [_eval(a, src_bytes) for a in raw_args]
+            if any(v is None or not math.isfinite(float(v)) for v in vals):
+                return None
+            fvals = [float(v) for v in vals]
+            try:
+                if fname == "sh_fdiv" and len(fvals) == 2 and abs(fvals[1]) > 1e-18:
+                    return fvals[0] / fvals[1]
+                if fname == "sh_rcp" and len(fvals) == 1 and abs(fvals[0]) > 1e-18:
+                    return 1.0 / fvals[0]
+                if fname == "sh_rcp_pos" and len(fvals) == 1 and fvals[0] > 1e-18:
+                    return 1.0 / fvals[0]
+                if fname == "sh_minf" and len(fvals) == 2:
+                    return min(fvals[0], fvals[1])
+                if fname == "sh_maxf" and len(fvals) == 2:
+                    return max(fvals[0], fvals[1])
+                if fname == "sh_clipf" and len(fvals) == 3:
+                    return min(fvals[2], max(fvals[1], fvals[0]))
+                if fname == "sh_fabsf" and len(fvals) == 1:
+                    return abs(fvals[0])
+                if fname == "sh_floorf" and len(fvals) == 1:
+                    return float(math.floor(fvals[0]))
+                if fname == "sh_ceilf" and len(fvals) == 1:
+                    return float(math.ceil(fvals[0]))
+                if fname == "sh_roundf" and len(fvals) == 1:
+                    return float(math.floor(fvals[0] + 0.5))
+                if fname == "sh_sqrtf" and len(fvals) == 1 and fvals[0] >= 0.0:
+                    return math.sqrt(fvals[0])
+                if fname == "sh_expf" and len(fvals) == 1:
+                    return math.exp(max(-20.0, min(20.0, fvals[0])))
+                if fname == "sh_exp2f" and len(fvals) == 1:
+                    return math.pow(2.0, max(-28.0, min(28.0, fvals[0])))
+                if fname == "sh_logf" and len(fvals) == 1 and fvals[0] > 1e-18:
+                    return math.log(fvals[0])
+                if fname == "sh_log2f" and len(fvals) == 1 and fvals[0] > 1e-18:
+                    return math.log2(fvals[0])
+                if fname == "sh_log10f" and len(fvals) == 1 and fvals[0] > 1e-18:
+                    return math.log10(fvals[0])
+                if fname == "sh_powf" and len(fvals) == 2 and fvals[0] > 1e-18:
+                    return math.pow(fvals[0], fvals[1])
+                if fname == "sh_sinf" and len(fvals) == 1:
+                    return math.sin(fvals[0])
+                if fname == "sh_cosf" and len(fvals) == 1:
+                    return math.cos(fvals[0])
+                if fname == "sh_tanf" and len(fvals) == 1 and abs(fvals[0]) <= 1.42:
+                    return math.tan(fvals[0])
+                if fname == "sh_tanhf" and len(fvals) == 1:
+                    return math.tanh(fvals[0])
+                if fname == "mydsp_faustpower2_f" and len(fvals) == 1:
+                    return fvals[0] * fvals[0]
+                if fname == "mydsp_faustpower3_f" and len(fvals) == 1:
+                    return fvals[0] * fvals[0] * fvals[0]
+                if fname == "mydsp_faustpower4_f" and len(fvals) == 1:
+                    x2 = fvals[0] * fvals[0]
+                    return x2 * x2
+                if fname == "faustmini" and len(vals) == 2:
+                    return min(_to_c_int(vals[0]), _to_c_int(vals[1]))
+                if fname == "faustmaxi" and len(vals) == 2:
+                    return max(_to_c_int(vals[0]), _to_c_int(vals[1]))
+                if fname == "faust_wrap_add" and len(vals) == 2:
+                    return _to_c_int(_to_c_int(vals[0]) + _to_c_int(vals[1]))
+                if fname == "faust_wrap_sub" and len(vals) == 2:
+                    return _to_c_int(_to_c_int(vals[0]) - _to_c_int(vals[1]))
+                if fname == "faust_wrap_mul" and len(vals) == 2:
+                    return _to_c_int(_to_c_int(vals[0]) * _to_c_int(vals[1]))
+            except (ValueError, OverflowError, ZeroDivisionError):
+                return None
+        return None
+
+    folded: List[str] = []
+    any_folded = False
+    decl_re = re.compile(r"^(\s*const\s+(float|int)\s+(st_[fi]Const\d+)\s*=\s*)(.+?)\s*;\s*$")
+    for line in inline_const_decls:
+        m = decl_re.match(line)
+        if not m:
+            folded.append(line)
+            continue
+        prefix, ctype, name, rhs = m.group(1), m.group(2), m.group(3), m.group(4)
+        src_bytes, body = _parse_emitter_block(f"float _v = {rhs};")
+        init_nodes = find_nodes(body, "init_declarator")
+        val = None
+        if init_nodes:
+            vnode = init_nodes[0].child_by_field_name("value")
+            if vnode is not None:
+                val = _eval(vnode, src_bytes)
+        if val is not None and math.isfinite(float(val)):
+            if ctype == "int":
+                iv = _to_c_int(val)
+                env[name] = iv
+                folded.append(f"{prefix}{iv};")
+            else:
+                fv = float(val)
+                env[name] = fv
+                lit = f"{fv:.8g}"
+                if "." not in lit and "e" not in lit and "E" not in lit:
+                    lit += ".0"
+                folded.append(f"{prefix}{lit}f;")
+            any_folded = True
+        else:
+            folded.append(line)
+
+    return folded if any_folded else None
+
+
 def _emit_c674x_kernel_from_parts(
     meta: FaustMeta,
     params: List[FaustParam],
@@ -478,7 +670,17 @@ def _emit_c674x_kernel_from_parts(
         pre_loop_clean, loop_inner_clean, inline_const_decls, hoisted_bases=hoisted_smoo_bases
     )
 
-    smoo_lines = list(inline_const_decls)
+    folded_const_decls = _fold_inline_consts_44100(inline_const_decls)
+    if folded_const_decls is not None:
+        smoo_lines = [
+            "#ifdef __TI_COMPILER_VERSION__",
+            *folded_const_decls,
+            "#else",
+            *inline_const_decls,
+            "#endif",
+        ]
+    else:
+        smoo_lines = list(inline_const_decls)
     if smoo_bindings or remaining_init_consts or sdram_arr_list or has_extra_init:
         smoo_lines.append("    if (pstate->init_magic != 0x46535431u) {")
         if has_extra_init:

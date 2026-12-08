@@ -41,7 +41,7 @@ declare zd2_display "LUX TAPE";
 declare zd2_badge "LT";
 declare description "Boutique 4x-oversampled 6-format stereo tape saturation (30 IPS, 15 IPS, 7.5 IPS, CrO2, Ferric, VHS) with nonlinear bias physics, FET bloom, capstan drag, Brownian drift, FM-to-AM dropouts, modulation noise, and Strymon Deco-inspired parallel mix bloom. Thanks to Jatin Chowdhury (CHOW Tape Jiles-Atherton hysteresis).";
 declare credits "Jatin Chowdhury (CHOW Tape Jiles-Atherton hysteresis model)";
-declare zd2_dspload "53";
+declare zd2_dspload "48";
 
 import("stdfaust.lib");
 import("zoom.lib");
@@ -119,32 +119,27 @@ fmt_xtalk      = ba.if(fmt_i == 5, 1.0, 0.0);
 //     magnetic zero-crossing deadzone; high Bias = linearized reversible curve + HF self-erasure)
 over_bias  = max(0.0, bias - 0.5) * 2.0;   // 0 for Bias<=50, 1 at Bias=100
 
-ja_a       = fmt_a0 - fmt_a_drv * drive;
-ja_inv_a   = 1.0 / ja_a;
-ja_k       = 0.47875;
-ja_c       = 0.05 + 0.85 * sqrt(bias);
-ja_1mc     = 1.0 - ja_c;
-ja_inv_k   = 1.0 / max(0.04, ja_1mc * ja_k);
-ja_c_inv_a = ja_c * ja_inv_a;
+ja_a          = fmt_a0 - fmt_a_drv * drive;
+ja_inv_a      = 1.05 / ja_a;
+ja_k          = 0.47875;
+ja_c          = 0.05 + 0.85 * sqrt(bias);
+ja_1mc        = 1.0 - ja_c;
+ja_1mc_inv_k  = ja_1mc / max(0.04, ja_1mc * ja_k);
+ja_9c_inv_a   = 9.0 * ja_c * ja_inv_a;
 
-// 4x oversampled midpoint hysteresis via compile-time-inlined `zm_ja_hyst_step`:
-//   - Linearly interpolates h' -> h into 4 quarter-steps (0.25, 0.50, 0.75, 1.00)
-//   - Runs 4 Jiles-Atherton hysteresis sub-steps (75.6 ms DC leak across 4x rate)
-//   - Applies 4x C^1 cubic soft flux ceiling and pair-averages 4x -> 2x (y0, y1)
-ja_leak = 1.0 - ema_ms(4.0 * 75.6);
+// 4x oversampled (176.4 kHz) midpoint hysteresis via compile-time-inlined `zm_ja_hyst2_step`:
+//   - Runs 2 pairs of Jiles-Atherton quarter-steps (4x rate, 75.6 ms DC leak)
+//   - Applies 2x (88.2 kHz) C^1 cubic soft flux ceiling into the polyphase halfband decimator
+ja_leak2 = 1.0 - ema_ms(2.0 * 75.6);
 
 ja_step_4x(h_prev, h_curr, m_prev) = m3, y0, y1
     with {
         stp = 0.25 * (h_curr - h_prev);
-        h0  = h_prev + stp;
-        h1  = h_prev + 2.0 * stp;
-        h2  = h_curr - stp;
-        m0  = zm_ja_hyst_step(m_prev, h_prev, h0,     ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, ja_leak);
-        m1  = zm_ja_hyst_step(m0,     h0,     h1,     ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, ja_leak);
-        m2  = zm_ja_hyst_step(m1,     h1,     h2,     ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, ja_leak);
-        m3  = zm_ja_hyst_step(m2,     h2,     h_curr, ja_inv_a, ja_c_inv_a, ja_1mc, ja_inv_k, ja_leak);
-        y0  = 0.5 * (zm_soft_clip(1.45 * m0) + zm_soft_clip(1.45 * m1));
-        y1  = 0.5 * (zm_soft_clip(1.45 * m2) + zm_soft_clip(1.45 * m3));
+        h2  = h_prev + 2.0 * stp;
+        m1  = zm_ja_hyst2_step(m_prev, h_prev, stp, ja_inv_a, ja_9c_inv_a, ja_1mc_inv_k, ja_leak2);
+        m3  = zm_ja_hyst2_step(m1,     h2,     stp, ja_inv_a, ja_9c_inv_a, ja_1mc_inv_k, ja_leak2);
+        y0  = zm_soft_clip(1.45 * m1);
+        y1  = zm_soft_clip(1.45 * m3);
     };
 
 // ---- 2. 2-Branch Polyphase Elliptic Halfband IIR Decimator (88.2 kHz -> 44.1 kHz) ----
@@ -181,9 +176,9 @@ env_ar(att, rel, x) = (step(abs(x)) ~ _)
         step(v, prev) = prev + ba.if(v > prev, att, rel) * (v - prev);
     };
 
-// Stereo-decorrelated band-limited oxide noise & Brownian transport drift
-n_raw         = no.noise;
-n_raw_r       = (n_raw * 17.317) - float(int(n_raw * 17.317));
+// Stereo-decorrelated band-limited oxide noise & Brownian transport drift (pure integer LCG, 0 SPTRUNC)
+n_raw         = no.noises(2, 0);
+n_raw_r       = no.noises(2, 1);
 alpha_hiss    = ema_hz(3823.0);
 alpha_drift   = ema_hz(3.16);
 // Warmer oxide grain profile (injected pre-dc_block so dc_block removes sub-LF, 1 state word/ch)
@@ -208,10 +203,12 @@ fir_h1_l  = min(0.45, fir_h1_base + drop_l);
 fir_h1_r  = min(0.45, fir_h1_base + drop_r);
 
 // ---- 4b. Discrete FET / Input-Transformer Preamp "Bloom" ----
-// Smooth C^infty 2nd-harmonic warmth across all formats (linear at Drive=0; stack DAT Desk in front for op-amp grit)
-pre_stage(x) = ((u_b + 0.08 * drive * u_b * u_b) / (1.0 + 0.12 * drive * u_b * u_b)) / (1.0 + 0.82 * drive)
+// Division-free C^infty 2nd-harmonic warmth across all formats (linear at Drive=0; 0 audio-rate sh_rcp)
+pre_norm = 1.0 / (1.0 + 0.82 * drive);
+pre_stage(x) = (u_b + 0.08 * drive * u_b2) * (1.0 - 0.12 * drive * min(2.0, u_b2)) * pre_norm
     with {
-        u_b = x * (1.0 + 0.85 * drive);
+        u_b  = x * (1.0 + 0.85 * drive);
+        u_b2 = u_b * u_b;
     };
 
 // Narrow-track VHS stereo crosstalk + subtle R azimuth skew (SR-scaled 0.0227 ms derivative)
@@ -244,7 +241,7 @@ tape_ch(hiss, h1_mod, d_mod, x) = x
     : playhead_fir_dyn(h1_mod)
     : bw_ceiling
     : head_bump_sat
-    : zm_fdelay3(d_mod);
+    : zm_fdelay1(d_mod);
 
 process(l, r) = (l, r) <: (
         ((zm_delay(dry_dly) : zm_allpass1(0.236471)), (zm_delay(dry_dly) : zm_allpass1(0.236471))),

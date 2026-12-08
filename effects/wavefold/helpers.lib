@@ -1,5 +1,11 @@
-// effects/wavefold/helpers.lib — FFI binding for effects/wavefold/helpers.h
-zm_wavefold4_step(u_prev, u_curr, zero_off, mode, lp_prev) =
-    ffunction(float sh_wavefold4_step(float, float, float, int, float), "", "")(
-        u_prev, u_curr, zero_off, mode, lp_prev
+// effects/wavefold/helpers.lib — FFI bindings for effects/wavefold/helpers.h
+zm_wf_F(u, fsc, c1, c3, clin, chalf, dbl) =
+    ffunction(float sh_wf_F(float, float, float, float, float, float, float), "", "")(
+        u, fsc, c1, c3, clin, chalf, dbl
     );
+zm_wf_f(u, fsc, d1, d2, d3, dhalf, dbl) =
+    ffunction(float sh_wf_f(float, float, float, float, float, float, float), "", "")(
+        u, fsc, d1, d2, d3, dhalf, dbl
+    );
+zm_wf_adaa_div(dF, du, f0) =
+    ffunction(float sh_wf_adaa_div(float, float, float), "", "")(dF, du, f0);

@@ -1,14 +1,13 @@
 // effects/wavefold/wavefold.dsp
 //
-// 4x-Oversampled + 1st-Order ADAA West-Coast Analog Wavefolder (Buchla 259 / Lockhart / Serge)
-// implemented in FAUST for Zoom MS Plus (C674x), using `zm_wavefold4_step` (inlined C674x
-// ffunction with pure-Faust fallback in `effects/zoom.lib`).
+// 2x-Polyphase-Oversampled + 1st-Order ADAA West-Coast Analog Wavefolder (Buchla 259 / Lockhart / Serge)
+// implemented in FAUST for Zoom MS Plus (C674x), using branchless `zm_wf_F` / `zm_wf_f` / `zm_wf_adaa_div`.
 //
 // Anti-Aliasing Architecture:
-//   - Combines 4x oversampling (176.4 kHz, `[1, 3, 3, 1]/8` sinc^3 decimation) with
-//     exact 1st-order Antiderivative Anti-Aliasing (ADAA) on the wavefolder core:
+//   - Combines 2x polyphase elliptic halfband upsampling/decimation (88.2 kHz, -45 dB stopband)
+//     with exact 1st-order Antiderivative Anti-Aliasing (ADAA) and cached F(u1'):
 //       f_adaa(u0, u1) = (F(u1) - F(u0)) / (u1 - u0)
-//     using closed-form antiderivatives of sin(u), sin^2(u), and sin^3(u).
+//     using closed-form unified antiderivatives of sin(u), sin^2(u), and sin^3(u).
 //
 // Signal chain (calibrated for the Zoom MS Plus ~0.24 RMS / -12.4 dBFS bus):
 //   1. Pre-fold 30 Hz sub-cleanup HPF + adjustable Pre-Fold LPF (`PreLP`)
@@ -30,7 +29,7 @@ declare zd2_display "WAVEFLD";
 declare zd2_badge "WF";
 declare description "4x-oversampled ADAA West-Coast analog wavefolder (Buchla/Lockhart/Serge/Clip) with symmetry bias, pre-fold smoothing LPF, and post-fold tone. Thanks to Fabian Esqueda, Julian Parker & Vesa Valimaki (ADAA wavefolding), Don Buchla (259 folder), Bryan Lockhart (BJT folder), and Serge Tcherepnin (Wave Multiplier).";
 declare credits "Fabian Esqueda, Julian Parker & Vesa Valimaki (ADAA wavefolding); Don Buchla (Buchla 259 timbre wavefolder); Bryan Lockhart (Lockhart BJT wavefolder); Serge Tcherepnin (Serge Wave Multiplier)";
-declare zd2_dspload "25";
+declare zd2_dspload "23";
 
 import("stdfaust.lib");
 import("zoom.lib");
@@ -65,14 +64,31 @@ zero_off   = ba.selectn(4, mode_i,
                 0.85 * (2.6 * ss0 - 3.0 * ss0 * ss0 * ss0),
                 1.45 * s0 - 0.55 * s0_3 + 0.30 * sin(0.5 * sym_b0)) : si.smoo;
 
-// Pre-fold and post-fold 1-pole EMA cutoffs in Hz (SR-relative)
+// Block-rate topology coefficients for unified branchless ADAA F(u) and fallback f(u)
+// Order: 0=WEST, 1=LOCK, 2=SERGE, 3=CLIP
+wf_fsc     = ba.selectn(4, mode_i,  1.0,     1.0,        0.55,       0.50);
+wf_c1      = ba.selectn(4, mode_i, -1.0,    -0.8625,     0.6181818, -0.90);
+wf_c3      = ba.selectn(4, mode_i,  0.0,    -0.09583333,-1.5454545, -0.18333333);
+wf_clin    = ba.selectn(4, mode_i,  0.0,     0.20125,    0.0,        0.0);
+wf_chalf   = ba.selectn(4, mode_i,  0.0,     0.0,        0.0,       -0.60);
+wf_dbl     = ba.selectn(4, mode_i,  0.0,     0.0,        0.0,        1.0);
+wf_d1      = ba.selectn(4, mode_i,  1.0,     1.15,       2.21,       1.45);
+wf_d2      = ba.selectn(4, mode_i,  0.0,     0.4025,     0.0,        0.0);
+wf_d3      = ba.selectn(4, mode_i,  0.0,    -0.2875,    -2.55,      -0.55);
+wf_dhalf   = ba.selectn(4, mode_i,  0.0,     0.0,        0.0,        0.30);
+
+// Division-free 1 - exp(-2*pi*hz/SR) helper (eliminates nested powf/expf from block prologue)
+ema_hz(hz) = u * (1.0 - u * (0.47537 - u * (0.12210 - 0.01324 * u)))
+    with { u = min(3.0, 2.0 * ma.PI * hz / ma.SR); };
+
+// Pre-fold and post-fold 1-pole EMA cutoffs in Hz (SR-relative, smooth polynomial log-like taper)
 pre_n      = prelp_knob * 0.01;
-pre_fc     = 345.0 * pow(20800.0 / 345.0, pow(max(1.0e-6, pre_n), 1.22));
-pre_a      = (1.0 - exp(-2.0 * ma.PI * pre_fc / ma.SR)) : si.smoo;
+pre_fc     = 345.0 + 1800.0 * pre_n + 18655.0 * pre_n * pre_n * pre_n;
+pre_a      = ema_hz(pre_fc) : si.smoo;
 
 tone_n     = tone_knob * 0.01;
-tone_fc    = 585.0 * pow(22600.0 / 585.0, pow(max(1.0e-6, tone_n), 1.35));
-tone_a     = (1.0 - exp(-2.0 * ma.PI * tone_fc / ma.SR)) : si.smoo;
+tone_fc    = 585.0 + 2200.0 * tone_n + 19815.0 * tone_n * tone_n * tone_n;
+tone_a     = ema_hz(tone_fc) : si.smoo;
 
 pole_dc    = exp(-2.0 * ma.PI * 35.0 / ma.SR);
 dc_block(x) = x - si.smooth(pole_dc, x);
@@ -81,10 +97,24 @@ dc_block(x) = x - si.smooth(pole_dc, x);
 out_trim   = (0.42 / (1.0 + 0.22 * fold_n)) : si.smoo;
 mix_w      = mix_knob * 0.01 : si.smoo;
 
-// ---- 2. 4x-Oversampled ADAA Wavefolder Channel ----
-fold4_adaa(x) = zm_wavefold4_step(u', u, zero_off, mode_i) ~ _
+// ---- 2. 2x-Polyphase-Upsampled + 1st-Order ADAA Wavefolder + Elliptic Halfband Decimator ----
+ap1(g, x) = (step(x) ~ _) : !, _
+    with { step(u, wp) = w, g * w + wp with { w = u - g * wp; }; };
+
+hb_decimate_2x(y0, y1) = 0.5 * (ap1(0.236471, y1) + ap1(0.714542, y0));
+
+fold4_adaa(x) = hb_decimate_2x(y0, y1) - zero_off
     with {
-        u = x * fold_drv + sym_bias;
+        // 2x polyphase halfband upsample + cached F(u1') + shared branchless fallback f0 -> 3 trig calls/ch, 0 branches!
+        u0  = ap1(0.236471, x) * fold_drv + sym_bias;
+        u1  = ap1(0.714542, x) * fold_drv + sym_bias;
+        F0  = zm_wf_F(u0, wf_fsc, wf_c1, wf_c3, wf_clin, wf_chalf, wf_dbl);
+        F1  = zm_wf_F(u1, wf_fsc, wf_c1, wf_c3, wf_clin, wf_chalf, wf_dbl);
+        f0  = zm_wf_f(u0, wf_fsc, wf_d1, wf_d2, wf_d3, wf_dhalf, wf_dbl);
+        du0 = u0 - u1';
+        du1 = u1 - u0;
+        y0  = zm_wf_adaa_div(F0 - F1', du0, f0);
+        y1  = zm_wf_adaa_div(F1 - F0,  du1, f0);
     };
 
 wf_ch(x) = (x + mix_w * (wet - x)) * level_knob

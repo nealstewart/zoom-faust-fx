@@ -301,6 +301,46 @@ class TestAstRewriterAndBackend(unittest.TestCase):
         self.assertNotIn("(st_fRec0_0)", kernel_c)
         self.assertLessEqual(state_bytes, 188)
 
+    def test_fold_inline_sr_consts_under_ti_guard(self) -> None:
+        """Pure SH_SAMPLE_RATE-only st_fConst* are pre-folded for TI cl6x while preserving dynamic #else."""
+        faust_c = """
+        typedef struct {
+            float fHslider0;
+            float fConst0;
+            float fConst1;
+            float fConst2;
+            int fSampleRate;
+        } mydsp;
+
+        void buildUserInterfacemydsp(mydsp* dsp, UIGlue* ui_interface) {
+            ui_interface->addHorizontalSlider(ui_interface->uiInterface, "Gain", &dsp->fHslider0, 0.5f, 0.0f, 1.0f, 0.01f);
+        }
+
+        void instanceConstantsmydsp(mydsp* dsp, int sample_rate) {
+            dsp->fSampleRate = sample_rate;
+            dsp->fConst0 = (float)sample_rate;
+            dsp->fConst1 = 44.1f / dsp->fConst0;
+            dsp->fConst2 = expf(-219.91148f / dsp->fConst0);
+        }
+
+        void computemydsp(mydsp* dsp, int count, FAUSTFLOAT** inputs, FAUSTFLOAT** outputs) {
+            FAUSTFLOAT* input0 = inputs[0];
+            FAUSTFLOAT* output0 = outputs[0];
+            float fSlow0 = dsp->fConst1 * dsp->fConst2 * (float)dsp->fHslider0;
+            for (int i0 = 0; i0 < count; i0 = faust_wrap_add(i0, 1)) {
+                output0[i0] = (FAUSTFLOAT)((float)input0[i0] * fSlow0);
+            }
+        }
+        """
+        kernel_c, _, _ = convert_faust_c_to_zd2_kernel(
+            faust_c, FaustMeta(name="FoldConst", filename="XXFLDC", effect_id="070011fd"), []
+        )
+        self.assertIn("#ifdef __TI_COMPILER_VERSION__", kernel_c)
+        self.assertIn("const float st_fConst0 = 44100.0f;", kernel_c)
+        self.assertIn("const float st_fConst1 = 0.001f;", kernel_c)
+        self.assertIn("const float st_fConst2 = 0.99502576f;", kernel_c)
+        self.assertIn("const float st_fConst2 = sh_expf(sh_fdiv(-219.91148f, st_fConst0));", kernel_c)
+
 
 if __name__ == "__main__":
     unittest.main()

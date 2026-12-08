@@ -1,73 +1,58 @@
-/* effects/wavefold/helpers.h — 4x-oversampled 1st-order ADAA wavefolder C674x helper */
+/* effects/wavefold/helpers.h — Fast 2x-polyphase ADAA wavefolder core */
 
 #ifdef __TI_COMPILER_VERSION__
-#pragma FUNC_ALWAYS_INLINE(sh_wavefold_F)
-#pragma FUNC_ALWAYS_INLINE(sh_wavefold_f)
-#pragma FUNC_ALWAYS_INLINE(sh_wavefold4_step)
+#pragma FUNC_ALWAYS_INLINE(sh_wf_sincos)
+#pragma FUNC_ALWAYS_INLINE(sh_wf_F)
+#pragma FUNC_ALWAYS_INLINE(sh_wf_f)
+#pragma FUNC_ALWAYS_INLINE(sh_wf_adaa_div)
 #endif
 
-static inline float sh_wavefold_F(float u, int mode)
+/* Single range-reduction parabolic sin/cos pair (0 branches, 0 CALLs). */
+static inline void sh_wf_sincos(float x, float *out_s, float *out_c)
 {
-    if (mode == 2) {
-        float us = 0.55f * u;
-        float cs = sh_cosf(us);
-        float cs3 = cs * cs * cs;
-        return 1.5454545f * (0.4f * cs - cs3);
-    }
-    float c = sh_cosf(u);
-    if (mode == 0) {
-        return -c;
-    }
-    float c3 = c * c * c;
-    if (mode == 3) {
-        return -0.90f * c - 0.18333333f * c3 - 0.60f * sh_cosf(0.5f * u);
-    }
-    float s = sh_sinf(u);
-    return 1.15f * (-0.75f * c + 0.175f * (u - s * c) - 0.08333333f * c3);
+    float p = x * 0.318309886f;
+    float half = (p + 1.0f) * 0.5f;
+    int ih = (int)half;
+    float fh = (float)ih;
+    if (fh > half) fh -= 1.0f;
+    float u = (half - fh) * 2.0f - 1.0f;
+    float y = 4.0f * u * (1.0f - sh_fabsf(u));
+    *out_s = y + 0.225f * (y * sh_fabsf(y) - y);
+
+    /* Cosine = sin(x + pi/2) -> shift wrapped phase u by +0.5 in [-1, 1] without a 2nd SPTRUNC */
+    float uc = u + 0.5f;
+    if (uc > 1.0f) uc -= 2.0f;
+    float yc = 4.0f * uc * (1.0f - sh_fabsf(uc));
+    *out_c = yc + 0.225f * (yc * sh_fabsf(yc) - yc);
 }
 
-static inline float sh_wavefold_f(float u, int mode)
+/* Unified branchless antiderivative F(u) across all 4 topologies (WEST/LOCK/SERGE/CLIP). */
+static inline float sh_wf_F(
+    float u, float fsc, float c1, float c3, float clin, float chalf, float dbl)
 {
-    if (mode == 2) {
-        float us = 0.55f * u;
-        float ss = sh_sinf(us);
-        return 0.85f * (2.6f * ss - 3.0f * ss * ss * ss);
-    }
-    float s = sh_sinf(u);
-    if (mode == 0) {
-        return s;
-    }
+    float s, ch;
+    sh_wf_sincos(fsc * u, &s, &ch);
+    float c = ch + dbl * (2.0f * ch * ch - 1.0f - ch);
+    float c_3 = c * c * c;
+    return c1 * c + c3 * c_3 + clin * (u - s * c) + chalf * ch;
+}
+
+/* Unified branchless direct waveshaper f(u) (only evaluated when |du| <= 2e-3). */
+static inline float sh_wf_f(
+    float u, float fsc, float d1, float d2, float d3, float dhalf, float dbl)
+{
+    float sh, ch;
+    sh_wf_sincos(fsc * u, &sh, &ch);
+    float s = sh + dbl * (2.0f * sh * ch - sh);
     float s2 = s * s;
-    float s3 = s2 * s;
-    if (mode == 3) {
-        return 1.45f * s - 0.55f * s3 + 0.30f * sh_sinf(0.5f * u);
-    }
-    return 1.15f * (s + 0.35f * s2 - 0.25f * s3);
+    return d1 * s + d2 * s2 + d3 * (s * s2) + dhalf * sh;
 }
 
-static inline float sh_wavefold4_step(float u_prev, float u_curr, float zero_off, int mode, float lp_prev)
+/* Branchless ADAA quotient (dF / du) with small-|du| fallback f0 (0 branches). */
+static inline float sh_wf_adaa_div(float dF, float du, float f0)
 {
-    float du = 0.25f * (u_curr - u_prev);
-    float abs_du = sh_fabsf(du);
-    int use_adaa = (abs_du > 1.0e-3f) ? 1 : 0;
-    float inv_du = use_adaa ? sh_rcp(du) : 0.0f;
-    float u = u_prev;
-    float F_prev = use_adaa ? sh_wavefold_F(u, mode) : 0.0f;
-    float lp = lp_prev;
-    int k;
-    for (k = 0; k < 4; k++) {
-        float u_next = u + du;
-        float y;
-        if (use_adaa) {
-            float F_next = sh_wavefold_F(u_next, mode);
-            y = (F_next - F_prev) * inv_du;
-            F_prev = F_next;
-        } else {
-            y = sh_wavefold_f(0.5f * (u + u_next), mode);
-        }
-        /* 176.4 kHz 1-pole anti-aliasing decimation LPF (~16 kHz cutoff) */
-        lp += 0.435f * ((y - zero_off) - lp);
-        u = u_next;
-    }
-    return lp;
+    int big = (sh_fabsf(du) > 2.0e-3f) ? 1 : 0;
+    float den = big ? du : 1.0f;
+    float q = dF * sh_rcp(den);
+    return big ? q : f0;
 }
