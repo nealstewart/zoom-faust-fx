@@ -30,7 +30,7 @@ tight_knob = hslider("[2]Tight[style:knob][tooltip:Sub-anchor / Ruetz bass cut (
 // Page 2: Broken Contact Engine + Mix
 shape_raw  = hslider("[3]Fault[style:knob][tooltip:Fault character from dense oxidized chatter (0) to sparse failing-jack cutouts (1).]", 0.40, 0.0, 1.0, 0.001);
 sag_knob   = hslider("[4]Sag[style:knob][tooltip:LM308 slew-rate collapse and intermittent 1N914 diode-lift depth.]", 0.72, 0.0, 1.0, 0.001);
-recov_raw  = hslider("[5]Recov[style:knob][tooltip:Squared RC recovery time (2 ms micro-crackle to 150 ms molten sludge).]", 0.35, 0.0, 1.0, 0.001);
+recov_raw  = hslider("[5]Recov[style:knob][tooltip:Squared RC recovery time (2 ms micro-crackle to 400 ms molten sludge).]", 0.35, 0.0, 1.0, 0.001);
 mix_knob   = hslider("[6]Mix[style:knob][tooltip:Parallel dry/wet blend (100 = full starved RAT, 70-85 preserves punch).]", 0.85, 0.0, 1.0, 0.001);
 level_knob = hslider("[7]Level[style:knob][curve:stock_vol][tooltip:Output level (80 is unity at nominal MS-70CDR+ bus level).]", 80, 0, 100, 1) : si.smoo;
 
@@ -48,8 +48,9 @@ tau_base   = tau_base_c;
 beta       = 0.5 + 2.0 * min(1.0, shape_raw * 2.0) + 7.5 * max(0.0, (shape_raw - 0.5) * 2.0);
 makeup_f   = 1.0 / max(0.12, 1.0 - 0.88 * tau_base_c);
 
-rec_ms     = (2.0 + 12.0 * shape_raw) + (136.0 * (recov_raw * recov_raw));
+rec_ms     = (2.0 + 18.0 * shape_raw) + (380.0 * (recov_raw * recov_raw));
 rel_coeff  = exp(-1.0 / (0.001 * rec_ms * SR));
+sag_eff    = sag_knob * (1.85 - 0.85 * sag_knob);
 
 // --- Core RAT Parameters (Cranked for Molten Industrial Filth) ---
 base_gain  = 2.0 + 9.0 * dist_knob + 64.0 * dist_knob * dist_knob * dist_knob;
@@ -91,7 +92,7 @@ shape_fault(prev_sag, raw_noise) = shaped
 with {
     lp_noise = raw_noise : *(alpha_lp) : + ~ *(1.0 - alpha_lp) : *(norm_lp);
     u        = max(0.0, lp_noise);
-    tau_eff  = tau_base * ba.if(prev_sag > 0.25, 0.50, 1.0);
+    tau_eff  = tau_base * ba.if(prev_sag > 0.18, 0.50, 1.0);
     n2       = max(0.0, u - tau_eff);
     shaped   = min(1.0, n2 * makeup_f * (1.0 + beta * n2 * n2));
 };
@@ -107,8 +108,8 @@ with {
         loop(prev_sag) = (sag_cur, d_sag)
         with {
             spike     = shape_fault(prev_sag, n_shared);
-            kick_sag  = 0.48 * sag_knob * env_sub;
-            fault_sag = sag_knob * env_hi * spike;
+            kick_sag  = 0.48 * sag_eff * env_sub;
+            fault_sag = sag_eff * env_hi * spike;
             target    = min(0.995, max(fault_sag, kick_sag));
             decayed   = prev_sag * rel_coeff;
             sag_cur   = max(target, decayed);
@@ -220,16 +221,16 @@ with {
 
     bleed_in = (2.0 * dropout * dx) + (n_ch * 0.45 + 0.55) * delta_sag * 0.75;
 
-    // Extreme cold-soldered 1N914 diode lift + hot drive into collapsing LM308 slew ceiling
+    // Cold-soldered 1N914 diode lift + collapsing LM308 slew ceiling & authentic sag choking
     nb_ch       = (0.040 * cal + 0.55 * sag_ch) * (0.45 + 0.55 * dist_knob);
-    gain_t      = base_gain * (1.0 - 0.14 * temp + 0.008 * cal) * (0.78 + 0.22 * vca_hi);
+    gain_t      = base_gain * (1.0 - 0.14 * temp + 0.008 * cal) * (0.28 + 0.72 * vca_hi);
     pos_scale_t = max(0.10, (1.0 - 0.42 * temp) * (1.0 - 0.84 * sag2));
     neg_scale_t = max(0.32, (1.0 - 0.16 * temp) * (1.0 - 0.25 * sag2));
     asym_t      = (0.74 * temp + 0.95 * sag_ch + 0.050 * cal) * dist_knob;
     // Physical LM308 slew rate in normalized units/ms (`0.001 * SR` samples/ms)
     slew_per_ms = max(1.98, (12.35 - 5.29 * dist_knob) * (1.0 - 0.30 * temp + 0.050 * cal) * (1.0 - 0.72 * sag2));
     max_slew_t  = slew_per_ms / (0.001 * SR);
-    rail_comp   = 1.0 + 1.45 * sag2;
+    rail_comp   = 0.45 + 0.55 * vca_hi;
 
     c_out = rat4_ovs((x_hi + bleed_in) * gain_t, nb_ch, max_slew_t, pos_scale_t, neg_scale_t, asym_t);
 };
@@ -263,19 +264,19 @@ with {
     clipL = sick_rat_stage(hiL + 0.008 * dxR, dxL, sag_bus, delta_sag, temp, nL,  1.0);
     clipR = sick_rat_stage(hiR + 0.008 * dxL, dxR, sag_bus, delta_sag, temp, nR, -1.0);
 
-    // Backwards RAT filter cutoff in Hz (~26.8 kHz wide-open down to ~1.34 kHz dark, sagging under load)
+    // Backwards RAT filter cutoff in Hz (~12 kHz wide-open down to ~500 Hz dark, sagging under load)
     // Division-free 4th-order Horner approx of 1 - exp(-2*pi*fc/SR) on u in [0, 3.0] (<0.4% err, 0 sh_fdiv)
     bright      = 1.0 - f_curve;
-    fc_rat_base = (1340.0 + 25500.0 * bright * bright) * (1.0 - 0.35 * temp) * (1.0 - 0.50 * sag_bus * sag_bus);
-    u_ratL      = min(3.0, 2.0 * PI * max(600.0, 0.82 * fc_rat_base) / SR);
-    u_ratR      = min(3.0, 2.0 * PI * max(600.0, 1.22 * fc_rat_base) / SR);
+    fc_rat_base = (500.0 + 11500.0 * bright * bright) * (1.0 - 0.30 * temp) * (1.0 - 0.45 * sag_bus * sag_bus);
+    u_ratL      = min(3.0, 2.0 * PI * max(280.0, 0.82 * fc_rat_base) / SR);
+    u_ratR      = min(3.0, 2.0 * PI * max(280.0, 1.22 * fc_rat_base) / SR);
     lp_kL       = u_ratL * (1.0 - u_ratL * (0.47537 - u_ratL * (0.12210 - u_ratL * 0.01324)));
     lp_kR       = u_ratR * (1.0 - u_ratR * (0.47537 - u_ratR * (0.12210 - u_ratR * 0.01324)));
 
     wetL  = dyn_rat_lpf(clipL, lp_kL) * makeup;
     wetR  = dyn_rat_lpf(clipR, lp_kR) * makeup;
 
-    sub_out = sub_sat(sub_mid) * (1.0 - 0.65 * tight_knob) * (1.0 - 0.15 * dropout);
+    sub_out = sub_sat(sub_mid) * 1.65 * (1.0 - tight_knob) * (1.0 - 0.15 * dropout);
     sumL    = sub_out + wetL * 1.65;
     sumR    = sub_out + wetR * 1.65;
     fullL   = bus_clip_4x(sumL * 1.25) * 0.49 * level_knob;

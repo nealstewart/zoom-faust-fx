@@ -32,7 +32,7 @@ high_raw  = hslider("[3]High[style:knob][tooltip:10 kHz Tascam Baxandall High sh
 rate_raw  = hslider("[4]Rate[style:knob][tooltip:Contact fault noise bandwidth (4 Hz slow cable wiggle to 2 kHz sputter).]", 0.42, 0.0, 1.0, 0.001);
 shape_raw = hslider("[5]Fault[style:knob][tooltip:Fault character from dense oxidized fader chatter (0) to sparse failing-jack cutouts (1).]", 0.40, 0.0, 1.0, 0.001);
 sag_knob  = hslider("[6]Sag[style:knob][tooltip:Coupled +/-15V rail-starvation and contact dropout depth.]", 0.72, 0.0, 1.0, 0.001);
-recov_raw = hslider("[7]Recov[style:knob][tooltip:Squared RC power-rail recovery time (2 ms micro-crackle to 150 ms sag).]", 0.35, 0.0, 1.0, 0.001);
+recov_raw = hslider("[7]Recov[style:knob][tooltip:Squared RC power-rail recovery time (2 ms micro-crackle to 400 ms molten sag).]", 0.35, 0.0, 1.0, 0.001);
 mix_knob   = hslider("[8]Mix[style:knob][tooltip:Parallel dry/wet blend (100 = full broken console strip).]", 1.00, 0.0, 1.0, 0.001);
 level_knob = hslider("[9]Level[style:knob][curve:stock_vol][tooltip:Master output trim (80 is unity at nominal MS-70CDR+ bus level).]", 80, 0, 100, 1);
 
@@ -49,8 +49,9 @@ tau_base   = tau_base_c;
 beta       = 0.5 + 2.0 * min(1.0, shape_raw * 2.0) + 7.5 * max(0.0, (shape_raw - 0.5) * 2.0);
 makeup_f   = 1.0 / max(0.12, 1.0 - 0.88 * tau_base_c);
 
-rec_ms     = (2.0 + 12.0 * shape_raw) + (136.0 * (recov_raw * recov_raw));
+rec_ms     = (2.0 + 18.0 * shape_raw) + (380.0 * (recov_raw * recov_raw));
 rel_coeff  = exp(-1.0 / (0.001 * rec_ms * SR));
+sag_eff    = sag_knob * (1.85 - 0.85 * sag_knob);
 
 // Tascam 3-band active EQ gains (+/-12 dB, hoisted to block rate)
 low_g      = ba.db2linear((low_raw  - 0.5) * 24.0) - 1.0;
@@ -94,7 +95,7 @@ shape_fault(prev_sag, raw_noise) = shaped
 with {
     lp_noise = raw_noise : *(alpha_lp) : + ~ *(1.0 - alpha_lp) : *(norm_lp);
     u        = max(0.0, lp_noise);
-    tau_eff  = tau_base * ba.if(prev_sag > 0.25, 0.50, 1.0);
+    tau_eff  = tau_base * ba.if(prev_sag > 0.18, 0.50, 1.0);
     n2       = max(0.0, u - tau_eff);
     shaped   = min(1.0, n2 * makeup_f * (1.0 + beta * n2 * n2));
 };
@@ -196,8 +197,8 @@ with {
         loop(prev_sag) = (sag_cur, d_sag)
         with {
             spike     = shape_fault(prev_sag, n_shared);
-            kick_sag  = 0.52 * sag_knob * env_sub;
-            fault_sag = sag_knob * env_hi * spike;
+            kick_sag  = 0.52 * sag_eff * env_sub;
+            fault_sag = sag_eff * env_hi * spike;
             target    = min(0.995, max(fault_sag, kick_sag));
             decayed   = prev_sag * rel_coeff;
             sag_cur   = max(target, decayed);
@@ -223,10 +224,10 @@ with {
 
     // Keep drive HOT into the collapsing 4x oversampled rail + add oxide AM chatter grit
     chatter  = 1.0 + 0.45 * dropout * n_ch;
-    hi_drive = (x_hi * (0.65 + 0.35 * vca_hi) * chatter + bleed_in) * pre_gain;
+    hi_drive = (x_hi * (0.30 + 0.70 * vca_hi) * chatter + bleed_in) * pre_gain;
     hi_clip  = dc_block(starved_clip_4x(hi_drive, sag_ch));
 
-    summed   = sub_out + hi_clip * (0.65 + 0.35 * vca_hi) + n_ch * (0.0008 + 0.003 * drive_raw);
+    summed   = sub_out + hi_clip * (0.18 + 0.82 * vca_hi) + n_ch * (0.0008 + 0.003 * drive_raw);
     eq_out   = tascam_eq(summed);
     darkened = dark_lpf(eq_out);
     // 4x oversampled summing-bus smash so Low/Mid/High boosts shred cleanly without foldback
