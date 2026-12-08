@@ -6,7 +6,7 @@
   "display": "BAD DESK",
   "badge": "BD",
   "description": "Failing vintage analog console channel strip coupled with Contact Disruptor: Tascam-style 3-band Low/Mid/High EQ (+/-12 dB), kick-driven sub-to-highs rail collapse, starved-rail clipping, and in-loop oxide-diode bleed. Thanks to Greg Mackie.",
-  "dspload": 41,
+  "dspload": 33.95,
   "kernel": "baddesk.c",
   "kernel_section": "text",
   "allow_stack": true,

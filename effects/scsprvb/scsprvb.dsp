@@ -28,6 +28,7 @@ declare zd2_footswitch "true";
 
 import("stdfaust.lib");
 import("zoom.lib");
+import("helpers.lib");
 
 // ---- 7 Knobs + Trailing Footswitch Toggle ----
 mode_sel   = hslider("Mode[1][values:ROOM|HALL|CATH|GLSS|CAVE][tooltip:Sega Saturn SCSP reverb space (Room, Hall, Cathedral, Glass, Cave).]", 1, 0, 4, 1);
@@ -75,17 +76,8 @@ wet_g    = min(1.0, 2.0 * mix_knob) : si.smoo;
 pack_steps     = ba.if(pack_knob < 0.01, 0.0, 24.0 + (1.0 - pack_knob) * (1.0 - pack_knob) * 2024.0);
 inv_pack_steps = ba.if(pack_steps < 1.0, 0.0, 1.0 / pack_steps);
 
-// Emulate Yamaha SCSP floating-point delay-RAM PACK/UNPACK:
-// Step size is proportional to the coarse envelope magnitude (preserving exact 0 -> 0)
-scsp_pack(x) = ba.if(pack_steps < 1.0, x, int(x * inv_q) * q_step)
-    with {
-        // Piecewise-octave coarse scale (4-tier binary/linear without log2/pow or fdiv)
-        ax      = abs(x);
-        oct     = ba.if(ax > 0.25, ba.if(ax > 0.5, 1.0, 0.5), ba.if(ax > 0.125, 0.25, 0.0625));
-        inv_oct = ba.if(ax > 0.25, ba.if(ax > 0.5, 1.0, 2.0), ba.if(ax > 0.125, 4.0, 16.0));
-        q_step  = oct * inv_pack_steps;
-        inv_q   = pack_steps * inv_oct;
-    };
+// Emulate Yamaha SCSP floating-point delay-RAM PACK/UNPACK (branchless IEEE-754 octave mask)
+scsp_pack(x) = zm_scsp_pack(x, pack_steps, inv_pack_steps);
 
 // Gentle SCSP chorus/shimmer LFO modulation for the FDN read taps
 lfo1 = zm_osc(0.43) * 5.5;

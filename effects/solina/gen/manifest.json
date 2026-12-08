@@ -6,7 +6,7 @@
   "display": "SOLINA",
   "badge": "SO",
   "description": "ARP/Eminent Solina-inspired 3-phase dual-LFO (0.6 Hz + 6 Hz) TDA1022 BBD string ensemble with Sallen-Key filters. Thanks to Freek Sangster (BBD invention) and Jurgen Haible (Solina Triple Chorus analysis & stereo expansion).",
-  "dspload": 20,
+  "dspload": 18.0,
   "kernel": "solina.c",
   "kernel_section": "text",
   "allow_stack": true,

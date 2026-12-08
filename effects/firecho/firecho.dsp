@@ -110,9 +110,8 @@ snes_32k_step(x_in, ph, hold) = next_ph, next_hold, next_hold
 
 snes_32k_sh(x) = (snes_32k_step(x) ~ (_, _)) : !, !, _;
 
-// Classic S-DSP signed 16-bit wraparound vs. smooth 16-bit saturation
-snes_sat_wrap(x) = ba.if(abs(x) < 1.0e-6, 0.0,
-    sat_x * (1.0 - wrap_knob) + wrap_x * wrap_knob)
+// Classic S-DSP signed 16-bit wraparound vs. smooth 16-bit saturation (branchless, exact 0 -> 0)
+snes_sat_wrap(x) = sat_x * (1.0 - wrap_knob) + wrap_x * wrap_knob
     with {
         sat_x  = zm_sat16(x);
         // Signed two's-complement-style modular wrap into [-wrap_thr, +wrap_thr)
@@ -120,18 +119,25 @@ snes_sat_wrap(x) = ba.if(abs(x) < 1.0e-6, 0.0,
     };
 
 // ---- 4. Per-Channel 8-Tap Signed 1.7 FIR Echo Loop in External SDRAM ----
-// All 8 taps share ONE 32,768-sample SDRAM ring buffer per channel (256 KB total).
+// Reads ONE integer tap from external SDRAM per channel (2 SDRAM reads/frame instead of 32!)
+// and derives all 8 consecutive 32 kHz-spaced taps (t32 = 1.378125 samples) from a local
+// 10-sample register shift chain with exact linear interpolation.
 snes_echo_step(d_smps, xin, w) = nw, wet_out
     with {
-        // 8 consecutive 32 kHz-spaced taps, oldest (s0 -> c0) to newest (s7 -> c7)
-        s0 = de.fdelay1(32768, d_smps + 7.0 * t32, w);
-        s1 = de.fdelay1(32768, d_smps + 6.0 * t32, w);
-        s2 = de.fdelay1(32768, d_smps + 5.0 * t32, w);
-        s3 = de.fdelay1(32768, d_smps + 4.0 * t32, w);
-        s4 = de.fdelay1(32768, d_smps + 3.0 * t32, w);
-        s5 = de.fdelay1(32768, d_smps + 2.0 * t32, w);
-        s6 = de.fdelay1(32768, d_smps + 1.0 * t32, w);
-        s7 = de.fdelay1(32768, d_smps,             w);
+        // Single SDRAM tap + local 10-sample register shift chain (d0..d10)
+        d0  = de.delay(32768, d_smps, w);
+        d1  = d0';  d2  = d1';  d3  = d2';  d4  = d3';  d5  = d4';
+        d6  = d5';  d7  = d6';  d8  = d7';  d9  = d8';  d10 = d9';
+
+        // 8 consecutive 32 kHz-spaced taps (0, 1.378125, 2.75625, 4.134375, 5.5125, 6.890625, 8.26875, 9.646875)
+        s7 = d0;
+        s6 = d1 + 0.378125 * (d2 - d1);
+        s5 = d2 + 0.756250 * (d3 - d2);
+        s4 = d4 + 0.134375 * (d5 - d4);
+        s3 = d5 + 0.512500 * (d6 - d5);
+        s2 = d6 + 0.890625 * (d7 - d6);
+        s1 = d8 + 0.268750 * (d9 - d8);
+        s0 = d9 + 0.646875 * (d10 - d9);
 
         // 8-tap S-DSP FIR accumulator + 16-bit sat/wrap
         fir_sum = c0*s0 + c1*s1 + c2*s2 + c3*s3 + c4*s4 + c5*s5 + c6*s6 + c7*s7;

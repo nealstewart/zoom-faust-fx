@@ -6,7 +6,7 @@
   "display": "XA SPU",
   "badge": "XA",
   "description": "32-bit era 4-bit XA ADPCM codec and 4-point Gaussian DAC interpolator lo-fi processor. Thanks to Ken Kutaragi (PS1 SPU XA-ADPCM) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).",
-  "dspload": 23,
+  "dspload": 21.41,
   "kernel": "xaspu.c",
   "kernel_section": "text",
   "allow_stack": true,

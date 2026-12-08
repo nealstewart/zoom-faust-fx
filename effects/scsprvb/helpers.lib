@@ -1,0 +1,5 @@
+// effects/scsprvb/helpers.lib — FFI binding for effects/scsprvb/helpers.h
+zm_scsp_pack(x, pack_steps, inv_pack_steps) =
+    ffunction(float sh_scsp_pack(float, float, float), "", "")(
+        x, pack_steps, inv_pack_steps
+    );

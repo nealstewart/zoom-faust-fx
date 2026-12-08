@@ -6,7 +6,7 @@
   "display": "BUS GLUE",
   "badge": "BG",
   "description": "Transparent feed-forward stereo VCA mix-bus glue compressor with 2nd-order SC HPF, 4 dB soft knee, dual-stage auto-release, subtle VCA trim drift, and parallel mix. Thanks to Colin Sanders & Alan Smart (SSL VCA bus compressor).",
-  "dspload": 27.88,
+  "dspload": 27.32,
   "kernel": "busglue.c",
   "kernel_section": "text",
   "allow_stack": true,

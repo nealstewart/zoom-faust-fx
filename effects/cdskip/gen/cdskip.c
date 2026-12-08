@@ -58,6 +58,7 @@ typedef float FAUSTFLOAT;
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower2_f)
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower3_f)
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower4_f)
+#pragma FUNC_ALWAYS_INLINE(sh_phase_u32)
 #endif
 
 #ifndef SH_DELAY_LEN
@@ -421,6 +422,13 @@ static inline int faustmini(int a, int b) { return (a < b) ? a : b; }
 static inline float mydsp_faustpower2_f(float x) { return x * x; }
 static inline float mydsp_faustpower3_f(float x) { return x * x * x; }
 static inline float mydsp_faustpower4_f(float x) { float x2 = x * x; return x2 * x2; }
+/* Wrap arbitrary phase in cycles into Q32 uint32_t without signed int32_t overflow UB */
+static inline uint32_t sh_phase_u32(float cyc)
+{
+    float f = cyc - sh_floorf(cyc);
+    if (!(f >= 0.0f && f < 1.0f)) f = 0.0f;
+    return (uint32_t)(int32_t)((f - 0.5f) * 4294967295.0f) + 0x80000000u;
+}
 
 
 /* Persistent FAUST DSP state mapped directly onto instance[2] (zero stack copy!) */
@@ -446,6 +454,7 @@ typedef struct {
     float fRec15;
     uint32_t init_magic;
 } faust_zd2_state_t;
+typedef char _sh_zd2_state_fit[(sizeof(faust_zd2_state_t) <= 188u) ? 1 : -1];
 
 void SH_EDIT_SLICE(int click, float *coeff, void **ctx, int slot)
 {
@@ -597,7 +606,11 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     float fHslider4 = fsw_unlatch;
 
     /* ---- 4. Block-rate parameter smoothing & control setup ------------- */
+#ifdef __TI_COMPILER_VERSION__
+    const float st_fConst0 = 7.123793e-05f;
+#else
     const float st_fConst0 = sh_fdiv(3.1415927f, sh_minf(1.92e+05f, sh_maxf(1.0f, (float)(SH_SAMPLE_RATE))));
+#endif
     if (pstate->init_magic != 0x46535431u) {
         for (int _k = 0; _k < 131072; _k++) st_fRec7[_k] = 0.0f;
         pstate->init_magic = 0x46535431u;

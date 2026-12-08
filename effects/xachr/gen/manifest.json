@@ -6,7 +6,7 @@
   "display": "XA CHR",
   "badge": "XA",
   "description": "22.05 kHz 3-voice stereo modulation chorus with 16-bit saturation and warm low-pass rolloff. Thanks to Ken Kutaragi (PS1 SPU) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).",
-  "dspload": 26,
+  "dspload": 10.61,
   "kernel": "xachr.c",
   "kernel_section": "text",
   "allow_stack": true,

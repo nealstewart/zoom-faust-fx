@@ -1,10 +1,5 @@
-// effects/luxadly/helpers.lib — FFI bindings for effects/luxadly/helpers.h
-zm_xa_adpcm_dec(x_c, pred, err, e_upd, adpcm_blend, drv_pre, drv_post, tk) =
-    ffunction(float sh_xa_adpcm_dec(float, float, float, float, float, float, float, float), "", "")(
-        x_c, pred, err, e_upd, adpcm_blend, drv_pre, drv_post, tk
-    );
-
-zm_xa_interp(h0, h1, h2, h3, t, zoh_to_lin, lin_to_gauss) =
-    ffunction(float sh_xa_interp(float, float, float, float, float, float, float), "", "")(
-        h0, h1, h2, h3, t, zoh_to_lin, lin_to_gauss
+// effects/luxadly/helpers.lib — FFI binding for effects/luxadly/helpers.h
+zm_xa_adpcm_dec(x_c, pred, err, e_upd, adpcm_blend, drv_pre, drv_post) =
+    ffunction(float sh_xa_adpcm_dec(float, float, float, float, float, float, float), "", "")(
+        x_c, pred, err, e_upd, adpcm_blend, drv_pre, drv_post
     );

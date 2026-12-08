@@ -685,6 +685,26 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     float fHslider8 = raw_p9;
 
     /* ---- 4. Block-rate parameter smoothing & control setup ------------- */
+#ifdef __TI_COMPILER_VERSION__
+    const float st_fConst0 = 44100.0f;
+    const float st_fConst1 = 0.24056655f;
+    const float st_fConst2 = 0.98585343f;
+    const float st_fConst3 = 0.00056990345f;
+    const float st_fConst4 = 0.0005037783f;
+    const float st_fConst5 = 0.062733687f;
+    const float st_fConst6 = 0.99715454f;
+    const float st_fConst7 = 0.0014227305f;
+    const float st_fConst8 = 0.98444983f;
+    const float st_fConst9 = 0.015550173f;
+    const float st_fConst10 = 0.022675737f;
+    const float st_fConst11 = 0.99950146f;
+    const float st_fConst12 = 0.00024927059f;
+    const float st_fConst13 = 0.014146569f;
+    const float st_fConst14 = 0.10726547f;
+    const float st_fConst15 = 0.75943345f;
+    const float st_fConst16 = 0.14610583f;
+    const float st_fConst17 = 0.85389417f;
+#else
     const float st_fConst0 = sh_minf(1.92e+05f, sh_maxf(1.0f, (float)(SH_SAMPLE_RATE)));
     const float st_fConst1 = sh_expf(-(sh_fdiv(62831.85f, st_fConst0)));
     const float st_fConst2 = sh_expf(-(sh_fdiv(628.31854f, st_fConst0)));
@@ -703,6 +723,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     const float st_fConst15 = 1.0f - st_fConst1;
     const float st_fConst16 = sh_expf(-(sh_fdiv(84823.0f, st_fConst0)));
     const float st_fConst17 = 1.0f - st_fConst16;
+#endif
     float fSlow0 = (float)(fHslider0);
 float fSlow1 = 4.656613e-10f * (0.003f * fSlow0 + 0.0008f);
 float fSlow2 = (float)(fHslider1);

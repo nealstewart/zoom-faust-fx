@@ -6,7 +6,7 @@
   "display": "SICK RAT",
   "badge": "SR",
   "description": "Failing ProCo RAT LM308 distortion coupled with Contact Disruptor: sag-driven LM308 slew collapse, intermittent 1N914 diode lift, oxide-diode arc into the backwards RAT filter, and Ruetz sub-anchor. Thanks to Scott Burnham & Steve Kiraly.",
-  "dspload": 50,
+  "dspload": 47.55,
   "kernel": "sickrat.c",
   "kernel_section": "text",
   "allow_stack": true,

@@ -6,7 +6,7 @@
   "display": "SCSP RVB",
   "badge": "SC",
   "description": "YMF292 SCSP 44.1 kHz programmable DSP reverb with PACK/UNPACK floating-point delay RAM compression, Hadamard FDN tank, and 5 presets. Thanks to R. Belmont, ElSemi & Kingshriek (SCSP DSP docs), Manfred Schroeder (all-pass diffusers), and Michael Gerzon (FDN reverb).",
-  "dspload": 30,
+  "dspload": 35.73,
   "kernel": "scsprvb.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -77,5 +77,5 @@
   ],
   "footswitch": {},
   "credits": "R. Belmont, ElSemi & Kingshriek (Sega Saturn YMF292 SCSP DSP documentation); Manfred Schroeder (all-pass diffusers); Michael Gerzon (Hadamard FDN reverb)",
-  "source_sha256": "c0b99d147dd47c8799f622a836a197002518de2a7201cb2a3d4e084df64093ea"
+  "source_sha256": "1dc93d8fb9e8fde23e43ff2219deaa85dd5a22a9096adc2664f2e2b8a0d41550"
 }

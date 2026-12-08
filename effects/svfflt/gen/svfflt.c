@@ -58,6 +58,7 @@ typedef float FAUSTFLOAT;
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower2_f)
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower3_f)
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower4_f)
+#pragma FUNC_ALWAYS_INLINE(sh_phase_u32)
 #endif
 
 #ifndef SH_DELAY_LEN
@@ -421,9 +422,16 @@ static inline int faustmini(int a, int b) { return (a < b) ? a : b; }
 static inline float mydsp_faustpower2_f(float x) { return x * x; }
 static inline float mydsp_faustpower3_f(float x) { return x * x * x; }
 static inline float mydsp_faustpower4_f(float x) { float x2 = x * x; return x2 * x2; }
+/* Wrap arbitrary phase in cycles into Q32 uint32_t without signed int32_t overflow UB */
+static inline uint32_t sh_phase_u32(float cyc)
+{
+    float f = cyc - sh_floorf(cyc);
+    if (!(f >= 0.0f && f < 1.0f)) f = 0.0f;
+    return (uint32_t)(int32_t)((f - 0.5f) * 4294967295.0f) + 0x80000000u;
+}
 
 /* Effect-local C helpers (from helpers.h) */
-/* effects/svfflt/helpers.h — 2x-oversampled 6-type ZDF analog filter core (C674x)
+/* effects/svfflt/helpers.h — Unrolled 2x-oversampled 6-type ZDF analog filter core (C674x)
  *
  * Strictly physical gain-staging: linear Drive gain feeds fixed physical
  * diode / transistor / CMOS rails inside the active topology, followed by
@@ -450,19 +458,21 @@ typedef struct {
 #pragma FUNC_ALWAYS_INLINE(sh_extra_state_scrub)
 #pragma FUNC_ALWAYS_INLINE(sh_vafilt_sclip)
 #pragma FUNC_ALWAYS_INLINE(sh_vafilt_aclip)
+#pragma FUNC_ALWAYS_INLINE(sh_vafilt_k35_sub)
 #pragma FUNC_ALWAYS_INLINE(sh_vafilt_k35_2x)
+#pragma FUNC_ALWAYS_INLINE(sh_vafilt_moog_sub)
 #pragma FUNC_ALWAYS_INLINE(sh_vafilt_moog_2x)
+#pragma FUNC_ALWAYS_INLINE(sh_vafilt_diode_sub)
 #pragma FUNC_ALWAYS_INLINE(sh_vafilt_diode_2x)
+#pragma FUNC_ALWAYS_INLINE(sh_vafilt_svf_sub)
 #pragma FUNC_ALWAYS_INLINE(sh_vafilt_svf_2x)
 #pragma FUNC_ALWAYS_INLINE(sh_vafilt_ch_impl)
 #endif
 
 static inline void sh_extra_state_init(sh_extra_state_t *st)
 {
-    int c, i;
-    for (c = 0; c < 2; c++) {
-        for (i = 0; i < 5; i++) st->s[c][i] = 0.0f;
-    }
+    st->s[0][0] = 0.0f; st->s[0][1] = 0.0f; st->s[0][2] = 0.0f; st->s[0][3] = 0.0f; st->s[0][4] = 0.0f;
+    st->s[1][0] = 0.0f; st->s[1][1] = 0.0f; st->s[1][2] = 0.0f; st->s[1][3] = 0.0f; st->s[1][4] = 0.0f;
     st->last_type = -1;
     st->_pad = 0;
 }
@@ -492,6 +502,26 @@ static inline float sh_vafilt_aclip(float u, float drv, float inv_drv, float asy
 }
 
 /* Type 1: Exact Will Pirkle / Zavalishin Korg35 Sallen-Key (MS-20, fixed silicon diodes) */
+static inline float sh_vafilt_k35_sub(
+    float x_in, float G, float K, float a0, float B3, float B2, int is_hp, int mode,
+    float *ps1, float *ps2, float *ps3)
+{
+    float s1 = *ps1, s2 = *ps2, s3 = *ps3;
+    float v1 = G * (x_in - s1);
+    float y1 = v1 + s1;
+    s1 = y1 + v1;
+    float in_sk = is_hp ? (x_in - y1) : y1;
+    float u = sh_vafilt_aclip((in_sk + s3 * B3 + s2 * B2) * a0, 1.35f, 0.7407407f, 0.32f);
+    float v3 = G * (u - s3);
+    float y3 = v3 + s3;
+    s3 = y3 + v3;
+    float fb_in = K * (is_hp ? u : y3);
+    float v2 = G * (fb_in - s2);
+    s2 = (v2 + s2) + v2;
+    *ps1 = s1; *ps2 = s2; *ps3 = s3;
+    return (mode == 0) ? y3 : ((mode == 1) ? (1.4f * (u - y3)) : u);
+}
+
 static inline float sh_vafilt_k35_2x(
     float *s, float xm, float xc, float g, float res_c, int mode)
 {
@@ -503,29 +533,32 @@ static inline float sh_vafilt_k35_2x(
     float B3 = is_hp ? inv1g : ((K - K * G) * inv1g);
     float B2 = is_hp ? (-G * inv1g) : (-inv1g);
     float s1 = s[0], s2 = s[1], s3 = s[2], yp = s[4];
-    float y_a = 0.0f, y_b = 0.0f;
-    int sub;
-    for (sub = 0; sub < 2; sub++) {
-        float x_in = (sub == 0) ? xm : xc;
-        float v1 = G * (x_in - s1);
-        float y1 = v1 + s1;
-        s1 = y1 + v1;
-        float in_sk = is_hp ? (x_in - y1) : y1;
-        float u = sh_vafilt_aclip((in_sk + s3 * B3 + s2 * B2) * a0, 1.35f, 0.7407407f, 0.32f);
-        float v3 = G * (u - s3);
-        float y3 = v3 + s3;
-        s3 = y3 + v3;
-        float fb_in = K * (is_hp ? u : y3);
-        float v2 = G * (fb_in - s2);
-        s2 = (v2 + s2) + v2;
-        float y = (mode == 0) ? y3 : ((mode == 1) ? (1.4f * (u - y3)) : u);
-        if (sub == 0) y_a = y; else y_b = y;
-    }
+    float y_a = sh_vafilt_k35_sub(xm, G, K, a0, B3, B2, is_hp, mode, &s1, &s2, &s3);
+    float y_b = sh_vafilt_k35_sub(xc, G, K, a0, B3, B2, is_hp, mode, &s1, &s2, &s3);
     s[0] = s1; s[1] = s2; s[2] = s3; s[4] = y_b;
     return 0.25f * yp + 0.5f * y_a + 0.25f * y_b;
 }
 
 /* Type 2: Exact Moog 24 dB/oct 4-pole ZDF Transistor Ladder (fixed differential pair) */
+static inline float sh_vafilt_moog_sub(
+    float x_raw, float comp, float inv_comp, float G, float omG, float G2, float G3, float k, float a0, int mode,
+    float *ps1, float *ps2, float *ps3, float *ps4)
+{
+    float s1 = *ps1, s2 = *ps2, s3 = *ps3, s4 = *ps4;
+    float x_in = x_raw * comp;
+    float S = omG * (G3 * s1 + G2 * s2 + G * s3 + s4);
+    float u = sh_vafilt_sclip((x_in - k * S) * a0 * 0.95f) * 1.0526316f;
+    float v1 = G * (u - s1);  float y1 = v1 + s1; s1 = y1 + v1;
+    float v2 = G * (y1 - s2); float y2 = v2 + s2; s2 = y2 + v2;
+    float v3 = G * (y2 - s3); float y3 = v3 + s3; s3 = y3 + v3;
+    float v4 = G * (y3 - s4); float y4 = sh_vafilt_sclip((v4 + s4) * 0.85f) * 1.1764706f;
+    s4 = y4 + v4;
+    *ps1 = s1; *ps2 = s2; *ps3 = s3; *ps4 = s4;
+    return (mode == 0) ? y4
+         : ((mode == 1) ? (2.0f * (y2 - y3))
+                        : ((u - 4.0f * y1 + 6.0f * y2 - 4.0f * y3 + y4) * inv_comp));
+}
+
 static inline float sh_vafilt_moog_2x(
     float *s, float xm, float xc, float g, float res_c, int mode)
 {
@@ -539,27 +572,42 @@ static inline float sh_vafilt_moog_2x(
     float comp = 1.0f + 0.55f * k;
     float inv_comp = sh_rcp_pos(comp);
     float s1 = s[0], s2 = s[1], s3 = s[2], s4 = s[3], yp = s[4];
-    float y_a = 0.0f, y_b = 0.0f;
-    int sub;
-    for (sub = 0; sub < 2; sub++) {
-        float x_in = ((sub == 0) ? xm : xc) * comp;
-        float S = omG * (G3 * s1 + G2 * s2 + G * s3 + s4);
-        float u = sh_vafilt_sclip((x_in - k * S) * a0 * 0.95f) * 1.0526316f;
-        float v1 = G * (u - s1);  float y1 = v1 + s1; s1 = y1 + v1;
-        float v2 = G * (y1 - s2); float y2 = v2 + s2; s2 = y2 + v2;
-        float v3 = G * (y2 - s3); float y3 = v3 + s3; s3 = y3 + v3;
-        float v4 = G * (y3 - s4); float y4 = sh_vafilt_sclip((v4 + s4) * 0.85f) * 1.1764706f;
-        s4 = y4 + v4;
-        float y = (mode == 0) ? y4
-                : ((mode == 1) ? (2.0f * (y2 - y3))
-                               : ((u - 4.0f * y1 + 6.0f * y2 - 4.0f * y3 + y4) * inv_comp));
-        if (sub == 0) y_a = y; else y_b = y;
-    }
+    float y_a = sh_vafilt_moog_sub(xm, comp, inv_comp, G, omG, G2, G3, k, a0, mode, &s1, &s2, &s3, &s4);
+    float y_b = sh_vafilt_moog_sub(xc, comp, inv_comp, G, omG, G2, G3, k, a0, mode, &s1, &s2, &s3, &s4);
     s[0] = s1; s[1] = s2; s[2] = s3; s[3] = s4; s[4] = y_b;
     return 0.25f * yp + 0.5f * y_a + 0.25f * y_b;
 }
 
 /* Type 3: Exact TB-303 ~18 dB/oct ZDF Diode Ladder (fixed asymmetric diode pair) */
+static inline float sh_vafilt_diode_sub(
+    float x_in, float g, float inv1g, float alpha, float B1, float B2, float B3,
+    float G2, float G3, float G4, float gam1, float gam2, float gam3,
+    float SG1, float SG2, float SG3, float k, float a0, float lp_mk, float bp_mk, int mode,
+    float *ps1, float *ps2, float *ps3, float *ps4)
+{
+    float s1 = *ps1, s2 = *ps2, s3 = *ps3, s4 = *ps4;
+    float S4 = s4 * inv1g;
+    float S3 = (S4 * (0.5f * g) + s3) * B3;
+    float S2 = (S3 * (0.5f * g) + s2) * B2;
+    float S1 = (S2 * g + s1) * B1;
+    float Sigma = SG1 * S1 + SG2 * S2 + SG3 * S3 + S4;
+    float u = sh_vafilt_aclip((x_in - k * Sigma) * a0, 1.10f, 0.9090909f, 0.35f);
+    float in1 = u * gam1 + S2 + S1 * G2;
+    float v1 = alpha * (in1 - s1); float y1 = v1 + s1; s1 = y1 + v1;
+    float in2 = (y1 * gam2 + S3 + S2 * G3) * 0.5f;
+    float v2 = alpha * (in2 - s2); float y2 = v2 + s2; s2 = y2 + v2;
+    float in3 = (y2 * gam3 + S4 + S3 * G4) * 0.5f;
+    float v3 = alpha * (in3 - s3); float y3 = v3 + s3; s3 = y3 + v3;
+    float in4 = y3 * 0.5f;
+    float v4 = alpha * (in4 - s4);
+    float y4 = sh_vafilt_sclip((v4 + s4) * 0.85f) * 1.1764706f;
+    s4 = y4 + v4;
+    *ps1 = s1; *ps2 = s2; *ps3 = s3; *ps4 = s4;
+    return (mode == 0) ? (y4 * lp_mk)
+         : ((mode == 1) ? ((y2 - y3) * bp_mk)
+                        : (u - 4.0f * y1 + 6.0f * y2 - 4.0f * y3 + y4));
+}
+
 static inline float sh_vafilt_diode_2x(
     float *s, float xm, float xc, float g, float res_c, int mode)
 {
@@ -585,41 +633,34 @@ static inline float sh_vafilt_diode_2x(
     float lp_mk = 2.6f * (1.0f + 0.14f * k);
     float bp_mk = 4.2f * (1.0f + 0.08f * k);
     float s1 = s[0], s2 = s[1], s3 = s[2], s4 = s[3], yp = s[4];
-    float y_a = 0.0f, y_b = 0.0f;
-    int sub;
-    for (sub = 0; sub < 2; sub++) {
-        float x_in = (sub == 0) ? xm : xc;
-        float S4 = s4 * inv1g;
-        float S3 = (S4 * (0.5f * g) + s3) * B3;
-        float S2 = (S3 * (0.5f * g) + s2) * B2;
-        float S1 = (S2 * g + s1) * B1;
-        float Sigma = SG1 * S1 + SG2 * S2 + SG3 * S3 + S4;
-        float u = sh_vafilt_aclip((x_in - k * Sigma) * a0, 1.10f, 0.9090909f, 0.35f);
-        float in1 = u * gam1 + S2 + S1 * G2;
-        float v1 = alpha * (in1 - s1); float y1 = v1 + s1; s1 = y1 + v1;
-        float in2 = (y1 * gam2 + S3 + S2 * G3) * 0.5f;
-        float v2 = alpha * (in2 - s2); float y2 = v2 + s2; s2 = y2 + v2;
-        float in3 = (y2 * gam3 + S4 + S3 * G4) * 0.5f;
-        float v3 = alpha * (in3 - s3); float y3 = v3 + s3; s3 = y3 + v3;
-        float in4 = y3 * 0.5f;
-        float v4 = alpha * (in4 - s4);
-        float y4 = sh_vafilt_sclip((v4 + s4) * 0.85f) * 1.1764706f;
-        s4 = y4 + v4;
-        float y = (mode == 0) ? (y4 * lp_mk)
-                : ((mode == 1) ? ((y2 - y3) * bp_mk)
-                               : (u - 4.0f * y1 + 6.0f * y2 - 4.0f * y3 + y4));
-        if (sub == 0) y_a = y; else y_b = y;
-    }
+    float y_a = sh_vafilt_diode_sub(xm, g, inv1g, alpha, B1, B2, B3, G2, G3, G4, gam1, gam2, gam3, SG1, SG2, SG3, k, a0, lp_mk, bp_mk, mode, &s1, &s2, &s3, &s4);
+    float y_b = sh_vafilt_diode_sub(xc, g, inv1g, alpha, B1, B2, B3, G2, G3, G4, gam1, gam2, gam3, SG1, SG2, SG3, k, a0, lp_mk, bp_mk, mode, &s1, &s2, &s3, &s4);
     s[0] = s1; s[1] = s2; s[2] = s3; s[3] = s4; s[4] = y_b;
     return 0.25f * yp + 0.5f * y_a + 0.25f * y_b;
 }
 
 /* Types 0/4/5: 2-pole Cytomic/TPT SVF (CLEAN / WASP fixed 5V CMOS+OTA / SHERMN fixed rails) */
+static inline float sh_vafilt_svf_sub(
+    float x_raw, float a1, float a2, float a3, float k,
+    float fb_drv, float fb_inv, float fb_asym, float ic2_drv, float ic2_inv,
+    int is_wasp, int mode, float *pic1, float *pic2)
+{
+    float ic1 = *pic1, ic2 = *pic2;
+    float x_wasp = sh_vafilt_sclip(x_raw * 1.35f) * 0.7407407f;
+    float x_in = is_wasp ? x_wasp : x_raw;
+    float v3 = x_in - ic2;
+    float v1 = a1 * ic1 + a2 * v3;
+    float v2 = ic2 + a2 * ic1 + a3 * v3;
+    ic1 = sh_vafilt_aclip(2.0f * v1 - ic1, fb_drv, fb_inv, fb_asym);
+    ic2 = sh_vafilt_sclip((2.0f * v2 - ic2) * ic2_drv) * ic2_inv;
+    *pic1 = ic1; *pic2 = ic2;
+    return (mode == 0) ? v2 : ((mode == 1) ? v1 : (x_in - k * v1 - v2));
+}
+
 static inline float sh_vafilt_svf_2x(
     float *s, float xm, float xc, float g, float res_c, int type, int mode)
 {
-    float k = 2.0f - 1.96f * res_c;
-    if (k < 0.04f) k = 0.04f;
+    float k = sh_maxf(0.04f, 2.0f - 1.96f * res_c);
     float a1 = sh_rcp_pos(1.0f + g * (g + k));
     float a2 = g * a1;
     float a3 = g * a2;
@@ -630,21 +671,8 @@ static inline float sh_vafilt_svf_2x(
     float ic2_inv = (type == 4) ? 0.6896552f : ((type == 5) ? 0.8695652f : 2.50f);
     int is_wasp = (type == 4) ? 1 : 0;
     float ic1 = s[0], ic2 = s[1], yp = s[4];
-    float y_a = 0.0f, y_b = 0.0f;
-    int sub;
-    for (sub = 0; sub < 2; sub++) {
-        float x_in = (sub == 0) ? xm : xc;
-        if (is_wasp) {
-            x_in = sh_vafilt_sclip(x_in * 1.35f) * 0.7407407f;
-        }
-        float v3 = x_in - ic2;
-        float v1 = a1 * ic1 + a2 * v3;
-        float v2 = ic2 + a2 * ic1 + a3 * v3;
-        ic1 = sh_vafilt_aclip(2.0f * v1 - ic1, fb_drv, fb_inv, fb_asym);
-        ic2 = sh_vafilt_sclip((2.0f * v2 - ic2) * ic2_drv) * ic2_inv;
-        float y = (mode == 0) ? v2 : ((mode == 1) ? v1 : (x_in - k * v1 - v2));
-        if (sub == 0) y_a = y; else y_b = y;
-    }
+    float y_a = sh_vafilt_svf_sub(xm, a1, a2, a3, k, fb_drv, fb_inv, fb_asym, ic2_drv, ic2_inv, is_wasp, mode, &ic1, &ic2);
+    float y_b = sh_vafilt_svf_sub(xc, a1, a2, a3, k, fb_drv, fb_inv, fb_asym, ic2_drv, ic2_inv, is_wasp, mode, &ic1, &ic2);
     s[0] = ic1; s[1] = ic2; s[4] = y_b;
     return 0.25f * yp + 0.5f * y_a + 0.25f * y_b;
 }
@@ -660,10 +688,8 @@ static inline float sh_vafilt_ch_impl(
     int mode)
 {
     if (ch == 0 && type != st->last_type) {
-        int c, i;
-        for (c = 0; c < 2; c++) {
-            for (i = 0; i < 5; i++) st->s[c][i] = 0.0f;
-        }
+        st->s[0][0] = 0.0f; st->s[0][1] = 0.0f; st->s[0][2] = 0.0f; st->s[0][3] = 0.0f; st->s[0][4] = 0.0f;
+        st->s[1][0] = 0.0f; st->s[1][1] = 0.0f; st->s[1][2] = 0.0f; st->s[1][3] = 0.0f; st->s[1][4] = 0.0f;
         st->last_type = type;
     }
 
@@ -698,6 +724,7 @@ typedef struct {
     uint32_t init_magic;
     sh_extra_state_t extra;
 } faust_zd2_state_t;
+typedef char _sh_zd2_state_fit[(sizeof(faust_zd2_state_t) <= 188u) ? 1 : -1];
 
 void SH_AUDIO_FN(void **instance, void **ctx)
 {
@@ -806,6 +833,15 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     float fHslider0 = raw_p5;
 
     /* ---- 4. Block-rate parameter smoothing & control setup ------------- */
+#ifdef __TI_COMPILER_VERSION__
+    const float st_fConst0 = 44100.0f;
+    const float st_fConst1 = 0.001f;
+    const float st_fConst2 = 0.999f;
+    const float st_fConst3 = 467.91482f;
+    const float st_fConst4 = -466.91482f;
+    const float st_fConst5 = 0.0021325835f;
+    const float st_fConst6 = 3.5618966e-05f;
+#else
     const float st_fConst0 = sh_minf(1.92e+05f, sh_maxf(1.0f, (float)(SH_SAMPLE_RATE)));
     const float st_fConst1 = sh_fdiv(44.1f, st_fConst0);
     const float st_fConst2 = 1.0f - st_fConst1;
@@ -813,6 +849,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     const float st_fConst4 = 1.0f - st_fConst3;
     const float st_fConst5 = sh_fdiv(1.0f, (st_fConst3 + 1.0f));
     const float st_fConst6 = sh_fdiv(1.5707964f, st_fConst0);
+#endif
     if (pstate->init_magic != 0x46535431u) {
         sh_extra_state_init(&pstate->extra);
         pstate->init_magic = 0x46535431u;

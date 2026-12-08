@@ -6,7 +6,7 @@
   "display": "OCT RING",
   "badge": "SH",
   "description": "True-stereo Hellektro Octave/Ring-Mod Fuzz: isolated dual full-wave rectifier octave gnarl, detuned stereo ring modulator, shared starved-BJT gate/sag, and 4x oversampled gated velcro fuzz. Thanks to Roger Mayer (Octavia octave-fuzz rectifier).",
-  "dspload": 32.19,
+  "dspload": 33.5,
   "kernel": "octring.c",
   "kernel_section": "text",
   "allow_stack": true,

@@ -58,6 +58,7 @@ typedef float FAUSTFLOAT;
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower2_f)
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower3_f)
 #pragma FUNC_ALWAYS_INLINE(mydsp_faustpower4_f)
+#pragma FUNC_ALWAYS_INLINE(sh_phase_u32)
 #endif
 
 #ifndef SH_DELAY_LEN
@@ -421,6 +422,13 @@ static inline int faustmini(int a, int b) { return (a < b) ? a : b; }
 static inline float mydsp_faustpower2_f(float x) { return x * x; }
 static inline float mydsp_faustpower3_f(float x) { return x * x * x; }
 static inline float mydsp_faustpower4_f(float x) { float x2 = x * x; return x2 * x2; }
+/* Wrap arbitrary phase in cycles into Q32 uint32_t without signed int32_t overflow UB */
+static inline uint32_t sh_phase_u32(float cyc)
+{
+    float f = cyc - sh_floorf(cyc);
+    if (!(f >= 0.0f && f < 1.0f)) f = 0.0f;
+    return (uint32_t)(int32_t)((f - 0.5f) * 4294967295.0f) + 0x80000000u;
+}
 
 
 /* Persistent FAUST DSP state mapped directly onto instance[2] (zero stack copy!) */
@@ -457,6 +465,7 @@ typedef struct {
     float fRec27;
     uint32_t init_magic;
 } faust_zd2_state_t;
+typedef char _sh_zd2_state_fit[(sizeof(faust_zd2_state_t) <= 188u) ? 1 : -1];
 
 void SH_AUDIO_FN(void **instance, void **ctx)
 {
@@ -609,6 +618,27 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     float fHslider1 = raw_p5;
 
     /* ---- 4. Block-rate parameter smoothing & control setup ------------- */
+#ifdef __TI_COMPILER_VERSION__
+    const float st_fConst0 = 44100.0f;
+    const float st_fConst1 = 0.001f;
+    const float st_fConst2 = 0.999f;
+    const float st_fConst3 = 0.97205327f;
+    const float st_fConst4 = 0.98872616f;
+    const float st_fConst5 = 7.123793e-05f;
+    const float st_fConst6 = 100.26429f;
+    const float st_fConst7 = -99.26429f;
+    const float st_fConst8 = 0.0098751495f;
+    const float st_fConst9 = 3.9272473f;
+    const float st_fConst10 = -2.9272473f;
+    const float st_fConst11 = 0.20295308f;
+    const float st_fConst12 = 0.99949622f;
+    const float st_fConst13 = 0.0005037783f;
+    const float st_fConst14 = 0.011273837f;
+    const float st_fConst15 = 0.99924443f;
+    const float st_fConst16 = 0.00075557228f;
+    const float st_fConst17 = 0.02794673f;
+    const float st_fConst18 = 1e-05f;
+#else
     const float st_fConst0 = sh_minf(1.92e+05f, sh_maxf(1.0f, (float)(SH_SAMPLE_RATE)));
     const float st_fConst1 = sh_fdiv(44.1f, st_fConst0);
     const float st_fConst2 = 1.0f - st_fConst1;
@@ -628,6 +658,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     const float st_fConst16 = 1.0f - st_fConst15;
     const float st_fConst17 = 1.0f - st_fConst3;
     const float st_fConst18 = sh_fdiv(0.441f, st_fConst0);
+#endif
     float fSlow0 = st_fConst1 * (float)(fHslider0);
 float fSlow1 = st_fConst1 * (float)(fHslider1);
 float fSlow2 = st_fConst1 * (float)(fHslider2);

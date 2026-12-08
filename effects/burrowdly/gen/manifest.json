@@ -6,7 +6,7 @@
   "display": "BURROW DL",
   "badge": "BW",
   "description": "True-stereo dual digital delay inspired by the Strymon DIG: 24/96, ADM, and 12-bit voicings; Series, Ping-Pong, and Parallel routings with Off/Light/Deep modulation; Golden Ratio & musical subdivisions; and bipolar repeat tone.",
-  "dspload": 35,
+  "dspload": 26.95,
   "kernel": "burrowdly.c",
   "kernel_section": "text",
   "allow_stack": true,

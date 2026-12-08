@@ -6,7 +6,7 @@
   "display": "RF5C DLY",
   "badge": "RF",
   "description": "Ricoh RF5C164 8-bit sign-magnitude PCM stereo ping-pong delay (up to 740 ms) with 4-32.55 kHz clock and random S&H clock jitter. Thanks to Charles MacDonald & Genesis Plus GX / MAME contributors (RF5C164 PCM docs).",
-  "dspload": 20,
+  "dspload": 18.4,
   "kernel": "rf5cdly.c",
   "kernel_section": "text",
   "allow_stack": true,

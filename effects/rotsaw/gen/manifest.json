@@ -6,7 +6,7 @@
   "display": "ROT SAW",
   "badge": "RS",
   "description": "Dying-9V Boss HM-2 chainsaw distortion coupled with Contact Disruptor: 110 Hz sub anchor, 9V-starved clipping rails, in-loop arc exciting the dual-band gyrators, and sag-darkened fizz tamer. Thanks to Yoshinori Ikegami.",
-  "dspload": 44,
+  "dspload": 44.42,
   "kernel": "rotsaw.c",
   "kernel_section": "text",
   "allow_stack": true,

@@ -6,7 +6,7 @@
   "display": "BUS SAT",
   "badge": "BS",
   "description": "High-fidelity stereo VCA bus compressor with 4x oversampled polyphase anti-aliased analog transformer saturation, tone tilt, and phase-aligned parallel mix. Thanks to Colin Sanders & Alan Smart (SSL VCA bus compressor).",
-  "dspload": 32.2,
+  "dspload": 37.04,
   "kernel": "bussat.c",
   "kernel_section": "text",
   "allow_stack": true,

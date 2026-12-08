@@ -95,6 +95,21 @@ spu_clk = (spu_clock_step ~ _) : !, _, _;
 spu_ph  = spu_clk : _, !;
 spu_tk  = spu_clk : !, _;
 
+// Shared 4-point B-spline Gaussian / Linear / ZOH weights computed ONCE per sample for all 4 taps
+spu_t2  = spu_ph * spu_ph;
+spu_t3  = spu_t2 * spu_ph;
+spu_omt = 1.0 - spu_ph;
+spu_b0  = 0.16666667 * spu_omt * spu_omt * spu_omt;
+spu_b1  = 0.16666667 * (3.0 * spu_t3 - 6.0 * spu_t2 + 4.0);
+spu_b2  = 0.16666667 * (-3.0 * spu_t3 + 3.0 * spu_t2 + 3.0 * spu_ph + 1.0);
+spu_b3  = 0.16666667 * spu_t3;
+spu_al  = zoh_to_lin * spu_ph;
+spu_lw1 = 1.0 - spu_al;
+spu_gw0 = lin_to_gauss * spu_b0;
+spu_gw1 = spu_lw1 + lin_to_gauss * (spu_b1 - spu_lw1);
+spu_gw2 = spu_al  + lin_to_gauss * (spu_b2 - spu_al);
+spu_gw3 = lin_to_gauss * spu_b3;
+
 // ---- 3. Per-Tap PlayStation 1 CXD2922Q SPU 4-Bit XA ADPCM + Bipolar Gaussian Processor ----
 // Uses h3 as p1 and h2 as p2 so the entire codec + 4-pt Gaussian buffer is just 5 state floats.
 ps1_spu_step(x_in, env, h0, h1, h2, h3) =
@@ -109,7 +124,7 @@ ps1_spu_step(x_in, env, h0, h1, h2, h3) =
         e_raw      = ba.if(abs_err > e_init, e_init + 0.45 * (abs_err - e_init), e_init * 0.945);
         e_upd      = aa.clip(0.00024414, 0.5, e_raw);
 
-        dec_upd    = zm_xa_adpcm_dec(x_c, pred, err, e_upd, adpcm_blend, drv_pre, drv_post, spu_tk);
+        dec_upd    = zm_xa_adpcm_dec(x_c, pred, err, e_upd, adpcm_blend, drv_pre, drv_post);
 
         next_env   = ba.if(spu_tk > 0.5, e_upd,   env);
         next_h0    = ba.if(spu_tk > 0.5, h1,      h0);
@@ -117,7 +132,7 @@ ps1_spu_step(x_in, env, h0, h1, h2, h3) =
         next_h2    = ba.if(spu_tk > 0.5, h3,      h2);
         next_h3    = ba.if(spu_tk > 0.5, dec_upd, h3);
 
-        interp_out = zm_xa_interp(next_h0, next_h1, next_h2, next_h3, spu_ph, zoh_to_lin, lin_to_gauss);
+        interp_out = spu_gw0 * next_h0 + spu_gw1 * next_h1 + spu_gw2 * next_h2 + spu_gw3 * next_h3;
     };
 
 ps1_spu_voice(x) = (ps1_spu_step(x) ~ (_, _, _, _, _)) : !, !, !, !, !, _;

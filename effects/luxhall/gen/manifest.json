@@ -6,7 +6,7 @@
   "display": "LUX HALL",
   "badge": "LX",
   "description": "Deluxe full-SDRAM 8x8 Hadamard FDN hall: T60-matched lines, allpass-interpolated tank, early reflections, M/S diffusion, air shelf, and DC-safe infinite freeze. Thanks to Manfred Schroeder (all-pass diffusion), Michael Gerzon (FDN reverb), and Jean-Marc Jot (T60-matched FDN damping).",
-  "dspload": 53,
+  "dspload": 38.13,
   "kernel": "luxhall.c",
   "kernel_section": "text",
   "allow_stack": true,

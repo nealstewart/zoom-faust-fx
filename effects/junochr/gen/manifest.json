@@ -6,7 +6,7 @@
   "display": "JUNO CHR",
   "badge": "JN",
   "description": "Roland Juno-60/106/Alpha analog MN3009 BBD stereo chorus with Sallen-Key filters, pre/de-emphasis, and I/II/I+II/Alpha modes. Thanks to Hideki Izuchi, Kazuhisa Takahashi & Akira Matsui (Juno-60/106 chorus) and Freek Sangster (BBD invention).",
-  "dspload": 17,
+  "dspload": 17.75,
   "kernel": "junochr.c",
   "kernel_section": "text",
   "allow_stack": true,
