@@ -28,8 +28,8 @@ level_knob = hslider("Level[5][curve:stock_vol][tooltip:Output level (80 is unit
 // ---- 1. Thermal & Gyrator Control Parameters ----
 SR         = ma.SR;
 PI         = ma.PI;
-pole_drift = exp(-2.0 * PI * 0.50 / SR);
-drift      = aa.clip(-1.0, 1.0, ((1.0 - pole_drift) * 80.0 * no.noise) : (+ ~ *(pole_drift)));
+// Sub-audio smooth thermal drift (0.23 Hz, zero audible noise floor on silence)
+drift      = zm_osc(0.23);
 base_gain  = 1.8 + 6.2 * dist_knob + 50.0 * dist_knob * dist_knob * dist_knob;
 
 g_lo       = (coll_knob - 0.5) * ba.if(coll_knob >= 0.5, 15.2, 5.2);

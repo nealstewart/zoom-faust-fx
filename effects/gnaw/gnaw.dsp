@@ -39,8 +39,8 @@ level_knob = hslider("Level[5][curve:stock_vol][tooltip:Output level (80 is unit
 // ---- 1. 1/f Brownian Thermal Flicker & Base Circuit Parameters ----
 SR         = ma.SR;
 PI         = ma.PI;
-pole_drift = exp(-2.0 * PI * 0.50 / SR);
-drift      = aa.clip(-1.0, 1.0, ((1.0 - pole_drift) * 80.0 * no.noise) : (+ ~ *(pole_drift)));
+// Sub-audio smooth thermal drift (0.23 Hz, zero audible noise floor on silence)
+drift      = zm_osc(0.23);
 tight_hz   = 60.0 + 260.0 * tight_knob;
 base_gain  = 1.5 + 4.5 * dist_knob + 38.0 * dist_knob * dist_knob * dist_knob;
 f_curve    = fltr_knob * (1.5 - 0.5 * fltr_knob);

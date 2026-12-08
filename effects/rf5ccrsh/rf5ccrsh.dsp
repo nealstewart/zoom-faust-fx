@@ -76,7 +76,8 @@ wrap_sh_step(q, prev_ph, prev_hold) = next_ph, next_hold, next_hold
     with {
         ph_sum    = q + clk_off;
         tk        = ba.if(ph_sum >= 1.0, 1.0, 0.0);
-        next_ph   = aa.clip(-1.5, 1.5, ph_sum - tk);
+        // Subtract clk_off back out so 200 Hz ClkJit jitters the wrap threshold without leaking raw S&H noise on silence
+        next_ph   = aa.clip(-1.5, 1.5, q - tk);
         next_hold = ba.if(tk > 0.5, prev_hold, prev_ph);
     };
 
