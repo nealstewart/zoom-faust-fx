@@ -80,5 +80,5 @@
   ],
   "footswitch": {},
   "credits": "Manfred Schroeder (all-pass diffuser & comb reverberator); Michael Gerzon (unitary FDN reverb); Jean-Marc Jot (T60-matched FDN damping)",
-  "source_sha256": "756664ecc52c8519635f9350a09fb9f193cca91ea4ee3b16060a2a0f34297b4f"
+  "source_sha256": "43052ddb3a5897bbbd62b0f2d157f65e0264eb5e2f4bb45aa3dd4efc450dc271"
 }

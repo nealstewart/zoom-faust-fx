@@ -1,0 +1,40 @@
+#!/usr/bin/env sh
+set -eu
+
+# Locate faustfmt (PATH first, then Cargo's default bin directory)
+if command -v faustfmt >/dev/null 2>&1; then
+    FAUSTFMT="faustfmt"
+elif [ -x "$HOME/.cargo/bin/faustfmt" ]; then
+    FAUSTFMT="$HOME/.cargo/bin/faustfmt"
+elif [ -x "$HOME/.cargo/bin/faustfmt.exe" ]; then
+    FAUSTFMT="$HOME/.cargo/bin/faustfmt.exe"
+else
+    echo "pre-commit: faustfmt not found on PATH or in ~/.cargo/bin." >&2
+    echo "Install from https://github.com/grame-cncm/faustfmt (or bypass with git commit --no-verify)." >&2
+    exit 1
+fi
+
+# Collect staged Faust .dsp files (Added, Copied, Modified, Renamed)
+staged_dsp=$(git diff --cached --name-only --diff-filter=ACMR -- '*.dsp')
+if [ -z "$staged_dsp" ]; then
+    exit 0
+fi
+
+blocked=0
+while IFS= read -r file; do
+    [ -f "$file" ] || continue
+    if ! git diff --quiet -- "$file"; then
+        echo "pre-commit: '$file' has both staged and unstaged changes." >&2
+        echo "  Stage or stash all changes, or run 'faustfmt \"$file\"' manually." >&2
+        blocked=1
+        continue
+    fi
+    "$FAUSTFMT" "$file"
+    git add -- "$file"
+done <<EOF
+$staged_dsp
+EOF
+
+if [ "$blocked" -ne 0 ]; then
+    exit 1
+fi
