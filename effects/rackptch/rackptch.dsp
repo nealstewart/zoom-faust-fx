@@ -29,6 +29,7 @@ declare zd2_display "RACK PTC";
 declare zd2_badge "RP";
 declare description "Boss SE-50 Alg.12-inspired 3-voice dual-tap stereo micro-pitch shifter with 32 kHz / 12-bit rack DAC character and feedback.";
 declare zd2_dspload "22";
+declare zd2_intentional_aliasing "true";
 
 import("stdfaust.lib");
 import("zoom.lib");

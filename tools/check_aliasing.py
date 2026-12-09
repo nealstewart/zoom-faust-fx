@@ -61,11 +61,17 @@ HOP = 512
 
 OVERRIDE_DIR = ROOT / ".zig-cache" / "faust_aliasing_overrides"
 
-INTENTIONAL_SLUGS = {
-    "brrdsp", "cdskip", "datdesk", "graindly", "rackptch",
-    "rf5ccrsh", "rf5cfx", "stutrtch", "xaspu", "ym2612",
-}
-STOMP_NOISE_SLUGS = {"cdskip", "stutrtch"}
+_INTENTIONAL_ALIAS_RE = re.compile(
+    r'^\s*declare\s+zd2_intentional_aliasing\s+"(true|yes|1)"\s*;',
+    re.MULTILINE | re.IGNORECASE,
+)
+
+
+def has_intentional_aliasing_decl(dsp_path: Path) -> bool:
+    """Return True if a `.dsp` file declares `declare zd2_intentional_aliasing "true";`."""
+    if not dsp_path.is_file():
+        return False
+    return bool(_INTENTIONAL_ALIAS_RE.search(dsp_path.read_text(encoding="utf-8", errors="ignore")))
 DRIVE_KNOB_NAMES = ("Dist", "Drive", "Gain", "Fuzz", "Fold", "Trim", "Sat", "Crush")
 
 # Self-contained freestanding math & sh_* intrinsics for Zig `/NOENTRY` DLL builds
@@ -352,7 +358,7 @@ def _compile_effect_dll(slug: str):
     helper_h = (eff_dir / "helpers.h").read_text("utf-8") if (eff_dir / "helpers.h").is_file() else ""
 
     cn = f"alias_{slug}"
-    is_stomp = slug in STOMP_NOISE_SLUGS
+    is_stomp = "zm_fsw_active" in dsp_src
     h_tag = hashlib.sha256((dsp_src + "\0" + helper_h + ("\0v3s" if is_stomp else "\0v3")).encode("utf-8")).hexdigest()[:12]
     c_path = OVERRIDE_DIR / "gen_dsp" / f"{cn}_{h_tag}.c"
 
@@ -589,6 +595,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="1x-vs-8x oversampled-reference aliasing & SR-drift checker")
     ap.add_argument("slugs", nargs="*", help="Effect slugs to test (default: all Faust effects)")
     ap.add_argument("--heavy", action="store_true", help="Also run with primary drive knob at 85%%")
+    ap.add_argument("--intentional", action="store_true", help="Treat all tested effects as intentional-aliasing (overrides .dsp declaration)")
     ap.add_argument("--threshold", type=float, default=-40.0, help="Max mean alias/sig dB for clean effects (default: -40)")
     ap.add_argument("--min-intentional-alias", type=float, default=-40.0, help="Min mean alias/sig dB required for intentional-aliasing effects (default: -40)")
     ap.add_argument("--max-sr-drift", type=float, default=-20.0, help="Max 1x-vs-2x SR drift in dB (default: -20)")
@@ -622,7 +629,8 @@ def main(argv: list[str] | None = None) -> int:
         worst_drift = max(d0, hvy[0]) if hvy else d0
 
         statuses: list[str] = []
-        if slug in INTENTIONAL_SLUGS:
+        is_intentional = args.intentional or has_intentional_aliasing_decl(ROOT / "effects" / slug / f"{slug}.dsp")
+        if is_intentional:
             if worst_mean >= args.min_intentional_alias:
                 statuses.append("INTENTIONAL")
             else:

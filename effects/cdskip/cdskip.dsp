@@ -39,6 +39,7 @@ declare description "Scratched-CD / failing Discman tracking-skip & CIRC read-er
 declare credits "Markus Popp / Oval (scratched-CD skip & read-error aesthetic)";
 declare zd2_dspload "27";
 declare zd2_footswitch "unlatch";
+declare zd2_intentional_aliasing "true";
 
 import("stdfaust.lib");
 import("zoom.lib");

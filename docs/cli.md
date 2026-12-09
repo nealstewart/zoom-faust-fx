@@ -161,7 +161,7 @@ Compiles each effect's generated C kernel (`effects/<slug>/gen/<slug>.c`) into a
 ### 5. `aliasing` — 1x-vs-8x Oversampled Chirp Aliasing & 1x-vs-2x SR-Drift Check
 
 ```bash
-zoom-faust-fx aliasing [--heavy] [--threshold DB] [--min-intentional-alias DB] [--max-sr-drift DB] [--no-sr-drift] [slugs...]
+zoom-faust-fx aliasing [--heavy] [--intentional] [--threshold DB] [--min-intentional-alias DB] [--max-sr-drift DB] [--no-sr-drift] [slugs...]
 ```
 
 Compiles each Faust `.dsp` directly via `faust -lang c` against multi-rate test overrides into a native DLL and runs two reference checks:
@@ -175,13 +175,21 @@ Compiles each Faust `.dsp` directly via `faust -lang c` against multi-rate test 
 |---|---|---|
 | `slugs` | all Faust effects | Zero or more effect slugs or paths (`sickrat`, `effects/sickrat`, `effects/sickrat/sickrat.dsp`). |
 | `--heavy` | `false` | Also evaluate with the primary drive knob (`Dist`, `Drive`, `Gain`, `Fuzz`, `Fold`, `Trim`, `Sat`, `Crush`) set to `85%`. |
+| `--intentional` | `false` | Treat all tested effects as intentional-aliasing for this run (overrides `.dsp` declaration). |
 | `--threshold DB` | `-40.0` | Maximum allowed mean 1x-vs-8x aliasing (dB) for clean effects. |
-| `--min-intentional-alias DB` | `-40.0` | Minimum required mean 1x-vs-8x aliasing (dB) for intentional lo-fi/DAC/glitch effects (`brrdsp`, `cdskip`, `datdesk`, `graindly`, `rackptch`, `rf5ccrsh`, `rf5cfx`, `stutrtch`, `xaspu`, `ym2612`). |
+| `--min-intentional-alias DB` | `-40.0` | Minimum required mean 1x-vs-8x aliasing (dB) for effects declaring `declare zd2_intentional_aliasing "true";` (or when `--intentional` is passed). |
 | `--max-sr-drift DB` | `-20.0` | Maximum allowed 1x-vs-2x spectral drift (dB) for clean effects. |
 | `--no-sr-drift` | `false` | Still report `SR_DRIFT` in the status column without failing the exit code. |
 
-> [!NOTE]
-> Momentary stomp loopers (`cdskip`, `stutrtch`) are automatically stomped periodically (`60 ms` live record → `180 ms` held grab) with a deterministic non-zero PRNG during the chirp so their CIRC / SRR / BRR glitch engines are genuinely exercised against `--min-intentional-alias`.
+**Declaring Intentional Aliasing in a `.dsp` File**
+
+To mark a lo-fi, bitcrusher, vintage DAC, pitch-shifter, or glitch effect as intentionally aliasing, add this Faust declaration to `<slug>.dsp`:
+
+```faust
+declare zd2_intentional_aliasing "true";
+```
+
+When present, `zoom-faust-fx aliasing` asserts that the effect actually produces at least `--min-intentional-alias` dB of aliasing (flagging `TOO_CLEAN` if it drops below the floor) instead of requiring it to stay below `--threshold`.
 
 **Output Table & Status Badges**
 

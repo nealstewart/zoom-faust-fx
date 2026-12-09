@@ -25,6 +25,7 @@ declare zd2_badge "RF";
 declare description "Ricoh RF5C164 8-bit sign-magnitude PCM lo-fi processor with 4-32.55 kHz clock, random S&H clock jitter, and 4 output stages. Thanks to Charles MacDonald & Genesis Plus GX / MAME contributors (RF5C164 PCM docs).";
 declare credits "Charles MacDonald & Genesis Plus GX / MAME contributors (Sega CD Ricoh RF5C164 PCM documentation)";
 declare zd2_dspload "14";
+declare zd2_intentional_aliasing "true";
 
 import("stdfaust.lib");
 import("zoom.lib");

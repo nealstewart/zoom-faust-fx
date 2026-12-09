@@ -35,6 +35,7 @@ declare zd2_badge "SR";
 declare description "FAUST 3s SDRAM stutter & random ratchet looper (UNLATCH=retro grab, LATCH=auto transient) with random SRR/BRR, driven analog LPF, and clean HPF.";
 declare zd2_dspload "27";
 declare zd2_footswitch "unlatch";
+declare zd2_intentional_aliasing "true";
 
 import("stdfaust.lib");
 import("zoom.lib");

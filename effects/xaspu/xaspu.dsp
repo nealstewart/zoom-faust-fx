@@ -14,6 +14,7 @@ declare zd2_badge "XA";
 declare description "32-bit era 4-bit XA ADPCM codec and 4-point Gaussian DAC interpolator lo-fi processor. Thanks to Ken Kutaragi (PS1 SPU XA-ADPCM) and Martin Korth (nocash) & Neill Corlett (PS1 SPU docs).";
 declare credits "Ken Kutaragi (PS1 CXD2922Q SPU XA-ADPCM & Gaussian DAC); Martin Korth (nocash) & Neill Corlett (PS1 SPU documentation)";
 declare zd2_dspload "23";
+declare zd2_intentional_aliasing "true";
 
 import("stdfaust.lib");
 import("zoom.lib");

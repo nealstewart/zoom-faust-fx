@@ -30,6 +30,7 @@ declare zd2_display "DAT DESK";
 declare zd2_badge "DT";
 declare description "Inspired by the 1990s Detroit live-to-DAT mixer-overdrive workflow: Tascam 424/M-series channel strip into a 1990s DAT front-end (op-amp buffer, steep AA filter, and hard 0 dBFS 16-bit ADC ceiling).";
 declare zd2_dspload "67";
+declare zd2_intentional_aliasing "true";
 
 import("stdfaust.lib");
 

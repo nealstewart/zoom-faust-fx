@@ -88,6 +88,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_alias.add_argument("slugs", nargs="*", help="Effect slugs or paths (default: all Faust effects)")
     p_alias.add_argument("--heavy", action="store_true", help="Also run with primary drive knob at 85%%")
     p_alias.add_argument(
+        "--intentional",
+        action="store_true",
+        help="Treat all tested effects as intentional-aliasing (overrides .dsp declaration)",
+    )
+    p_alias.add_argument(
         "--threshold",
         type=float,
         default=-40.0,
@@ -237,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
         fwd = []
         if args.heavy:
             fwd.append("--heavy")
+        if args.intentional:
+            fwd.append("--intentional")
         fwd.extend(["--threshold", str(args.threshold)])
         fwd.extend(["--min-intentional-alias", str(args.min_intentional_alias)])
         fwd.extend(["--max-sr-drift", str(args.max_sr_drift)])

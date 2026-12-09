@@ -41,6 +41,7 @@ declare credits "Curtis Roads (microsound & granular synthesis theory); Barry Tr
 declare zd2_dspload "30";
 declare zd2_footswitch "true";
 declare zd2_sdram_limit "705600";
+declare zd2_intentional_aliasing "true";
 
 import("stdfaust.lib");
 import("zoom.lib");
