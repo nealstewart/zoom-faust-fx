@@ -585,7 +585,7 @@ def measure_effect(fn, win: list[float], heavy: bool) -> tuple[float, float, flo
     return drift_db, mean_db, peak_db, peak_f0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="1x-vs-8x oversampled-reference aliasing & SR-drift checker")
     ap.add_argument("slugs", nargs="*", help="Effect slugs to test (default: all Faust effects)")
     ap.add_argument("--heavy", action="store_true", help="Also run with primary drive knob at 85%%")
@@ -593,7 +593,7 @@ def main() -> int:
     ap.add_argument("--min-intentional-alias", type=float, default=-40.0, help="Min mean alias/sig dB required for intentional-aliasing effects (default: -40)")
     ap.add_argument("--max-sr-drift", type=float, default=-20.0, help="Max 1x-vs-2x SR drift in dB (default: -20)")
     ap.add_argument("--no-sr-drift", action="store_true", help="Report SR_DRIFT without failing exit status")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     _setup_faust_overrides()
     slugs = args.slugs or sorted(

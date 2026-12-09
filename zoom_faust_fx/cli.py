@@ -3,12 +3,31 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import subprocess
 import sys
 from pathlib import Path
 
 from . import __version__, benchmark, builder, find_stomphacks_dir, input_loader, safety
+
+
+def _normalize_effect_slug(raw: str) -> str:
+    """Accept bare slugs (`sickrat`) or paths (`effects/sickrat`, `effects/sickrat/sickrat.dsp`)."""
+    p = Path(raw)
+    if p.suffix == ".dsp":
+        return p.stem
+    if "/" in raw or "\\" in raw or p.is_dir():
+        return p.name
+    return raw
+
+
+def _load_tool_module(module_name: str):
+    """Import a repository tool module from `tools/<module_name>.py`."""
+    repo_root = Path(__file__).resolve().parent.parent
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    return importlib.import_module(f"tools.{module_name}")
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -45,6 +64,48 @@ def _build_parser() -> argparse.ArgumentParser:
     p_bench = sub.add_parser("benchmark", help="Run C674x VLIW & host benchmark on .dsp, .dis, or dir")
     p_bench.add_argument("target", type=Path, help="Path to .dsp, .audio.dis, effect dir, or effects/ dir")
     p_bench.add_argument("--json", action="store_true", help="Emit machine-readable JSON summary")
+
+    # calibrate
+    p_cal = sub.add_parser("calibrate", help="Run native C-kernel signal calibration (Guitar / 808+909+303 profiles)")
+    p_cal.add_argument("--guitar", action="store_true", help="Run electric guitar calibration profile")
+    p_cal.add_argument(
+        "--electronic",
+        "--808",
+        dest="electronic",
+        action="store_true",
+        help="Run 808+909+303 electronic calibration profile",
+    )
+    p_cal.add_argument("--all", action="store_true", help="Analyze every effect with a generated C kernel")
+    p_cal.add_argument("--no-aliasing", action="store_true", help="Skip built-in single-tone FFT aliasing checks")
+    p_cal.add_argument(
+        "effects",
+        nargs="*",
+        help="Effect slugs or paths (defaults to representative effects for the selected profile)",
+    )
+
+    # aliasing
+    p_alias = sub.add_parser("aliasing", help="Run 1x-vs-8x oversampled chirp aliasing & 1x-vs-2x SR-drift checks")
+    p_alias.add_argument("slugs", nargs="*", help="Effect slugs or paths (default: all Faust effects)")
+    p_alias.add_argument("--heavy", action="store_true", help="Also run with primary drive knob at 85%%")
+    p_alias.add_argument(
+        "--threshold",
+        type=float,
+        default=-40.0,
+        help="Max mean alias/sig dB for clean effects (default: -40)",
+    )
+    p_alias.add_argument(
+        "--min-intentional-alias",
+        type=float,
+        default=-40.0,
+        help="Min mean alias/sig dB required for intentional-aliasing effects (default: -40)",
+    )
+    p_alias.add_argument(
+        "--max-sr-drift",
+        type=float,
+        default=-20.0,
+        help="Max 1x-vs-2x SR drift in dB (default: -20)",
+    )
+    p_alias.add_argument("--no-sr-drift", action="store_true", help="Report SR_DRIFT without failing exit status")
 
     # install
     p_inst = sub.add_parser("install", help="Safely install a .ZD2 effect via tools-pedal/pedal_diy.py")
@@ -156,6 +217,33 @@ def main(argv: list[str] | None = None) -> int:
                         f"{g.bypass_gain_db:+8.2f} {g.status:<6} {', '.join(g.notes)}"
                     )
         return 0
+
+    if args.command == "calibrate":
+        mod = _load_tool_module("analyze_calibration")
+        fwd: list[str] = []
+        if args.guitar:
+            fwd.append("--guitar")
+        if args.electronic:
+            fwd.append("--electronic")
+        if args.all:
+            fwd.append("--all")
+        if args.no_aliasing:
+            fwd.append("--no-aliasing")
+        fwd.extend(_normalize_effect_slug(e) for e in args.effects)
+        return int(mod.main(fwd))
+
+    if args.command == "aliasing":
+        mod = _load_tool_module("check_aliasing")
+        fwd = []
+        if args.heavy:
+            fwd.append("--heavy")
+        fwd.extend(["--threshold", str(args.threshold)])
+        fwd.extend(["--min-intentional-alias", str(args.min_intentional_alias)])
+        fwd.extend(["--max-sr-drift", str(args.max_sr_drift)])
+        if args.no_sr_drift:
+            fwd.append("--no-sr-drift")
+        fwd.extend(_normalize_effect_slug(s) for s in args.slugs)
+        return int(mod.main(fwd))
 
     if args.command == "install":
         sh_dir = find_stomphacks_dir(args.stomphacks_dir)

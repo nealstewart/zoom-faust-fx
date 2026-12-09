@@ -85,7 +85,7 @@ If none of these are present, a default stompbox icon is generated automatically
 
 ## Compiling & Testing (`zoom-faust-fx` CLI & Library)
 
-`zoom-faust-fx` is packaged as a standard Python package (`pyproject.toml`) providing both the `zoom-faust-fx` CLI and the reusable `zoom_faust_fx` library, connecting to a checked-out `stomphacks` repository via `--stomphacks-dir`, `STOMPHACKS_DIR`, or automatic current-directory/sibling detection.
+`zoom-faust-fx` is packaged as a standard Python package (`pyproject.toml`) providing both the `zoom-faust-fx` CLI and the reusable `zoom_faust_fx` library, connecting to a checked-out `stomphacks` repository via `--stomphacks-dir`, `STOMPHACKS_DIR`, or automatic current-directory/sibling detection. See [docs/cli.md](docs/cli.md) for the complete CLI reference (all subcommands, flags, output formats, and exit codes).
 
 ### 1. Build a `.dsp` file or effect directory into `.ZD2` + `.ZIC`
 
@@ -102,12 +102,20 @@ zoom-faust-fx build effects/svfflt
 zoom-faust-fx build effects/svfflt --no-benchmark
 ```
 
-### 2. Benchmark, Verify Offline, and Install Safely
+### 2. Benchmark, Calibrate, Check Aliasing, Verify Offline, and Install Safely
 
 ```bash
 # Run standalone C674x VLIW & memory-hierarchy benchmark (supports --json)
 zoom-faust-fx benchmark effects/svfflt/svfflt.dsp
 zoom-faust-fx benchmark effects/ --json
+
+# Run native C-kernel signal calibration (Guitar / 808+909+303 profiles)
+zoom-faust-fx calibrate --guitar --808 sickrat luxtape
+zoom-faust-fx calibrate --all --no-aliasing
+
+# Run 1x-vs-8x oversampled chirp aliasing & 1x-vs-2x SR-drift checks
+zoom-faust-fx aliasing --heavy effects/sickrat/sickrat.dsp
+zoom-faust-fx aliasing --heavy --min-intentional-alias -40
 
 # Verify CRC32, round-trip, container envelope, stock catalog, ZIC, and REPORT.md offline
 zoom-faust-fx check effects/svfflt/build/XXSVFFLT.ZD2
@@ -188,7 +196,7 @@ pip install "git+https://github.com/nealstewart/zoom-faust-fx.git"
 Hardware verification on a Zoom MS-70CDR+ (firmware `1.20`) across all `37` effects in `zoom-faust-fx` (automated SysEx + LiveTrak L6 audio-loopback QA covering harmonic/sine sweeps, transient drum patterns, all mode selectors/knobs, and bypass checks). See [effects.md](effects.md) for the full categorized catalog and [docs/hardware-testing-checklist.md](docs/hardware-testing-checklist.md) for the per-effect test log.
 
 - **Verified working on hardware (`37/37`):** `brrdsp`, `burrowdly`, `busglue`, `bussat`, `cdskip`, `datdesk`, `deskdrv`, `disruptor`, `firecho`, `gnaw`, `graindly`, `junochr`, `luxadly`, `luxhall`, `luxtape`, `midivb2`, `octring`, `rackptch`, `rf5ccrsh`, `rf5cdly`, `rf5cfx`, `scsprvb`, `solina`, `sophwg`, `stutrtch`, `svfflt`, `swedsaw`, `symph90`, `tzflng`, `vocalfe`, `wavefold`, `wtdelay`, `xachr`, `xadly`, `xarvb`, `xaspu`, `ym2612`
-- **Not yet tested on device:** `baddesk`, `rotsaw`, `sickrat` *(compiled & verified in C674x/WASM/native harnesses; pending physical MS-70CDR+ hardware QA)*
+- **Not yet tested on device:** `baddesk`, `luxtdly`, `rotsaw`, `sickrat` *(compiled & verified in C674x/WASM/native harnesses; pending physical MS-70CDR+ hardware QA)*
 
 ---
 

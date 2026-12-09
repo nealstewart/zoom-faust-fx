@@ -149,7 +149,30 @@ class TestCLISmoke(unittest.TestCase):
         self.assertIn("zoom-faust-fx", proc.stdout)
         self.assertIn("build", proc.stdout)
         self.assertIn("benchmark", proc.stdout)
+        self.assertIn("calibrate", proc.stdout)
+        self.assertIn("aliasing", proc.stdout)
         self.assertIn("check", proc.stdout)
+
+    def test_cli_calibrate_and_aliasing_help(self) -> None:
+        for subcmd, expected in (
+            ("calibrate", "--guitar"),
+            ("aliasing", "--min-intentional-alias"),
+        ):
+            proc = subprocess.run(
+                [sys.executable, "-m", "zoom_faust_fx.cli", subcmd, "--help"],
+                cwd=str(ROOT),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn(expected, proc.stdout)
+
+    def test_normalize_effect_slug(self) -> None:
+        from zoom_faust_fx.cli import _normalize_effect_slug
+
+        self.assertEqual(_normalize_effect_slug("sickrat"), "sickrat")
+        self.assertEqual(_normalize_effect_slug("effects/sickrat"), "sickrat")
+        self.assertEqual(_normalize_effect_slug("effects/sickrat/sickrat.dsp"), "sickrat")
 
 
 if __name__ == "__main__":
