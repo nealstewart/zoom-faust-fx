@@ -686,7 +686,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     const float st_fConst0 = 44100.0f;
     const float st_fConst1 = 0.001f;
     const float st_fConst2 = 0.999f;
-    const float st_fConst3 = 0.00042f;
+    const float st_fConst3 = 0.00034f;
     const float st_fConst4 = 0.99502576f;
     const float st_fConst5 = 2.2e-05f;
     const float st_fConst6 = 467.91482f;
@@ -699,7 +699,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     const float st_fConst0 = sh_minf(1.92e+05f, sh_maxf(1.0f, (float)(SH_SAMPLE_RATE)));
     const float st_fConst1 = sh_fdiv(44.1f, st_fConst0);
     const float st_fConst2 = 1.0f - st_fConst1;
-    const float st_fConst3 = sh_fdiv(18.522f, st_fConst0);
+    const float st_fConst3 = sh_fdiv(14.994f, st_fConst0);
     const float st_fConst4 = sh_expf(-(sh_fdiv(219.91148f, st_fConst0)));
     const float st_fConst5 = sh_fdiv(0.9702f, st_fConst0);
     const float st_fConst6 = sh_fdiv(1.0f, sh_tanf(sh_fdiv(94.24778f, st_fConst0)));

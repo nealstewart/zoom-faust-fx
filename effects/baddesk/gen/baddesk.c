@@ -750,7 +750,7 @@ float fSlow22 = sh_fdiv(st_fConst14, fSlow21);
 float fSlow23 = sh_fdiv(2.0f, fSlow21);
 float fSlow24 = 0.90909094f * (sh_fdiv((mydsp_faustpower2_f(fSlow20) + -1.0f), (fSlow20 * fSlow21)));
 float fSlow25 = sh_powf(1e+01f, 1.2f * ((float)(fHslider7) + -0.5f)) + -1.0f;
-float fSlow26 = 0.065f * (sh_fdiv((float)(fHslider8), (0.42f * fSlow0 + 1.0f)));
+float fSlow26 = 0.04625f * (sh_fdiv((float)(fHslider8), (0.42f * fSlow0 + 1.0f)));
 float fSlow27 = (float)(fHslider9);
 
 

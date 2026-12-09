@@ -712,7 +712,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     const float st_fConst27 = 35.629203f;
     const float st_fConst28 = 0.15917507f;
     const float st_fConst29 = 0.056133728f;
-    const float st_fConst30 = 4.4e-06f;
+    const float st_fConst30 = 3.5e-06f;
 #else
     const float st_fConst0 = sh_minf(1.92e+05f, sh_maxf(1.0f, (float)(SH_SAMPLE_RATE)));
     const float st_fConst1 = sh_fdiv(44.1f, st_fConst0);
@@ -744,7 +744,7 @@ void SH_AUDIO_FN(void **instance, void **ctx)
     const float st_fConst27 = st_fConst26 * (st_fConst26 + 0.4347826f) + 1.0f;
     const float st_fConst28 = sh_fdiv(st_fConst26, st_fConst27);
     const float st_fConst29 = sh_fdiv(2.0f, st_fConst27);
-    const float st_fConst30 = sh_fdiv(0.19404f, st_fConst0);
+    const float st_fConst30 = sh_fdiv(0.15435f, st_fConst0);
 #endif
     float fSlow0 = (float)(fHslider0);
 float fSlow1 = st_fConst1 * (fSlow0 * (0.00026f * fSlow0 + 0.0135f) + 0.65f);
@@ -765,7 +765,7 @@ float fSlow15 = 32768.0f - 163.84f * fSlow0;
 float fSlow16 = sh_fdiv(1.0f, fSlow15);
 float fSlow17 = 7.4505804e-14f * fSlow0;
 float fSlow18 = (float)(fHslider6);
-float fSlow19 = st_fConst30 * (sh_fdiv(fSlow18 * (float)(fHslider5), ((fSlow2 * (7.5e-05f * fSlow2 + 0.0055f) + 1.0f) * (fSlow0 * (3.5e-05f * fSlow0 + 0.0055f) + 0.72f))));
+float fSlow19 = st_fConst30 * (sh_fdiv(fSlow18 * (float)(fHslider5), ((fSlow2 * (7.5e-05f * fSlow2 + 0.0055f) + 1.0f) * (fSlow0 * (0.0145f - 2.2e-05f * fSlow0) + 0.39f))));
 float fSlow20 = 1.0f - 0.01f * fSlow18;
     float _sh_p2_0 = st_fConst2 * st_fConst2;
     float _sh_p4_0 = _sh_p2_0 * _sh_p2_0;

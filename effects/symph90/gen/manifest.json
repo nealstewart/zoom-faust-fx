@@ -6,12 +6,12 @@
   "display": "SYMPH 90",
   "badge": "S9",
   "description": "Yamaha SPX90 Preset #15 Symphonic-inspired 31.25 kHz 3-voice digital chorus with 12 kHz DAC filter and 70/30 matrix.",
-  "dspload": 11.61,
+  "dspload": 12.97,
   "kernel": "symph90.c",
   "kernel_section": "text",
   "allow_stack": true,
   "opt_for_space": null,
-  "state_bytes": 80,
+  "state_bytes": 88,
   "scaffold": "cleanroom",
   "params": [
     {
@@ -92,5 +92,5 @@
     }
   ],
   "footswitch": {},
-  "source_sha256": "cbb8327a5d6816976a87d82f8227c6c11a2635e72e2ca3b727b844085c0852df"
+  "source_sha256": "386cde7f0b06a720f38c19c806fca110c4d8fa9eee9f59297f1b0cf87cc1bc45"
 }

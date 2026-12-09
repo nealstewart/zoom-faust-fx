@@ -63,8 +63,9 @@ OVERRIDE_DIR = ROOT / ".zig-cache" / "faust_aliasing_overrides"
 
 INTENTIONAL_SLUGS = {
     "brrdsp", "cdskip", "datdesk", "graindly", "rackptch",
-    "rf5ccrsh", "stutrtch", "vocalfe", "ym2612",
+    "rf5ccrsh", "rf5cfx", "stutrtch", "xaspu", "ym2612",
 }
+STOMP_NOISE_SLUGS = {"cdskip", "stutrtch"}
 DRIVE_KNOB_NAMES = ("Dist", "Drive", "Gain", "Fuzz", "Fold", "Trim", "Sat", "Crush")
 
 # Self-contained freestanding math & sh_* intrinsics for Zig `/NOENTRY` DLL builds
@@ -295,8 +296,37 @@ def _setup_faust_overrides() -> None:
         encoding="utf-8",
     )
 
-    # 3. Make zoom.lib fixed-rate helpers SR-relative and widen delay lines for 8x
+    # 2b. Deterministic non-zero PRNG noise override for stomp loopers (`cdskip`, `stutrtch`)
+    # so random SRR/BRR/CIRC-error rolls actually fire when stomped during the chirp.
+    stomp_dir = OVERRIDE_DIR / "stomp_overrides"
+    stomp_dir.mkdir(parents=True, exist_ok=True)
+    (stomp_dir / "noises.lib").write_text(
+        "randomseed = 0;\n"
+        "noise = ((+(1) ~ _) * 0.61803398875) : (\\(x).(x - floor(x)));\n"
+        "multirandom(N) = par(i, N, 0);\n"
+        "multinoise(N) = par(i, N, noise);\n"
+        "noises(N, i) = noise;\n"
+        "dnoise(t, sx) = 0.0;\n"
+        "lfnoise0(f) = 0.0;\n"
+        "lfnoiseN(N, f) = 0.0;\n"
+        "lfnoise(f) = 0.0;\n"
+        "pink_noise = 0.0;\n"
+        "pink_noise_vm(N) = 0.0;\n"
+        "gnoise(N) = 0.0;\n"
+        "sparse_noise(f) = 0.0;\n"
+        "velvet_noise(a, f) = 0.0;\n"
+        "colored_noise(N, b) = 0.0;\n",
+        encoding="utf-8",
+    )
+
+    # 3. Make zoom.lib fixed-rate helpers SR-relative, widen delay lines for 8x,
+    # and periodically stomp `zm_fsw_active` (60 ms live record -> 180 ms held grab)
+    # so momentary loopers (`cdskip`, `stutrtch`) capture and glitch live chirp audio.
     zoom_src = (ROOT / "effects" / "zoom.lib").read_text(encoding="utf-8")
+    zoom_src = zoom_src.replace(
+        "zm_fsw_active = 1.0;",
+        "zm_fsw_active = (((+(1) ~ _) % max(1, int(0.24 * ma.SR))) >= int(0.06 * ma.SR));",
+    )
     zoom_src = zoom_src.replace(
         "        env_fast = zm_ema(0.045, peak);       // ~0.5 ms transient detector\n"
         "        env_slow = zm_ema(0.00055, env_fast); // ~41 ms body/sustain baseline",
@@ -322,13 +352,17 @@ def _compile_effect_dll(slug: str):
     helper_h = (eff_dir / "helpers.h").read_text("utf-8") if (eff_dir / "helpers.h").is_file() else ""
 
     cn = f"alias_{slug}"
-    h_tag = hashlib.sha256((dsp_src + "\0" + helper_h + "\0v2").encode("utf-8")).hexdigest()[:12]
+    is_stomp = slug in STOMP_NOISE_SLUGS
+    h_tag = hashlib.sha256((dsp_src + "\0" + helper_h + ("\0v3s" if is_stomp else "\0v3")).encode("utf-8")).hexdigest()[:12]
     c_path = OVERRIDE_DIR / "gen_dsp" / f"{cn}_{h_tag}.c"
 
     if not c_path.is_file():
+        inc_args = ["-I", str(eff_dir), "-I", str(ROOT / "effects")]
+        if is_stomp:
+            inc_args += ["-I", str(OVERRIDE_DIR / "stomp_overrides")]
+        inc_args += ["-I", str(OVERRIDE_DIR)]
         res = subprocess.run(
-            ["faust", "-lang", "c", "-cn", cn, "-o", str(c_path),
-             "-I", str(eff_dir), "-I", str(ROOT / "effects"), "-I", str(OVERRIDE_DIR), str(dsp_path)],
+            ["faust", "-lang", "c", "-cn", cn, "-o", str(c_path), *inc_args, str(dsp_path)],
             capture_output=True, text=True,
         )
         if res.returncode != 0:
@@ -363,11 +397,35 @@ def _compile_effect_dll(slug: str):
     overrides_c = "\n".join(overrides)
     max_hi = (WARMUP_SAMPLES + CHIRP_SAMPLES + 2 * FIR_HALF_BASE) * 8
 
+    has_extra_state = "SH_EXTRA_STATE_WORDS" in helper_h
+    extra_state_decl = (
+        "typedef struct { sh_extra_state_t extra; } _sh_pstate_t;\n"
+        "static _sh_pstate_t g_pstate_storage;\n"
+        "static _sh_pstate_t *const pstate = &g_pstate_storage;\n"
+        if has_extra_state else ""
+    )
+    extra_state_init = "    sh_extra_state_init(&g_pstate_storage.extra);\n" if has_extra_state else ""
+
     wrapper = f"""
+#include <stddef.h>
 #include <stdint.h>
 typedef float FAUSTFLOAT;
+
+static uint8_t g_sig0_pool[262144];
+static size_t g_sig0_pos = 0;
+static inline void *calloc(size_t n, size_t sz) {{
+    size_t bytes = (n * sz + 15u) & ~(size_t)15u;
+    if (g_sig0_pos + bytes > sizeof(g_sig0_pool)) return (void *)0;
+    uint8_t *p = g_sig0_pool + g_sig0_pos;
+    g_sig0_pos += bytes;
+    for (size_t i = 0; i < bytes; i++) p[i] = 0;
+    return (void *)p;
+}}
+static inline void free(void *p) {{ (void)p; }}
+
 {_FREESTANDING_MATH_C}
 {helper_h}
+{extra_state_decl}
 {faust_c}
 
 static {cn} g_dsp;
@@ -380,7 +438,8 @@ __declspec(dllexport) void run_dsp(
     const float *fir, int fir_half,
     float *out_base, int n_base
 ) {{
-    init{cn}(&g_dsp, sr);
+    g_sig0_pos = 0;
+{extra_state_init}    init{cn}(&g_dsp, sr);
 {overrides_c}
 
     FAUSTFLOAT *ins[2], *outs[2];
@@ -530,7 +589,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="1x-vs-8x oversampled-reference aliasing & SR-drift checker")
     ap.add_argument("slugs", nargs="*", help="Effect slugs to test (default: all Faust effects)")
     ap.add_argument("--heavy", action="store_true", help="Also run with primary drive knob at 85%%")
-    ap.add_argument("--threshold", type=float, default=-40.0, help="Mean alias/sig dB threshold (default: -40)")
+    ap.add_argument("--threshold", type=float, default=-40.0, help="Max mean alias/sig dB for clean effects (default: -40)")
+    ap.add_argument("--min-intentional-alias", type=float, default=-40.0, help="Min mean alias/sig dB required for intentional-aliasing effects (default: -40)")
     ap.add_argument("--max-sr-drift", type=float, default=-20.0, help="Max 1x-vs-2x SR drift in dB (default: -20)")
     ap.add_argument("--no-sr-drift", action="store_true", help="Report SR_DRIFT without failing exit status")
     args = ap.parse_args()
@@ -550,6 +610,7 @@ def main() -> int:
     print("-" * len(hdr))
 
     alias_failures: list[str] = []
+    too_clean_failures: list[str] = []
     drift_failures: list[str] = []
 
     for slug in slugs:
@@ -562,7 +623,11 @@ def main() -> int:
 
         statuses: list[str] = []
         if slug in INTENTIONAL_SLUGS:
-            statuses.append("INTENTIONAL")
+            if worst_mean >= args.min_intentional_alias:
+                statuses.append("INTENTIONAL")
+            else:
+                statuses.append("TOO_CLEAN")
+                too_clean_failures.append(slug)
         else:
             if worst_drift > args.max_sr_drift:
                 statuses.append("SR_DRIFT")
@@ -583,10 +648,15 @@ def main() -> int:
         print(f"\nFAIL (SR_DRIFT): {', '.join(drift_failures)} exceeded {args.max_sr_drift:.1f} dB 1x-vs-2x drift.")
     if alias_failures:
         print(f"\nFAIL (ALIAS): {', '.join(alias_failures)} exceeded {args.threshold:.1f} dB.")
-    if drift_failures or alias_failures:
+    if too_clean_failures:
+        print(f"\nFAIL (TOO_CLEAN): {', '.join(too_clean_failures)} fell below {args.min_intentional_alias:.1f} dB minimum intentional aliasing.")
+    if drift_failures or alias_failures or too_clean_failures:
         return 1
 
-    print(f"\nPASS: all non-intentional effects within {args.threshold:.1f} dB aliasing and {args.max_sr_drift:.1f} dB SR drift.")
+    print(
+        f"\nPASS: clean effects <= {args.threshold:.1f} dB aliasing and <= {args.max_sr_drift:.1f} dB SR drift; "
+        f"intentional effects >= {args.min_intentional_alias:.1f} dB aliasing."
+    )
     return 0
 
 

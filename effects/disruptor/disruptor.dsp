@@ -18,14 +18,14 @@ import("stdfaust.lib");
 
 // --- UI Parameters (Zoom MS-70CDR+ 6-Parameter Layout) ---
 // Page 1: Core Fault & Trigger
-shape_raw = hslider("[0]Shape[style:knob][tooltip:Fault character from dense oxidized contact chatter (0) to sparse failing-jack cutouts (1).]", 0.35, 0.0, 1.0, 0.001);
-rate_raw  = hslider("[1]Rate[style:knob][tooltip:Contact fault noise bandwidth (4 Hz slow cable wiggle to 2 kHz sputter).]", 0.42, 0.0, 1.0, 0.001);
-sens      = hslider("[2]Sens[style:knob][tooltip:Input envelope sensitivity driving contact disruption (1x to 24x).]", 0.55, 0.0, 1.0, 0.001) : si.smoo;
+shape_raw = hslider("[0]Shape[style:knob][tooltip:Fault character from dense oxidized contact chatter (0) to sparse failing-jack cutouts (1).]", 0.85, 0.0, 1.0, 0.001);
+rate_raw = hslider("[1]Rate[style:knob][tooltip:Contact fault noise bandwidth (4 Hz slow cable wiggle to 2 kHz sputter).]", 0.12, 0.0, 1.0, 0.001);
+sens = hslider("[2]Sens[style:knob][tooltip:Input envelope sensitivity driving contact disruption (1x to 24x).]", 0.55, 0.0, 1.0, 0.001):si.smoo;
 
 // Page 2: Depth, Recovery & Air-Gap Bleed
-amp       = hslider("[3]Depth[style:knob][tooltip:Dropout attenuation depth (quadratic taper via squared RC curve).]", 0.72, 0.0, 1.0, 0.001) : si.smoo;
+amp = hslider("[3]Depth[style:knob][tooltip:Dropout attenuation depth (quadratic taper via squared RC curve).]", 0.72, 0.0, 1.0, 0.001):si.smoo;
 recov_raw = hslider("[4]Recov[style:knob][tooltip:Squared RC contact recovery time (2 ms micro-crackle to 150 ms sag).]", 0.30, 0.0, 1.0, 0.001);
-bleed     = hslider("[5]Bleed[style:knob][tooltip:Oxide-diode HF air-gap bleed and inductive arc snap.]", 0.50, 0.0, 1.0, 0.001) : si.smoo;
+bleed = hslider("[5]Bleed[style:knob][tooltip:Oxide-diode HF air-gap bleed and inductive arc snap.]", 0.50, 0.0, 1.0, 0.001):si.smoo;
 
 // --- Constants & Sample-Rate Scaling ---
 SR = ma.SR;
@@ -33,114 +33,117 @@ PI = ma.PI;
 
 // --- Block-Rate Nonlinear Coefficients (Hoisted out of 16-sample loop, then smoothed) ---
 // 1-pole noise LPF bandwidth swept logarithmically from 4 Hz to 2.0 kHz,
-// normalized to ~0.335 RMS so tau_base (0.35..0.88) spans 1.0 sigma (dense chatter)
-// to 2.6 sigma (sparse failing-jack cutouts) across the entire Rate sweep.
-fc_lp      = 4.0 * pow(2000.0 / 4.0, rate_raw);
-alpha_lp_c = 1.0 - exp(-2.0 * PI * fc_lp / SR);
-alpha_lp   = alpha_lp_c : si.smoo;
-norm_lp    = (0.58 * sqrt((2.0 - alpha_lp_c) / max(1.0e-6, alpha_lp_c))) : si.smoo;
+// normalized to ~0.415 RMS so tau_base (0.35..0.88) spans ~0.85 sigma (dense chatter)
+// to ~2.1 sigma (sparse failing-jack cutouts) across the entire Rate sweep.
+fc_lp = 4.0*pow(2000.0/4.0, rate_raw);
+alpha_lp_c = 1.0-exp(-2.0*PI*fc_lp/SR);
+alpha_lp = alpha_lp_c:si.smoo;
+norm_lp = (0.72*sqrt((2.0-alpha_lp_c)/max(1.0e-6, alpha_lp_c))):si.smoo;
 
-// Base 2-zone dead-zone threshold (0.35 Oxidized Mixer -> 0.88 Failing Cap/Jack)
-tau_base_c = 0.35 + 0.25 * min(1.0, shape_raw * 2.0) + 0.28 * max(0.0, (shape_raw - 0.5) * 2.0);
-tau_base   = tau_base_c : si.smoo;
+// Base 2-zone dead-zone threshold (0.04 Near-Total Breakdown -> 0.60 Mid -> 0.88 Sparse Failing Jack)
+tau_base_c = 0.04+0.56*min(1.0, shape_raw*2.0)+0.28*max(0.0, (shape_raw-0.5)*2.0);
+tau_base = tau_base_c:si.smoo;
 
-// Cubic crest sharpening (0.5 -> 10.0) and inverse threshold makeup
-beta       = (0.5 + 2.0 * min(1.0, shape_raw * 2.0) + 7.5 * max(0.0, (shape_raw - 0.5) * 2.0)) : si.smoo;
-makeup     = (1.0 / max(0.12, 1.0 - 0.88 * tau_base_c)) : si.smoo;
+// Cubic crest sharpening (0.5 -> 10.0) and inverse threshold makeup (extra drive below Shape=0.5 for near-total breakdown)
+beta = (0.5+2.0*min(1.0, shape_raw*2.0)+7.5*max(0.0, (shape_raw-0.5)*2.0)):si.smoo;
+makeup = (1.0/max(0.12, 1.0-0.88*tau_base_c)+4.5*max(0.0, 1.0-shape_raw*2.0)):si.smoo;
 
-// Base recovery from Shape (2 ms Mixer -> 14 ms Failing Cap) + Recov knob (0 -> 136 ms)
-rec_ms     = (2.0 + 12.0 * shape_raw) + (136.0 * (recov_raw * recov_raw));
-rel_coeff  = exp(-1.0 / (0.001 * rec_ms * SR)) : si.smoo;
+// Base recovery from Shape (4 ms -> 20 ms) + Recov knob (0 -> 600 ms choking cutouts at max)
+rec_r2 = recov_raw*recov_raw;
+rec_ms = (4.0+16.0*shape_raw)+(220.0*rec_r2+380.0*rec_r2*rec_r2);
+rel_coeff = exp(-1.0/(0.001*rec_ms*SR)):si.smoo;
 
 // --- Branchless 2-Zone Fault Shaper with Bistable Latch Input ---
-// prev_sag lowers tau by 50% when latched (> 0.25) for coherent physical contact bounce
+// prev_sag lowers tau by 50% when latched (> 0.16) for coherent physical contact bounce
 shape_fault(prev_sag, raw_noise) = shaped
-with {
-    lp_noise = raw_noise : *(alpha_lp) : + ~ *(1.0 - alpha_lp) : *(norm_lp);
+    with {
+        lp_noise = raw_noise:*(alpha_lp):+~*(1.0-alpha_lp):*(norm_lp);
 
-    // Half-wave rectify (unipolar spacing/contact loss only)
-    u = max(0.0, lp_noise);
+        // Half-wave rectify (unipolar spacing/contact loss only)
+        u = max(0.0, lp_noise);
 
-    latched = prev_sag > 0.25;
-    tau_eff = tau_base * ba.if(latched, 0.50, 1.0);
+        latched = prev_sag>0.16;
+        tau_eff = tau_base*ba.if(latched, 0.50, 1.0);
 
-    n2 = max(0.0, u - tau_eff);
-    shaped = min(1.0, n2 * makeup * (1.0 + beta * n2 * n2));
-};
+        n2 = max(0.0, u-tau_eff);
+        shaped = min(1.0, n2*makeup*(1.0+beta*n2*n2));
+    };
 
 // --- Asymmetric Envelope Follower (0.35 ms attack / 45 ms release) ---
-env_follower(x) = drive_in : abs : follow ~ _
-with {
-    in_gain = 1.0 + 23.0 * (sens * sens);
-    drive_in = x * in_gain;
-    att = 1.0 - exp(-1.0 / (0.001 * 0.35 * SR));
-    rel = 1.0 - exp(-1.0 / (0.001 * 45.0 * SR));
-    follow(prev, cur) = prev + ba.if(cur > prev, att, rel) * (cur - prev);
-};
+env_follower(x) = drive_in:abs:follow~_
+    with {
+        in_gain = 1.0+23.0*(sens*sens);
+        drive_in = x*in_gain;
+        att = 1.0-exp(-1.0/(0.001*0.35*SR));
+        rel = 1.0-exp(-1.0/(0.001*45.0*SR));
+        follow(prev, cur) = prev+ba.if(cur>prev, att, rel)*(cur-prev);
+    };
 
 // --- Coupled Bistable Fault + Instant Breakdown / Squared RC Recovery Loop ---
 // Tightly couples shape_fault and sag_engine so prev_sag drives Schmitt hysteresis
 coupled_fault_engine(raw_noise, x) = (vca_gain, delta_sag)
-with {
-    env = min(1.0, env_follower(x));
-    depth = amp;
-
-    // Single feedback loop carrying sag_state and emitting (sag_cur, d_sag)
-    state_loop = loop ~ _
     with {
-        loop(prev_sag) = (sag_cur, d_sag)
-        with {
-            spike = shape_fault(prev_sag, raw_noise);
-            target = min(0.995, depth * env * spike);
+        env = min(1.0, env_follower(x));
+        depth = amp*(1.75-0.75*amp);
 
-            decayed = prev_sag * rel_coeff;
-            // Zero-lag instant breakdown attack (0.00 ms); 0.0227 ms derivative reference
-            sag_cur = max(target, decayed);
-            d_sag = max(0.0, sag_cur - prev_sag) * (0.001 * 0.0227 * SR);
-        };
+        // Single feedback loop carrying sag_state and emitting (sag_cur, d_sag)
+        state_loop = loop~_
+            with {
+                loop(prev_sag) = (sag_cur, d_sag)
+                    with {
+                        spike = shape_fault(prev_sag, raw_noise);
+                        target = min(0.995, depth*env*spike);
+
+                        decayed = prev_sag*rel_coeff;
+                        // Zero-lag instant breakdown attack (0.00 ms); 0.0227 ms derivative reference
+                        sag_cur = max(target, decayed);
+                        d_sag = max(0.0, sag_cur-prev_sag)*(0.001*0.0227*SR);
+                    };
+            };
+
+        sag = state_loop:_, !;
+        delta_sag = state_loop:!, _;
+
+        // Concave squared RC recovery curve snaps back to bright unity gain
+        vca_gain = max(0.0, 1.0-(sag*sag));
     };
-
-    sag = state_loop : _, !;
-    delta_sag = state_loop : !, _;
-
-    // Concave squared RC recovery curve snaps back to bright unity gain
-    vca_gain = max(0.0, 1.0 - (sag * sag));
-};
 
 // --- 110 Hz 1-Pole Sub-Bass Anchor Split ---
 sub_split(x) = (x_sub, x_hi)
-with {
-    alpha_sub = 1.0 - exp(-2.0 * PI * 110.0 / SR);
-    x_sub = x : *(alpha_sub) : + ~ *(1.0 - alpha_sub);
-    x_hi = x - x_sub;
-};
+    with {
+        alpha_sub = 1.0-exp(-2.0*PI*110.0/SR);
+        x_sub = x:*(alpha_sub):+~*(1.0-alpha_sub);
+        x_hi = x-x_sub;
+    };
 
 // --- Mono Channel Processor ---
 disrupt_channel(raw_noise, x) = out
-with {
-    engine = coupled_fault_engine(raw_noise, x);
-    vca_gain = engine : _, !;
-    delta_sag = engine : !, _;
+    with {
+        engine = coupled_fault_engine(raw_noise, x);
+        vca_gain = engine:_, !;
+        delta_sag = engine:!, _;
 
-    dropout = 1.0 - vca_gain;
+        dropout = 1.0-vca_gain;
 
-    // Split 110 Hz sub anchor (attenuated at only 15% depth) from upper bands
-    bands = sub_split(x);
-    x_sub = bands : _, !;
-    x_hi = bands : !, _;
-    sub_gain = 1.0 - 0.15 * dropout;
+        // Split 110 Hz sub anchor: protects ~65% of sub at default Depth=0.72,
+        // opens up to 95% full-band cutout when Depth approaches 1.0
+        bands = sub_split(x);
+        x_sub = bands:_, !;
+        x_hi = bands:!, _;
+        sub_att = 0.22+0.73*(amp*amp*amp);
+        sub_gain = 1.0-sub_att*dropout;
 
-    // Capacitive air-gap differentiator (0.0227 ms time constant) with asymmetrical oxide-diode conduction
-    dx = (x - x') * (0.001 * 0.0227 * SR);
-    dx_diode = max(0.0, dx) + 0.30 * min(0.0, dx);
+        // Capacitive air-gap differentiator (0.0227 ms time constant) with asymmetrical oxide-diode conduction
+        dx = (x-x')*(0.001*0.0227*SR);
+        dx_diode = max(0.0, dx)+0.30*min(0.0, dx);
 
-    // Inductive arc kickback transient on sharp downward contact breaks
-    arc_pulse = (raw_noise * 0.35 + 0.65) * delta_sag * (0.28 * bleed);
+        // Inductive arc kickback transient on sharp downward contact breaks
+        arc_pulse = (raw_noise*0.35+0.65)*delta_sag*(0.28*bleed);
 
-    // Sum sub-protected body, diode air-gap HF bleed, and inductive arc snap
-    bleed_gain = 1.45 * bleed;
-    out = (x_sub * sub_gain) + (x_hi * vca_gain) + (bleed_gain * dropout * dx_diode) + arc_pulse;
-};
+        // Sum sub-protected body, diode air-gap HF bleed, and inductive arc snap
+        bleed_gain = 1.45*bleed;
+        out = (x_sub*sub_gain)+(x_hi*vca_gain)+(bleed_gain*dropout*dx_diode)+arc_pulse;
+    };
 
 // --- Stereo Entry Point (Decorrelated Faust Noise Taps, Exact Unity Bypass at Rest) ---
 process(xL, xR) = disrupt_channel(no.noises(2, 0), xL), disrupt_channel(no.noises(2, 1), xR);

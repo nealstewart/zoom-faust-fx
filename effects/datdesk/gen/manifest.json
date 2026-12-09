@@ -6,7 +6,7 @@
   "display": "DAT DESK",
   "badge": "DT",
   "description": "Inspired by the 1990s Detroit live-to-DAT mixer-overdrive workflow: Tascam 424/M-series channel strip into a 1990s DAT front-end (op-amp buffer, steep AA filter, and hard 0 dBFS 16-bit ADC ceiling).",
-  "dspload": 37.98,
+  "dspload": 38.06,
   "kernel": "datdesk.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -58,5 +58,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "fa41c972927f9057bcb791a0269ad6076cd167bac42c572f237b8fab02d11d88"
+  "source_sha256": "fe9b6b426a1dc8786ff013eef5edd580e4777bc2b0e08e564a5893758148b6f7"
 }

@@ -434,13 +434,13 @@ static inline uint32_t sh_phase_u32(float cyc)
 /* effects/sickrat/helpers.h
  *
  * Smooth LM308 bipolar differential-pair transconductance slew-rate step:
- *   ds = ms * soft_sat(d * 1.25)
- * Uses a division-free C^2-continuous quintic saturator matched to tanh(d * 1.25)
- * (unit small-signal slope, exact +/-1.0 ceiling, zero curvature jump at clamp,
- * and 0 sh_rcp_pos reciprocals across the 8 serial sub-steps per stereo frame).
- * Decouples the differential-pair knee width (0.8 V -> * 1.25f) from the
- * sample-rate-scaled step ceiling `ms` so sag collapse and oversampling never
- * sharpen the turnaround into a hard comparator.
+ *   ds = ms * soft_sat(d * 0.9375)
+ * Uses a division-free C^2-continuous quintic saturator matched to tanh(d * 0.9375)
+ * (exact +/-1.0 ceiling, zero curvature jump at clamp, and 0 sh_rcp_pos
+ * reciprocals across the 8 serial sub-steps per stereo frame).
+ * Decouples the differential-pair knee width (~1.07 V -> * 0.50f into quintic)
+ * from the sample-rate-scaled step ceiling `ms` so sag collapse and high-drive
+ * 4x oversampling stay < -43 dB aliasing without sharpening into a comparator.
  */
 #ifndef SICKRAT_HELPERS_H
 #define SICKRAT_HELPERS_H
@@ -450,7 +450,7 @@ static inline uint32_t sh_phase_u32(float cyc)
 #endif
 
 static inline float rat_slew_step(float s, float target, float ms) {
-    float u  = sh_clipf((target - s) * 0.6666667f, -1.0f, 1.0f);
+    float u  = sh_clipf((target - s) * 0.50f, -1.0f, 1.0f);
     float u2 = u * u;
     return s + ms * u * (1.875f - u2 * (1.25f - 0.375f * u2));
 }
@@ -906,7 +906,7 @@ float fSlow26 = 1.22f * fSlow20;
 			float fTemp83 = 1.25f * st_fVec2_1;
 			float fTemp84 = sh_maxf(-1.5f, sh_minf(1.5f, fTemp83 + 0.625f * fTemp80));
 			float fTemp85 = sh_maxf(-1.5f, sh_minf(1.5f, fTemp83 + fTemp81));
-			out0 = (FAUSTFLOAT)(fTemp0 + fSlow25 * (0.06125f * (fTemp85 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp85)) + 3.0f * (fTemp84 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp84)) + fTemp82 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp82))) + fTemp79 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp79))) * st_fRec0_1 - fTemp0));
+			out0 = (FAUSTFLOAT)(fTemp0 + fSlow25 * (0.0475f * (fTemp85 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp85)) + 3.0f * (fTemp84 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp84)) + fTemp82 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp82))) + fTemp79 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp79))) * st_fRec0_1 - fTemp0));
 			float fTemp86 = sh_maxf(0.0f, sh_minf(0.995f, st_fRec3_0 * (1.0f + 4.1909518e-11f * fTemp3)));
 			float fTemp87 = mydsp_faustpower2_f(fTemp86);
 			float fTemp88 = sh_maxf(0.0f, 1.0f - fTemp87);
@@ -987,7 +987,7 @@ float fSlow26 = 1.22f * fSlow20;
 			float fTemp146 = 1.25f * st_fVec3_1;
 			float fTemp147 = sh_maxf(-1.5f, sh_minf(1.5f, fTemp146 + 0.625f * fTemp143));
 			float fTemp148 = sh_maxf(-1.5f, sh_minf(1.5f, fTemp146 + fTemp144));
-			out1 = (FAUSTFLOAT)(fTemp5 + fSlow25 * (0.06125f * st_fRec0_1 * (fTemp148 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp148)) + 3.0f * (fTemp147 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp147)) + fTemp145 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp145))) + fTemp142 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp142))) - fTemp5));
+			out1 = (FAUSTFLOAT)(fTemp5 + fSlow25 * (0.0475f * st_fRec0_1 * (fTemp148 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp148)) + 3.0f * (fTemp147 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp147)) + fTemp145 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp145))) + fTemp142 * (1.0f - 0.14814815f * mydsp_faustpower2_f(fTemp142))) - fTemp5));
 st_iRec2_1 = st_iRec2_0;
 			st_fRec4_1 = st_fRec4_0;
 			st_fRec5_1 = st_fRec5_0;

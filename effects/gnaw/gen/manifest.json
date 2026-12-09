@@ -6,7 +6,7 @@
   "display": "GNAW",
   "badge": "GN",
   "description": "True-stereo 4x oversampled ProCo RAT-style LM308 op-amp slew-rate limiter, silicon diode clipper, shared thermal sag, PCB crosstalk, and backwards tone filter. Thanks to Scott Burnham & Steve Kiraly (ProCo RAT circuit).",
-  "dspload": 32.24,
+  "dspload": 38.3,
   "kernel": "gnaw.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -47,5 +47,5 @@
     }
   ],
   "credits": "Scott Burnham & Steve Kiraly (ProCo RAT LM308/diode circuit)",
-  "source_sha256": "9b2a24f3fe487c3dfb43440caab5335a1868b41f4a1c1af1d510477cc9591c1f"
+  "source_sha256": "bbafe9569b435652ee950412356dcd33d4b1649598cc8b174448b0f4f5d5fb79"
 }
