@@ -1,0 +1,74 @@
+{
+  "name": "Bad Bus",
+  "filename": "XXBADBUS",
+  "id": "07001400",
+  "version": "1.00",
+  "display": "BAD BUS",
+  "badge": "BB",
+  "description": "Failing I2S/S-PDIF digital audio bus coupled with Contact Disruptor: word-clock PLL unlock, 2's-complement integer wrap-around, floating DAC data-pin bit-XOR, ZOH freeze-latch, and 110 Hz sub anchor.",
+  "dspload": 28.55,
+  "kernel": "badbus.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 80,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Wrap",
+      "max": 100,
+      "default": 35,
+      "explanation": "Bus overdrive into 2's-complement integer wrap-around and MSB frame-slip (0..100)."
+    },
+    {
+      "name": "Clock",
+      "max": 100,
+      "default": 28,
+      "explanation": "Base word-clock divisor and PLL unlock floor (0 = full rate, 100 = deep staircase aliasing)."
+    },
+    {
+      "name": "Pins",
+      "max": 100,
+      "default": 45,
+      "explanation": "Floating/cold-soldered DAC data-pin bit-XOR and quantization corruption (0..100)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 78,
+      "explanation": "Post-DAC reconstruction LPF to tame wrap/aliasing fizz (0 = dark 2.2 kHz, 78 = crisp, 100 = raw 19.5 kHz)."
+    },
+    {
+      "name": "Fault",
+      "max": 100,
+      "default": 40,
+      "explanation": "Fault character from dense oxidized serial jitter (0) to sparse bus dropouts (1)."
+    },
+    {
+      "name": "Sag",
+      "max": 100,
+      "default": 65,
+      "explanation": "Coupled word-clock PLL unlock, frame-slip, pin-XOR, and ZOH latch depth."
+    },
+    {
+      "name": "Recov",
+      "max": 100,
+      "default": 32,
+      "explanation": "Squared PLL re-lock recovery time (2 ms micro-slip to 400 ms sluggish clock hunt)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 85,
+      "explanation": "Parallel dry/wet blend (100 = full failing digital bus, 70-85 preserves punch)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "source_sha256": "c2eb237cdf155d7564962dcfcaa254888e85268df4a63b0e7e3daea2b3baaf14"
+}

@@ -1,0 +1,66 @@
+{
+  "name": "Blue Drive",
+  "filename": "XXBLUDRV",
+  "id": "070013e0",
+  "version": "1.00",
+  "display": "BLUE DRV",
+  "badge": "BD",
+  "description": "True-stereo 4x-oversampled Boss BD-2 Blues Driver discrete JFET-cascade overdrive with Stock/Phat bass voicing and authentic flat-at-noon / 725 Hz warm / treble-boost tone contour. Thanks to Roland/Boss & Robert Keeley.",
+  "dspload": 33.3,
+  "kernel": "bluedrv.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 188,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Gain",
+      "max": 100,
+      "default": 42,
+      "explanation": "Dual-gang JFET cascade drive (15 = clean chime boost, 42 = jangly edge-of-breakup, 100 = gritty fuzz-drive)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 55,
+      "explanation": "BD-2 contour (0 = warm 725 Hz mid-peak, 50 = flat transparent, 100 = treble-booster sparkle)."
+    },
+    {
+      "name": "Phat",
+      "values": [
+        "STOCK",
+        "PHAT"
+      ],
+      "default": 0,
+      "explanation": "Pre-gain bass voicing (STOCK = classic 100 Hz -3 dB tight, PHAT = 48 Hz full-body low end)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Parallel dry/wet blend (100 = full BD-2 overdrive, 50-80 = sparkling parallel chime)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "credits": "Roland/Boss (BD-2 Blues Driver discrete JFET circuit); Robert Keeley (Phat Mod)",
+  "source_sha256": "41797e61fb2b1eb6d9a4c20f174b1432be78485e6723293d3bca6cd67a2394c0"
+}

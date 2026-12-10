@@ -1,0 +1,80 @@
+{
+  "name": "Bad Samp",
+  "filename": "XXBADSMP",
+  "id": "07001440",
+  "version": "1.00",
+  "display": "BAD SAMP",
+  "badge": "SM",
+  "description": "Dying 90s hardware sampler coupled with Contact Disruptor: hot sampler input preamp, corrupted 4-bit ADPCM headers, shorted SRAM address + floating data pins, and PSU-sagging resonant SSM2044/S950 analog LPF.",
+  "dspload": 42.94,
+  "kernel": "badsamp.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 104,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Drive",
+      "max": 100,
+      "default": 45,
+      "explanation": "Hot 90s sampler analog input preamp overdrive (0..100)."
+    },
+    {
+      "name": "Corrupt",
+      "max": 100,
+      "default": 55,
+      "explanation": "Corrupted 4-bit ADPCM header ringing and PSU sample-clock droop (0..100)."
+    },
+    {
+      "name": "Pins",
+      "max": 100,
+      "default": 50,
+      "explanation": "Dying RAM SIMM faults: shorted SRAM address pins (A6..A10) + floating data-bus bit-XOR."
+    },
+    {
+      "name": "Cut",
+      "max": 100,
+      "default": 72,
+      "explanation": "Resonant SSM2044/S950 analog output LPF cutoff (250 Hz..18 kHz, sags on PSU faults)."
+    },
+    {
+      "name": "Res",
+      "max": 100,
+      "default": 32,
+      "explanation": "Warm self-saturated analog output filter resonance (turns digital grit into singing hardware tone)."
+    },
+    {
+      "name": "Fault",
+      "max": 100,
+      "default": 40,
+      "explanation": "Fault pattern from dense RAM chatter (0) to sparse catastrophic SIMM/PSU dropouts (1)."
+    },
+    {
+      "name": "Sag",
+      "max": 100,
+      "default": 68,
+      "explanation": "Coupled PSU sag depth: clock droop, ADPCM header flip, pin shorts, and analog filter cutoff droop."
+    },
+    {
+      "name": "Recov",
+      "max": 100,
+      "default": 35,
+      "explanation": "Squared PSU/clock recovery time (2 ms micro-glitch to 400 ms sluggish reboot)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 85,
+      "explanation": "Parallel dry/wet blend (100 = full dying sampler, 75-85 preserves punch)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output trim (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "source_sha256": "93ac36cbc6c7a06e07449a98495f8428c8ea131ee26fd85ebc3cc5fc303b560d"
+}

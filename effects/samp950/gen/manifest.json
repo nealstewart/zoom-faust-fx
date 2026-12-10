@@ -1,0 +1,73 @@
+{
+  "name": "Samp 950",
+  "filename": "XXSMP950",
+  "id": "07001430",
+  "version": "1.00",
+  "display": "SAMP 950",
+  "badge": "95",
+  "description": "Lo-fi 12-bit hardware sampler inspired by the Akai S950, E-mu SP-1200, and MPC60: hot analog input preamp, 7.5-48 kHz variable clock, 12-bit DAC quantization, and resonant analog output low-pass filter.",
+  "dspload": 32.42,
+  "kernel": "samp950.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 96,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Mode",
+      "values": [
+        "950",
+        "1200",
+        "M60",
+        "RAW"
+      ],
+      "default": 0,
+      "explanation": "Hardware sampler voicing (950=Akai S950, 1200=E-mu SP-1200, M60=MPC60/S900 punch, RAW=open 12-bit DAC)."
+    },
+    {
+      "name": "Rate",
+      "max": 81,
+      "default": 33,
+      "explanation": "Variable sampler voice clock / bandwidth (7.5 kHz dusty jungle crunch to 48 kHz crisp 12-bit)."
+    },
+    {
+      "name": "Bits",
+      "max": 100,
+      "default": 50,
+      "explanation": "DAC bit-depth & 12-bit companding grit (0 = 16-bit clean, 50 = authentic 12-bit S950, 100 = 6-bit crunch)."
+    },
+    {
+      "name": "Drive",
+      "max": 100,
+      "default": 35,
+      "explanation": "Hot analog sampler input preamp saturation (0 = clean, 35 = classic hot 12-bit record, 100 = slammed)."
+    },
+    {
+      "name": "Filter",
+      "max": 100,
+      "default": 64,
+      "explanation": "Iconic S950 / SSM2044 resonant analog output low-pass filter (180..18000 Hz)."
+    },
+    {
+      "name": "Res",
+      "max": 100,
+      "default": 22,
+      "explanation": "Warm self-saturated analog filter resonance (0 = flat Butterworth, 100 = singing S950/SSM2044 sweep)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Parallel dry/wet blend (100 = full vintage sampler)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output trim (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "source_sha256": "951949ab635dec0df19f1085cc5955fc0cbbb21dbc74f0468fac468941f2e2da"
+}

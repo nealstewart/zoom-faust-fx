@@ -1,0 +1,91 @@
+{
+  "name": "Harmonic T",
+  "filename": "XXHRMTRM",
+  "id": "06001400",
+  "version": "1.00",
+  "display": "HARM TRM",
+  "badge": "HT",
+  "description": "True-stereo Fender 6G12-A Brownface Harmonic Tremolo (144 Hz LPF / 636 Hz HPF out-of-phase split), Tube Bias-Vary, and Blackface Opto tremolo with stereo LFO spread and Tap Tempo sync. Thanks to Leo Fender & Valve Wizard.",
+  "dspload": 7.9,
+  "kernel": "harmtrm.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 48,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Mode",
+      "values": [
+        "HARM",
+        "BIAS",
+        "OPTO"
+      ],
+      "default": 0,
+      "explanation": "Tremolo circuit (HARM = 6G12 Brownface harmonic, BIAS = tube bias-vary, OPTO = Blackface photocell)."
+    },
+    {
+      "name": "Rate",
+      "max": 126,
+      "default": 34,
+      "explanation": "LFO modulation speed (0.4..12.0 Hz, or Tap Tempo note subdivisions).",
+      "bpm_sync": true,
+      "lfo_sync": {
+        "min_dhz": 4,
+        "max_dhz": 120,
+        "step_dhz": 1,
+        "notes": [
+          "1/32",
+          "1/16",
+          "1/8T",
+          "1/16.",
+          "1/8",
+          "1/4T",
+          "1/8.",
+          "1/4",
+          "1/4.",
+          "1/2"
+        ]
+      }
+    },
+    {
+      "name": "Depth",
+      "max": 100,
+      "default": 70,
+      "explanation": "Tremolo modulation depth (0 = dry tube warmth, 70 = lush vintage swirl, 100 = deep chop)."
+    },
+    {
+      "name": "Xover",
+      "max": 100,
+      "default": 50,
+      "explanation": "Harmonic crossover shift (50 = authentic 6G12-A 144 Hz / 636 Hz, 0 = darker, 100 = brighter)."
+    },
+    {
+      "name": "Spread",
+      "max": 100,
+      "default": 50,
+      "explanation": "Stereo LFO phase spread (0 = mono-linked amp tremolo, 50 = 90-deg stereo swirl, 100 = 180-deg wide pan)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output level (80 is unity).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "credits": "Leo Fender (6G12-A Brownface Harmonic Tremolo & Blackface Opto/Bias Tremolo)",
+  "source_sha256": "a753b02a52a36333ec509da568de8f90110e5a84134f7d66f8737f42ea69e3ab"
+}

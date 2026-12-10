@@ -1,0 +1,73 @@
+{
+  "name": "Big Muff",
+  "filename": "XXBIGMUF",
+  "id": "070013d0",
+  "version": "1.00",
+  "display": "BIG MUFF",
+  "badge": "BM",
+  "description": "True-stereo 4x-oversampled Electro-Harmonix Big Muff Pi fuzz (Ram's Head, Green Russian, Op-Amp) with dual cascaded feedback-diode stages, parallel LPF/HPF tone stack, and Mids contour. Thanks to Bob Myer, Mike Matthews, Kit Rae & ElectroSmash.",
+  "dspload": 36.47,
+  "kernel": "bigmuff.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 176,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Mode",
+      "values": [
+        "RAMS",
+        "RUSS",
+        "OPAMP"
+      ],
+      "default": 0,
+      "explanation": "Big Muff voicing (RAMS = 1973 Ram's Head, RUSS = Green Russian, OPAMP = 1978 Op-Amp)."
+    },
+    {
+      "name": "Sust",
+      "max": 100,
+      "default": 70,
+      "explanation": "Dual-stage cascaded fuzz sustain (0 = woolly crunch, 70 = classic wall of fuzz, 100 = infinite sustain)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 52,
+      "explanation": "Classic parallel LPF/HPF Big Muff tone stack (0 = dark bass, 50 = classic scooped noon, 100 = bright bite)."
+    },
+    {
+      "name": "Mids",
+      "max": 100,
+      "default": 35,
+      "explanation": "1.05 kHz midrange contour (0 = deep scoop, 35 = stock Muff scoop, 55 = flat, 100 = band-cutting mid hump)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Parallel dry/wet blend (100 = full Muff fuzz, 65-85 preserves chord clarity)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output recovery level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "credits": "Bob Myer & Mike Matthews (Electro-Harmonix Big Muff Pi); Kit Rae & ElectroSmash (circuit analysis)",
+  "source_sha256": "5d320f0a0dced994d6a3852595b62eb21b3571916a5c8c5c8f297f0f16acff57"
+}

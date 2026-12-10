@@ -1,0 +1,68 @@
+{
+  "name": "Bad Codec",
+  "filename": "XXBDCDEC",
+  "id": "07001420",
+  "version": "1.00",
+  "display": "BAD CDEC",
+  "badge": "BC",
+  "description": "Failing lossy spectral codec coupled with Contact Disruptor: 5-band complementary Joint-Stereo filterbank, frame-clocked scale-factor quantization, bistable packet-loss band freezing/drops, and <140 Hz sub anchor.",
+  "dspload": 48.72,
+  "kernel": "badcodec.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 120,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "BitRt",
+      "max": 100,
+      "default": 55,
+      "explanation": "Codec compression / bit-starvation (0 = 128 kbps shimmer, 100 = 16 kbps underwater chirp)."
+    },
+    {
+      "name": "Frame",
+      "max": 100,
+      "default": 42,
+      "explanation": "Codec frame size (0 = 6 ms fast Bluetooth jitter, 100 = 45 ms choppy MDCT frame-freeze)."
+    },
+    {
+      "name": "Focus",
+      "max": 100,
+      "default": 62,
+      "explanation": "Codec HF bandwidth ceiling & upper-band bit allocation (0 = narrow 3.8 kHz VoIP, 100 = full-band MP3)."
+    },
+    {
+      "name": "Fault",
+      "max": 100,
+      "default": 40,
+      "explanation": "Packet-loss pattern from dense micro-dropouts (0) to sparse deep frame freezes (1)."
+    },
+    {
+      "name": "Sag",
+      "max": 100,
+      "default": 70,
+      "explanation": "Coupled packet-loss band freeze, spectral dropout, and bit-starvation depth."
+    },
+    {
+      "name": "Recov",
+      "max": 100,
+      "default": 35,
+      "explanation": "Squared stream re-sync recovery time (2 ms micro-chirp to 400 ms frozen buffer)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 85,
+      "explanation": "Parallel dry/wet blend (100 = full broken codec, 70-85 preserves punch)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "source_sha256": "7d6f2ff843e1705e7c89c10c92067e86ee833d4e45037cff05ef4b841ba3ef27"
+}

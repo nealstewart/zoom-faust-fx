@@ -1,0 +1,63 @@
+{
+  "name": "Jangle Com",
+  "filename": "XXJNGLCP",
+  "id": "010013f0",
+  "version": "1.00",
+  "display": "JNGL CMP",
+  "badge": "JC",
+  "description": "True-stereo Diamond CPR-1-inspired VTL5C3 optical feedback guitar compressor (dual-stage optical release, 110 Hz SC HPF) with classic 900 Hz +/-6 dB jangle Tilt EQ and parallel mix. Thanks to Diamond Pedals.",
+  "dspload": 37.86,
+  "kernel": "jnglcmp.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 96,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Comp",
+      "max": 100,
+      "default": 45,
+      "explanation": "VTL5C3 optical compression amount (0 = transparent buffer, 45 = lush jangle sustain, 100 = deep squash)."
+    },
+    {
+      "name": "Tilt",
+      "max": 100,
+      "default": 62,
+      "explanation": "900 Hz +/-6 dB seesaw Tilt EQ (0 = warm dark jazz, 50 = flat, 65-85 = sparkling jangle chime)."
+    },
+    {
+      "name": "Attk",
+      "max": 20,
+      "default": 4,
+      "explanation": "Optical attack time (4..24 ms; 8 ms lets guitar pick sparkle slip through)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 100,
+      "explanation": "Parallel dry/wet blend (100 = full optical comp, 60-80 = natural transient blend)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    },
+    {
+      "name": "ON/OFF",
+      "values": [
+        "LATCH",
+        "UNLATCH"
+      ],
+      "default": 0,
+      "footswitch_toggle": true,
+      "trailing": true,
+      "explanation": "LATCH: normal toggle. UNLATCH: momentary while held."
+    }
+  ],
+  "footswitch": {},
+  "credits": "Diamond Pedals (CPR-1 optical compressor & 900 Hz Tilt EQ)",
+  "source_sha256": "ed9ced86555534a41d7b5679bbd6b5f7492fd0559fb46099669aa3c1df7c5d3d"
+}

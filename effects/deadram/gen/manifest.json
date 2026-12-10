@@ -1,0 +1,68 @@
+{
+  "name": "Dead RAM",
+  "filename": "XXDEDRAM",
+  "id": "07001410",
+  "version": "1.00",
+  "display": "DEAD RAM",
+  "badge": "DM",
+  "description": "Circuit-bent 90s DSP coupled with Contact Disruptor: corrupted 4-bit ADPCM predictor headers, shorted SRAM power-of-two address pins, vintage DAC filter, and 110 Hz sub anchor.",
+  "dspload": 25.9,
+  "kernel": "deadram.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 96,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Adpcm",
+      "max": 100,
+      "default": 52,
+      "explanation": "4-bit ADPCM nibble crunch and corrupted predictor header ringing (0..100)."
+    },
+    {
+      "name": "Pins",
+      "max": 100,
+      "default": 48,
+      "explanation": "Shorted SRAM address-bus jump range (A6..A10 power-of-two page jumps)."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 62,
+      "explanation": "Vintage 90s DAC reconstruction LPF (0 = dark 3.2 kHz sampler blanket, 100 = raw digital)."
+    },
+    {
+      "name": "Fault",
+      "max": 100,
+      "default": 40,
+      "explanation": "Fault character from dense address chatter (0) to sparse catastrophic RAM glitches (1)."
+    },
+    {
+      "name": "Sag",
+      "max": 100,
+      "default": 68,
+      "explanation": "Coupled ADPCM header corruption and SRAM address-pin short depth."
+    },
+    {
+      "name": "Recov",
+      "max": 100,
+      "default": 35,
+      "explanation": "Squared SRAM/predictor recovery time (2 ms micro-glitch to 400 ms frozen corruption)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 85,
+      "explanation": "Parallel dry/wet blend (100 = full failing DSP, 70-85 preserves punch)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Output level (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "source_sha256": "df6fd73684697d488b875122aa046ca9fc552cc78427af5bccc70c08ed64626d"
+}
