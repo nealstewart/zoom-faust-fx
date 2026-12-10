@@ -1,40 +1,87 @@
 #!/usr/bin/env sh
 set -eu
 
-# Locate faustfmt (PATH first, then Cargo's default bin directory)
-if command -v faustfmt >/dev/null 2>&1; then
-    FAUSTFMT="faustfmt"
-elif [ -x "$HOME/.cargo/bin/faustfmt" ]; then
-    FAUSTFMT="$HOME/.cargo/bin/faustfmt"
-elif [ -x "$HOME/.cargo/bin/faustfmt.exe" ]; then
-    FAUSTFMT="$HOME/.cargo/bin/faustfmt.exe"
+# Locate Python (prefer repo .venv, fall back to system python3 / python)
+if [ -x ".venv/Scripts/python.exe" ]; then
+    PYTHON=".venv/Scripts/python.exe"
+elif [ -x ".venv/bin/python" ]; then
+    PYTHON=".venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+    PYTHON="python3"
+elif command -v python >/dev/null 2>&1; then
+    PYTHON="python"
 else
-    echo "pre-commit: faustfmt not found on PATH or in ~/.cargo/bin." >&2
-    echo "Install from https://github.com/grame-cncm/faustfmt (or bypass with git commit --no-verify)." >&2
+    echo "pre-commit: python not found (needed for tools/check_gen_fresh.py)." >&2
     exit 1
 fi
 
 # Collect staged Faust .dsp files (Added, Copied, Modified, Renamed)
 staged_dsp=$(git diff --cached --name-only --diff-filter=ACMR -- '*.dsp')
-if [ -z "$staged_dsp" ]; then
-    exit 0
-fi
 
-blocked=0
-while IFS= read -r file; do
-    [ -f "$file" ] || continue
-    if ! git diff --quiet -- "$file"; then
-        echo "pre-commit: '$file' has both staged and unstaged changes." >&2
-        echo "  Stage or stash all changes, or run 'faustfmt \"$file\"' manually." >&2
-        blocked=1
-        continue
+if [ -n "$staged_dsp" ]; then
+    # Locate faustfmt (PATH first, then Cargo's default bin directory)
+    if command -v faustfmt >/dev/null 2>&1; then
+        FAUSTFMT="faustfmt"
+    elif [ -x "$HOME/.cargo/bin/faustfmt" ]; then
+        FAUSTFMT="$HOME/.cargo/bin/faustfmt"
+    elif [ -x "$HOME/.cargo/bin/faustfmt.exe" ]; then
+        FAUSTFMT="$HOME/.cargo/bin/faustfmt.exe"
+    else
+        echo "pre-commit: faustfmt not found on PATH or in ~/.cargo/bin." >&2
+        echo "Install from https://github.com/grame-cncm/faustfmt (or bypass with git commit --no-verify)." >&2
+        exit 1
     fi
-    "$FAUSTFMT" "$file"
-    git add -- "$file"
-done <<EOF
+
+    blocked=0
+    while IFS= read -r file; do
+        [ -f "$file" ] || continue
+        if ! git diff --quiet -- "$file"; then
+            echo "pre-commit: '$file' has both staged and unstaged changes." >&2
+            echo "  Stage or stash all changes, or run 'faustfmt \"$file\"' manually." >&2
+            blocked=1
+            continue
+        fi
+
+        # Check if this effect's generated manifest was ALREADY fresh before faustfmt runs.
+        # If so, a formatting-only change by faustfmt should auto-restamp manifest.json.
+        was_fresh=0
+        slug=""
+        case "$file" in
+            effects/*/*.dsp)
+                slug=$(echo "$file" | cut -d/ -f2)
+                if [ -f "effects/$slug/gen/manifest.json" ]; then
+                    if "$PYTHON" -c "import json, pathlib, sys; sys.path.insert(0, '.'); from zoom_faust_fx.source_hash import compute_source_hash; m=json.loads(pathlib.Path('effects/$slug/gen/manifest.json').read_text(encoding='utf-8-sig')); sys.exit(0 if m.get('source_sha256')==compute_source_hash(pathlib.Path('$file')) else 1)" 2>/dev/null; then
+                        was_fresh=1
+                    fi
+                fi
+                ;;
+        esac
+
+        "$FAUSTFMT" "$file"
+        git add -- "$file"
+
+        if [ "$was_fresh" -eq 1 ] && [ -n "$slug" ]; then
+            if ! "$PYTHON" -c "import json, pathlib, sys; sys.path.insert(0, '.'); from zoom_faust_fx.source_hash import compute_source_hash; m=json.loads(pathlib.Path('effects/$slug/gen/manifest.json').read_text(encoding='utf-8-sig')); sys.exit(0 if m.get('source_sha256')==compute_source_hash(pathlib.Path('$file')) else 1)" 2>/dev/null; then
+                "$PYTHON" tools/check_gen_fresh.py --stamp "$slug"
+                git add -- "effects/$slug/gen/manifest.json"
+            fi
+        fi
+    done <<EOF
 $staged_dsp
 EOF
 
-if [ "$blocked" -ne 0 ]; then
-    exit 1
+    if [ "$blocked" -ne 0 ]; then
+        exit 1
+    fi
+fi
+
+# Ensure generated kernels are fresh whenever any .dsp, .lib, or effects/*/gen/* file is staged
+staged_fx=$(git diff --cached --name-only --diff-filter=ACMR -- '*.dsp' '*.lib' 'effects/*/gen/*')
+if [ -n "$staged_fx" ]; then
+    if ! "$PYTHON" tools/check_gen_fresh.py; then
+        echo "" >&2
+        echo "pre-commit: commit blocked due to stale or missing generated kernels." >&2
+        echo "  Rebuild affected effects and stage effects/<slug>/gen/ (or bypass with --no-verify)." >&2
+        exit 1
+    fi
 fi
