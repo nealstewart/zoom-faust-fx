@@ -6,7 +6,7 @@
   "display": "DEAD RAM",
   "badge": "DM",
   "description": "Circuit-bent 90s DSP coupled with Contact Disruptor: corrupted 4-bit ADPCM predictor headers, shorted SRAM power-of-two address pins, vintage DAC filter, and 110 Hz sub anchor.",
-  "dspload": 25.9,
+  "dspload": 26.28,
   "kernel": "deadram.c",
   "kernel_section": "text",
   "allow_stack": true,
@@ -64,5 +64,5 @@
       "curve": "stock_vol"
     }
   ],
-  "source_sha256": "df6fd73684697d488b875122aa046ca9fc552cc78427af5bccc70c08ed64626d"
+  "source_sha256": "6e35d8e20695ceb43be698a9e786e292d7cd996fcf23d352de855ef6799446aa"
 }

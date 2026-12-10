@@ -60,16 +60,16 @@ sr_scale = 44100.0/SR;
 base_clk = (22000.0/44100.0)*sr_scale;
 sram_scale = SR/44100.0;
 
-// Hot input preamp drive & compensation
+// Hot input preamp drive & unity-calibrated compensation (flat across Drive x Corrupt 2D grid)
 pre_gain = 1.0+drv_knob*(2.2+5.0*drv_knob);
-pre_comp = 1.0/(1.0+drv_knob*(1.10+0.80*drv_knob));
-corr_comp = 1.0/(1.0+0.42*corr_knob*corr_knob);
+pre_comp = 1.0/(1.0+drv_knob*(1.75+1.55*drv_knob));
+corr_comp = 1.0/(1.0+0.72*corr_knob*corr_knob);
 
 // Base analog output filter cutoff (250 Hz .. 18 kHz) & resonance damping
 fc_base = 250.0*pow(18000.0/250.0, cut_knob);
 svf_k = max(0.16, 1.414-1.254*sqrt(res_knob));
 
-out_trim = 0.90*level_knob;
+out_trim = 1.10*level_knob;
 
 // --- SR-Relative Utility Filters & Envelope Followers ---
 alpha_hpf = 1.0-exp(-2.0*PI*22.0/SR);
@@ -175,7 +175,7 @@ floating_data_pins(x, sag_ch, n_ch) = ba.if(abs(x)<1.0e-5, 0.0, y_out)
         mask = b7+b8+b9;
 
         w_abs = ba.if(w12>=0, w12, -w12);
-        w_mag = w_absxormask;
+        w_mag = (w_abs)xor(mask);
         w_xor = ba.if(w12>=0, w_mag, -w_mag)/2047.0;
         y_out = x+pins_knob*min(1.0, sag_ch*1.2)*(w_xor-x);
     };

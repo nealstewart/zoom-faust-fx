@@ -70,8 +70,9 @@ q_levels = max(14.0, 2048.0*pow(0.007, pins_knob*0.82));
 
 // Uniform [-1,+1) wrapped noise has RMS = 1/sqrt(3) ≈ 0.577 (+9 dB over 0.20 RMS drums).
 // Compensate wrapped output RMS back to true unity (~0.20-0.23 RMS) across the entire Wrap sweep.
-wrap_norm = 1.0/(1.0+2.15*wrap_knob);
-out_trim = 0.94*level_knob;
+wrap_norm = 1.0/(1.0+1.65*wrap_knob);
+pins_comp = 1.0/(1.0+0.82*pins_knob*pins_knob);
+out_trim = 1.02*level_knob;
 
 // Post-DAC reconstruction LPF (2.2 kHz .. 19.5 kHz, SR-relative)
 fc_tone = 2200.0*pow(19500.0/2200.0, tone_knob);
@@ -153,7 +154,7 @@ dac_pin_corrupt(x, sag_ch, n_ch) = ba.if(abs(x)<1.0e-5, 0.0, y_out)
 
         // Bitwise XOR on magnitude while preserving sign-symmetric zero mean
         w_abs = ba.if(w12>=0, w12, -w12);
-        w_mag = w_absxormask;
+        w_mag = (w_abs)xor(mask);
         w_xor = ba.if(w12>=0, w_mag, -w_mag)/2047.0;
         y_out = xq+pins_knob*min(1.0, 0.35+sag_ch*1.25)*(w_xor-xq);
     };
@@ -187,8 +188,8 @@ badbus_channel(sub_base, x_hi, sag_bus, delta_sag, n_ch, env_sig) = out
         dyn_env = 0.22+0.78*sqrt(min(1.0, env_ud(0.001, 0.055, x_hi)*4.5));
         wrapped = wrap2s(x_hi*slip_gain)*wrap_norm*(1.0+wrap_knob*(dyn_env-1.0));
 
-        // 2. Floating DAC data-bus pin bit-XOR & quantization
-        pinned = dac_pin_corrupt(wrapped, sag_ch, n_ch);
+        // 2. Floating DAC data-bus pin bit-XOR & quantization (level-compensated)
+        pinned = dac_pin_corrupt(wrapped, sag_ch, n_ch)*pins_comp;
 
         // 3. Word-clock PLL unlock & ZOH freeze-latch
         clocked = pll_zoh(pinned, sag_ch, freeze_trig);
@@ -200,7 +201,7 @@ badbus_channel(sub_base, x_hi, sag_bus, delta_sag, n_ch, env_sig) = out
         sub_out = sub_base*(1.0-0.10*sag_ch*sag_ch);
         summed = sub_out+tone_lpf(clocked+clk_chirp);
 
-        out = aa.clip(-1.05, 1.05, dc_block(summed))*out_trim;
+        out = aa.clip(-0.98, 0.98, dc_block(summed)*out_trim);
     };
 
 process(xL, xR) = (outL, outR)

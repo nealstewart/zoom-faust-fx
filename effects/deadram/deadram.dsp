@@ -67,8 +67,8 @@ alpha_tone = 1.0-exp(-2.0*PI*min(fc_tone, 0.45*SR)/SR);
 // SRAM delay scale for SR invariance (4096 base at 44.1k, max 8192 for 88.2k test)
 sram_scale = SR/44100.0;
 
-adpcm_comp = 1.0/(1.0+0.48*adpcm_knob*adpcm_knob);
-out_trim = 0.88*level_knob;
+adpcm_comp = 1.0/(1.0+0.72*adpcm_knob*adpcm_knob);
+out_trim = 1.06*level_knob;
 
 // --- SR-Relative Filters & Envelope Followers ---
 alpha_hpf = 1.0-exp(-2.0*PI*22.0/SR);

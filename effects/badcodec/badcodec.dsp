@@ -70,10 +70,10 @@ a_b1 = 1.0-exp(-2.0*PI*480.0/SR);
 a_b2 = 1.0-exp(-2.0*PI*1400.0/SR);
 a_b3 = 1.0-exp(-2.0*PI*3800.0/SR);
 
-// HF bandwidth ceiling (Focus: 0 = narrow 1.4 kHz VoIP/AM, 1 = full-band bright MP3)
-b2_ceil = 0.72+0.36*focus_knob;
-b3_ceil = 0.18+1.15*focus_knob;
-b4_ceil = 0.05+1.45*focus_knob*focus_knob;
+// HF bandwidth ceiling (Focus: 0 = narrow 1.4 kHz VoIP/AM, 1 = flat full-band MP3)
+b2_ceil = 0.72+0.28*focus_knob;
+b3_ceil = 0.18+0.82*focus_knob;
+b4_ceil = 0.05+0.95*focus_knob*focus_knob;
 
 out_trim = 1.24*level_knob;
 
@@ -169,7 +169,7 @@ joint_band(bL, bR, tk, sag_bus, n_band, vuln, thresh_drop, thresh_frz) = (yL, yR
         q_ch(u) = ba.if(abs(u)<1.0e-5, 0.0, u+starve*(floor(aa.clip(-1.0, 1.0, u)*q_wav+0.5)/q_wav-u));
 
         // Independent L/R stereo intensity-coding tilt & opposite-ear drop shimmer
-        tilt = 0.48*starve*n_band;
+        tilt = 0.68*starve*n_band;
         gL = max(0.0, g_smoo*(1.0+tilt));
         gR = max(0.0, g_smoo*(1.0-tilt));
 
@@ -228,8 +228,8 @@ process(xL, xR) = (outL, outR)
         sumL = y0L+(p1:_, !)+(p2:_, !)*b2_ceil+(p3:_, !)*b3_ceil+(p4:_, !)*b4_ceil;
         sumR = y0R+(p1:!, _)+(p2:!, _)*b2_ceil+(p3:!, _)*b3_ceil+(p4:!, _)*b4_ceil;
 
-        wetL = aa.clip(-1.15, 1.15, dc_block(sumL))*out_trim;
-        wetR = aa.clip(-1.15, 1.15, dc_block(sumR))*out_trim;
+        wetL = aa.clip(-0.98, 0.98, dc_block(sumL)*out_trim);
+        wetR = aa.clip(-0.98, 0.98, dc_block(sumR)*out_trim);
 
         outL = xL+mix_knob*(wetL-xL);
         outR = xR+mix_knob*(wetR-xR);
