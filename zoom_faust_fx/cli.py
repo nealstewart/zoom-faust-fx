@@ -78,6 +78,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_cal.add_argument("--all", action="store_true", help="Analyze every effect with a generated C kernel")
     p_cal.add_argument("--no-aliasing", action="store_true", help="Skip built-in single-tone FFT aliasing checks")
     p_cal.add_argument(
+        "--matrix",
+        action="store_true",
+        help="Run isolated 1D knob sweeps and 2D pairwise interaction grids",
+    )
+    p_cal.add_argument(
         "effects",
         nargs="*",
         help="Effect slugs or paths (defaults to representative effects for the selected profile)",
@@ -234,6 +239,8 @@ def main(argv: list[str] | None = None) -> int:
             fwd.append("--all")
         if args.no_aliasing:
             fwd.append("--no-aliasing")
+        if args.matrix:
+            fwd.append("--matrix")
         fwd.extend(_normalize_effect_slug(e) for e in args.effects)
         return int(mod.main(fwd))
 

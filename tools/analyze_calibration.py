@@ -570,7 +570,12 @@ def find_primary_drive_param(manifest: dict) -> Optional[str]:
     return None
 
 
-def analyze_effect(slug: str, profile_name: str, run_aliasing: bool = True) -> None:
+def analyze_effect(
+    slug: str,
+    profile_name: str,
+    run_aliasing: bool = True,
+    run_matrix: bool = False,
+) -> None:
     prof = PROFILES[profile_name]
     c_src, manifest = load_effect(slug)
     param_meta = build_param_meta(manifest)
@@ -699,7 +704,11 @@ def analyze_effect(slug: str, profile_name: str, run_aliasing: bool = True) -> N
                         cells.append(f"{dlabel}:{vals[0]:+4.1f}/{vals[1]:+4.1f}/{vals[2]:+4.1f}({span:3.1f})")
                     print(f"    {kname:8s} | " + " | ".join(cells))
 
-        # 5. Aliasing FFT sweep
+        # 5. Isolated 1D + 2D knob interaction matrix (optional --matrix)
+        if run_matrix:
+            run_knob_matrix(kh, param_meta, target_rms=prof["rms_levels"][1])
+
+        # 6. Aliasing FFT sweep
         if run_aliasing:
             guard = 80.0 if slug in MODULATION_SLUGS else 55.0
             for f0 in prof["alias_freqs"]:
@@ -716,6 +725,157 @@ def analyze_effect(slug: str, profile_name: str, run_aliasing: bool = True) -> N
                     print(
                         f"  Aliasing ({drv_param}=100) @ {f0:6.1f}Hz: Total={tot_d:6.1f} dBc | Worst={pk_d:6.1f} dBc @ {pk_hzd:6.0f} Hz"
                     )
+
+
+def _lp1_series(xs: Sequence[float], fc: float) -> List[float]:
+    a = 1.0 - math.exp(-2.0 * math.pi * fc / SR)
+    y = 0.0
+    out: List[float] = []
+    for x in xs:
+        y += a * (x - y)
+        out.append(y)
+    return out
+
+
+def _make_matrix_loop(target_rms: float = 0.25, n_samples: int = 22050) -> Tuple[List[float], List[float]]:
+    """0.5-second 120 BPM 808 kick + 909 snare/hat + 303 saw loop for fast 1D/2D sweeps."""
+    l_out: List[float] = []
+    r_out: List[float] = []
+    rng = 0x12345678
+    for i in range(n_samples):
+        t = i / SR
+        beat_t = t % 0.5
+        kick = 0.55 * math.exp(-beat_t * 9.0) * math.sin(
+            2.0 * math.pi * (55.0 + 95.0 * math.exp(-beat_t * 38.0)) * beat_t
+        )
+        sn_t = (t - 0.25) % 0.5
+        rng = (1664525 * rng + 1013904223) & 0xFFFFFFFF
+        noise = (rng / 2147483648.0) - 1.0
+        snare = 0.35 * math.exp(-sn_t * 18.0) * (
+            0.5 * math.sin(2.0 * math.pi * 195.0 * sn_t) + 0.7 * noise
+        )
+        hat_t = t % 0.125
+        hat = 0.14 * math.exp(-hat_t * 55.0) * noise
+        step = int(t * 8.0) % 4
+        f_acid = (110.0, 165.0, 220.0, 146.8)[step]
+        saw = (2.0 * ((t * f_acid) % 1.0) - 1.0) * 0.22 * math.exp(-((t * 8.0) % 1.0) * 3.5)
+        l_out.append(kick + snare * 0.95 + hat * 0.8 + saw * 1.05)
+        r_out.append(kick + snare * 1.05 + hat * 1.1 + saw * 0.92)
+    sc = target_rms / max(rms(l_out), 1e-9)
+    return [x * sc for x in l_out], [x * sc for x in r_out]
+
+
+_MATRIX_OPEN_KNOBS = frozenset({"Tone", "Cut", "Filter", "Focus", "Mix", "Width", "Fltr"})
+
+
+def _measure_matrix_point(
+    kh: KernelHarness,
+    param_meta: Dict[str, dict],
+    dry_l: Sequence[float],
+    dry_r: Sequence[float],
+    overrides: Dict[str, float],
+) -> Dict[str, float]:
+    prepare_harness(kh, param_meta, overrides)
+    wl: List[float] = []
+    wr: List[float] = []
+    n = len(dry_l)
+    for i in range(0, n, 16):
+        bl, br = kh.run_block(list(dry_l[i : i + 16]), list(dry_r[i : i + 16]))
+        wl.extend(bl)
+        wr.extend(br)
+    skip = min(1024, n // 4)
+    sl, wl, wr = dry_l[skip:n], wl[skip:n], wr[skip:n]
+    dry_rms = rms(sl)
+    wet_rms = rms(wl)
+    pk = max(max(abs(x) for x in wl), max(abs(x) for x in wr))
+
+    dry_sub = _lp1_series(sl, 120.0)
+    wet_sub = _lp1_series(wl, 120.0)
+    dry_hi = [a - b for a, b in zip(sl, dry_sub)]
+    wet_hi = [a - b for a, b in zip(wl, wet_sub)]
+    diff_hi = [a - b for a, b in zip(wet_hi, dry_hi)]
+    dest = 100.0 * rms(diff_hi) / max(rms(dry_hi), 1e-9)
+
+    dry_hf = [a - b for a, b in zip(sl, _lp1_series(sl, 4000.0))]
+    wet_hf = [a - b for a, b in zip(wl, _lp1_series(wl, 4000.0))]
+    hf_db = db(rms(wet_hf) / max(rms(dry_hf), 1e-9))
+
+    mid = [0.5 * (a + b) for a, b in zip(wl, wr)]
+    side = [0.5 * (a - b) for a, b in zip(wl, wr)]
+    width = 100.0 * rms(side) / max(rms(mid), 1e-9)
+    return {
+        "gain": db(wet_rms / max(dry_rms, 1e-9)),
+        "pk": pk,
+        "dest": dest,
+        "hf": hf_db,
+        "w": width,
+    }
+
+
+def run_knob_matrix(
+    kh: KernelHarness,
+    param_meta: Dict[str, dict],
+    target_rms: float,
+) -> None:
+    """Isolated 1D sweeps + 2D pairwise interaction grids for the first 4 continuous knobs."""
+    cont_knobs = [
+        name
+        for name, meta in param_meta.items()
+        if name not in EXPLORE_SKIP_PARAMS
+        and not meta.get("values")
+        and not meta.get("lfo_sync")
+        and not meta.get("time_sync")
+        and not meta.get("curve")
+    ]
+    knobs = cont_knobs[:4]
+    if not knobs:
+        return
+
+    base: Dict[str, float] = {}
+    for name in knobs:
+        base[name] = 1.0 if name in _MATRIX_OPEN_KNOBS else 0.0
+    if "Mix" in param_meta:
+        base["Mix"] = 1.0
+    if "Sag" in param_meta and "Sag" not in knobs:
+        base["Sag"] = 0.85
+
+    dry_l, dry_r = _make_matrix_loop(target_rms=target_rms)
+    b0 = _measure_matrix_point(kh, param_meta, dry_l, dry_r, base)
+    print(
+        f"  Matrix Baseline ({', '.join(f'{k}={int(v*100)}%' for k, v in base.items())}): "
+        f"gain={b0['gain']:+4.1f}dB | pk={b0['pk']:.2f} | dest={b0['dest']:3.0f}% | >4k={b0['hf']:+4.1f}dB | w={b0['w']:2.0f}%"
+    )
+    print("  Isolated 1D Sweeps (gain / hi-dest% / >4kHz / width%):")
+    for k in knobs:
+        parts = []
+        for v in (0.0, 0.33, 0.66, 1.0):
+            p = dict(base)
+            p[k] = v
+            r = _measure_matrix_point(kh, param_meta, dry_l, dry_r, p)
+            flag = "!" if (abs(r["gain"] - b0["gain"]) > 4.0 or r["pk"] > 1.05) else ""
+            parts.append(f"{int(v*100):3d}%:{r['gain']:+4.1f}/{r['dest']:3.0f}%/{r['hf']:+4.1f}/{r['w']:2.0f}w{flag}")
+        print(f"    {k:8s} | " + " | ".join(parts))
+
+    pairs: List[Tuple[str, str]] = []
+    if len(knobs) >= 2:
+        pairs.append((knobs[0], knobs[1]))
+    if len(knobs) >= 3:
+        pairs.append((knobs[0], knobs[2]))
+        pairs.append((knobs[1], knobs[2]))
+    if len(knobs) >= 4:
+        pairs.append((knobs[0], knobs[3]))
+    for ka, kb in pairs:
+        print(f"  2D Interaction {ka} x {kb} (gain / hi-dest% / >4kHz):")
+        for va in (0.0, 0.5, 1.0):
+            cells = []
+            for vb in (0.0, 0.5, 1.0):
+                p = dict(base)
+                p[ka] = va
+                p[kb] = vb
+                r = _measure_matrix_point(kh, param_meta, dry_l, dry_r, p)
+                flag = "!" if (abs(r["gain"] - b0["gain"]) > 4.0 or r["pk"] > 1.05) else ""
+                cells.append(f"{int(vb*100):3d}%:{r['gain']:+4.1f}/{r['dest']:3.0f}%/{r['hf']:+4.1f}{flag}")
+            print(f"    {ka}={int(va*100):3d}% | " + " | ".join(cells))
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -743,6 +903,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "--no-aliasing",
         action="store_true",
         help="Skip FFT aliasing measurements.",
+    )
+    ap.add_argument(
+        "--matrix",
+        action="store_true",
+        help="Run isolated 1D knob sweeps and 2D pairwise interaction grids (flags >4 dB jumps or >1.05 peaks with '!').",
     )
     ap.add_argument(
         "effects",
@@ -782,7 +947,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
         for slug in slugs:
             try:
-                analyze_effect(slug, pname, run_aliasing=not args.no_aliasing)
+                analyze_effect(
+                    slug,
+                    pname,
+                    run_aliasing=not args.no_aliasing,
+                    run_matrix=args.matrix,
+                )
             except (FileNotFoundError, RuntimeError, ValueError) as exc:
                 print(f"ERROR [{slug}]: {exc}", file=sys.stderr)
                 had_error = True
