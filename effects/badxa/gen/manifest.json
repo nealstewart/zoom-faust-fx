@@ -1,0 +1,75 @@
+{
+  "name": "Bad XA",
+  "filename": "XXBADXA",
+  "id": "07001450",
+  "version": "1.00",
+  "display": "BAD XA",
+  "badge": "BX",
+  "description": "Failing 32-bit era 4-bit XA ADPCM & 4-point Gaussian interpolator coupled with Contact Disruptor: defaults to authentic 22.05 kHz PS1 SPU tone and progressively breaks via corrupted XA headers, twisted Gaussian ROM weights/phase, and SPU clock droop. Thanks to Ken Kutaragi (PS1 SPU), Martin Korth (nocash), Neill Corlett, and Reed Ghazala.",
+  "dspload": 34.44,
+  "kernel": "badxa.c",
+  "kernel_section": "text",
+  "allow_stack": true,
+  "opt_for_space": null,
+  "state_bytes": 112,
+  "scaffold": "cleanroom",
+  "params": [
+    {
+      "name": "Header",
+      "max": 100,
+      "default": 48,
+      "explanation": "XA header rot morph: 0=clean XA2 -> 33=hollow XA3/FLAT mismatch -> 66=resonant XA4 ring -> 100=shift-nibble 2x/4x bursts."
+    },
+    {
+      "name": "Gauss",
+      "max": 100,
+      "default": 52,
+      "explanation": "Gaussian ROM morph: 0=warm PS1 blanket -> 33=backwards/MSB phase scramble -> 66=anti-Gaussian ringing halo -> 100=inverted-tap comb."
+    },
+    {
+      "name": "Clock",
+      "max": 100,
+      "default": 38,
+      "explanation": "SPU clock/buffer morph: 0=22.05 kHz VAG -> 33=Gaussian pitch droop -> 66=frozen h0/h1 smear -> 100=deep 3.5 kHz starve & voice stall."
+    },
+    {
+      "name": "Tone",
+      "max": 100,
+      "default": 78,
+      "explanation": "Post-SPU reconstruction LPF to tame header-burst & anti-Gaussian comb fizz (0=dark 1.8 kHz, 78=crisp, 100=raw 19 kHz)."
+    },
+    {
+      "name": "Fault",
+      "max": 100,
+      "default": 40,
+      "explanation": "Failure pattern from dense oxidized SPU chatter (0) to sparse scratched-disc dropouts (1)."
+    },
+    {
+      "name": "Sag",
+      "max": 100,
+      "default": 68,
+      "explanation": "Master transient-triggered unit decay depth (0 = healthy 22.05 kHz PS1 SPU, 100 = haunted meltdown)."
+    },
+    {
+      "name": "Recov",
+      "max": 100,
+      "default": 38,
+      "explanation": "Squared SPU recovery time (2 ms micro-glitch to 400 ms slow-healing Gaussian melt)."
+    },
+    {
+      "name": "Mix",
+      "max": 100,
+      "default": 85,
+      "explanation": "Parallel dry/wet blend (100 = full failing PS1 SPU, 75-85 preserves punch)."
+    },
+    {
+      "name": "Level",
+      "max": 100,
+      "default": 80,
+      "explanation": "Master output trim (80 is unity at nominal MS-70CDR+ bus level).",
+      "curve": "stock_vol"
+    }
+  ],
+  "credits": "Ken Kutaragi (PS1 CXD2922Q SPU); Martin Korth (nocash) & Neill Corlett (PS1 SPU docs); Reed Ghazala (circuit-bending)",
+  "source_sha256": "d72b19deabc5ffd138c9b79a6271ebd37bddfba66e2844a8182acea14fab2768"
+}
